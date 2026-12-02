@@ -75,7 +75,7 @@ stored as aggregates.
 | **AI write-ups**       | Edit or hide the AI-written game previews and recaps.                         |
 | **Season recap**       | Generate, edit and publish the AI season report; upload, caption, reorder and delete gallery photos, videos and PDFs (stored in Vercel Blob). The first photo leads the recap. |
 | **Users & roles**      | Link signups to players and assign roles (scorekeeper, admin, etc.).          |
-| **Edit finalized games** | Correct events on games scorekeepers have already locked.                    |
+| **Edit finalized games** | Correct events and availability (in/out) on games scorekeepers have already locked. |
 
 ## Roles
 

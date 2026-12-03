@@ -140,8 +140,23 @@ How it fits together:
 | `LIVEKIT_URL` | `wss://<project>.livekit.cloud` |
 | `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` | From LiveKit Cloud → Settings → API keys. Server-only. |
 | `LIVEKIT_AGENT_NAME` | Optional. Defaults to `moth-scorekeeper`. Must match the agent's `LIVEKIT_AGENT_NAME`. |
+| `LIVEKIT_AGENT_DEPLOYMENT_TARGET` | Optional. App-side only. Set to `staging` on the Vercel staging / Preview environment so the token route dispatches the staging agent. Leave unset on production. Distinct from the container-side `LIVEKIT_AGENT_DEPLOYMENT` that LiveKit Cloud injects into the agent worker. |
 
 Jersey numbers come from the season roster (`team_players.jersey_number`). Names work without them.
+
+### Staging deploys (LiveKit Cloud)
+
+Non-production deployments need the [Ship plan or higher](https://livekit.com/pricing). The
+workflow at `.github/workflows/deploy-voice-agent-staging.yml` runs `lk agent deploy --deployment staging`
+when `agent/` changes are pushed to the `staging` branch (or on `workflow_dispatch`). Production deploys stay manual.
+
+One-time setup:
+
+1. In `agent/`, run `lk agent create`. That registers the agent, writes `livekit.toml`, and deploys production. Commit `livekit.toml`. If you would rather not commit it, set the optional `LIVEKIT_VOICE_AGENT_ID` repo secret to the agent id instead.
+2. Add GitHub repo secrets `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` (Settings → Secrets and variables → Actions).
+3. Set `LIVEKIT_AGENT_DEPLOYMENT_TARGET=staging` on the Vercel environment that serves staging / Preview, and leave it unset on Production.
+
+Staging redeploys have no drain period: they immediately disconnect any active sessions. Only use the staging deployment for traffic that can tolerate that.
 
 ## Scorekeeping MCP server (beta)
 

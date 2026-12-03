@@ -42,4 +42,10 @@ describe("voiceServerConfig", () => {
     expect(voiceServerConfig(full)?.agentName).toBe("moth-scorekeeper");
     expect(voiceServerConfig({ ...full, LIVEKIT_AGENT_NAME: "x" })?.agentName).toBe("x");
   });
+  test("omits deployment unless LIVEKIT_AGENT_DEPLOYMENT_TARGET is set", () => {
+    expect(voiceServerConfig(full)?.deployment).toBeUndefined();
+    expect(voiceServerConfig({ ...full, LIVEKIT_AGENT_DEPLOYMENT_TARGET: "" })?.deployment).toBeUndefined();
+    expect(voiceServerConfig({ ...full, LIVEKIT_AGENT_DEPLOYMENT_TARGET: "   " })?.deployment).toBeUndefined();
+    expect(voiceServerConfig({ ...full, LIVEKIT_AGENT_DEPLOYMENT_TARGET: "staging" })?.deployment).toBe("staging");
+  });
 });

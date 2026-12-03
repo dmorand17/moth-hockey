@@ -54,13 +54,33 @@ Uses the [LiveKit CLI](https://docs.livekit.io/intro/basics/cli/) and the
 cd agent
 lk cloud auth                 # link the CLI to your LiveKit Cloud project
 lk agent create               # first time: registers the agent, writes livekit.toml, builds, deploys
-lk agent deploy               # later changes
+lk agent deploy               # later production changes (manual)
+lk agent deploy --deployment staging   # staging copy (also run by CI)
 lk agent logs                 # tail logs
 ```
 
-Commit the `livekit.toml` that `lk agent create` writes. Set optional overrides (for example
+Commit the `livekit.toml` that `lk agent create` writes (the GitHub Action needs the agent id, or
+you can set the optional `LIVEKIT_VOICE_AGENT_ID` repo secret). Set optional overrides (for example
 `VOICE_LLM_MODEL`) as agent secrets with the CLI's secrets commands (see `lk agent --help`). Do not set the three `LIVEKIT_*`
 variables there; LiveKit Cloud injects them.
+
+### Staging (GitHub Action)
+
+Pushes to the `staging` branch that touch `agent/` run
+`.github/workflows/deploy-voice-agent-staging.yml`, which installs the LiveKit CLI and runs
+`lk agent deploy --deployment staging`. This needs the [Ship plan or higher](https://livekit.com/pricing).
+Production deploys stay manual (`lk agent deploy` or `lk agent promote --deployment staging`).
+
+One-time setup:
+
+1. Run `lk agent create` in this directory and commit `livekit.toml` (or set `LIVEKIT_VOICE_AGENT_ID`).
+2. Add GitHub repo secrets `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET`.
+3. Set `LIVEKIT_AGENT_DEPLOYMENT_TARGET=staging` on the Vercel staging / Preview environment so the
+   app's token route dispatches this deployment. Leave it unset in production.
+   This is an app-side variable. Do not confuse it with `LIVEKIT_AGENT_DEPLOYMENT`, which LiveKit Cloud
+   injects into the agent container (`staging` here, empty string in production).
+
+Staging redeploys have no drain period: they immediately disconnect any active sessions.
 
 ## Self-host (k3s)
 

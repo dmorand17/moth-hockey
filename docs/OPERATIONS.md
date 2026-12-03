@@ -52,3 +52,15 @@ and safe to re-run:
 ```bash
 psql "$SUPABASE_DB_URL" -f supabase/seed-spring-2025.sql
 ```
+
+## Staging deploys for the voice scorekeeper agent
+
+The workflow `.github/workflows/deploy-voice-agent-staging.yml` deploys `agent/` to the LiveKit Cloud
+`staging` deployment on push to `staging` (path-filtered) or `workflow_dispatch`. It needs the Ship
+plan or higher. Production agent deploys stay manual.
+
+One-time setup is in [`agent/README.md`](../agent/README.md): `lk agent create`, commit `livekit.toml`,
+add the `LIVEKIT_URL` / `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` repo secrets, and set
+`LIVEKIT_AGENT_DEPLOYMENT_TARGET=staging` on the Vercel staging / Preview environment. Staging
+redeploys immediately disconnect active sessions (no drain period).
+

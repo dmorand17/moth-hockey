@@ -25,6 +25,8 @@ export const WRITE_ACK: Record<string, string> = {
   set_clock: "Clock's set.",
   advance_period: 'End of the period.',
   undo_last_event: 'Scratched that.',
+  mark_out: 'Marked out.',
+  add_sub: "Sub's in.",
 };
 
 type ToolJson = { ok?: boolean; say?: string; ask?: string; error?: string };
@@ -84,7 +86,9 @@ export function createTools(call: ToolCaller) {
           .array(z.string())
           .max(2)
           .nullable()
-          .describe('Up to two assisting players as spoken, first assist first. Null or empty if unassisted.'),
+          .describe(
+            'Up to two assisting players as spoken, first assist first. Empty list if the scorekeeper said there were none ("no", "unassisted"). Null if assists were not mentioned yet.',
+          ),
       }),
       execute: exec(call, 'record_goal', WRITE_ACK.record_goal),
     }),
@@ -97,8 +101,14 @@ export function createTools(call: ToolCaller) {
           .string()
           .nullable()
           .describe('Team that committed the penalty, as spoken. Null if not said.'),
-        offender: z.string().describe('Player who committed the penalty, as spoken.'),
-        penalty: z.string().describe('The infraction as spoken, for example "tripping" or "high stick".'),
+        offender: z
+          .string()
+          .nullable()
+          .describe('Player who committed the penalty, as spoken. Null if not said yet.'),
+        penalty: z
+          .string()
+          .nullable()
+          .describe('The infraction as spoken, for example "tripping" or "high stick". Null if not said yet.'),
         shot_taker: z
           .string()
           .nullable()
@@ -150,6 +160,34 @@ export function createTools(call: ToolCaller) {
         'Delete the most recent goal or penalty, for "undo", "scratch that", or "delete that". Adjusts the score.',
       parameters: noArgs,
       execute: exec(call, 'undo_last_event', WRITE_ACK.undo_last_event),
+    }),
+    llm.tool({
+      name: 'mark_out',
+      description:
+        'Take a checked-in player out of this game\'s lineup, for "Blue twelve is out" or "mark Garvin out". Refused if they already have a goal, assist, or penalty.',
+      parameters: z.object({
+        team: z.string().nullable().describe('The player\'s team as spoken. Null if not said.'),
+        player: z.string().nullable().describe('The player as spoken, for example "12" or "Garvin". Null if not said yet.'),
+      }),
+      execute: exec(call, 'mark_out', WRITE_ACK.mark_out),
+    }),
+    llm.tool({
+      name: 'add_sub',
+      description:
+        'Add a sub to a team\'s lineup for this game, for "add sub Jordan Lee for Blue at forward". Matches anyone already in the league; if the app says the name is new and the scorekeeper says yes, call again with new_player true. Pass every detail heard so far, including from earlier turns.',
+      parameters: z.object({
+        team: z.string().nullable().describe('Team the sub plays for, as spoken. Null if not said.'),
+        player: z.string().nullable().describe('The sub\'s name as spoken, first and last. Null if not said yet.'),
+        position: z
+          .enum(['forward', 'defense', 'goalie'])
+          .nullable()
+          .describe('Position the sub plays. Null if not said yet.'),
+        new_player: z
+          .boolean()
+          .nullable()
+          .describe('True only after the scorekeeper confirmed adding a brand-new player the app did not find.'),
+      }),
+      execute: exec(call, 'add_sub', WRITE_ACK.add_sub),
     }),
   ];
 }

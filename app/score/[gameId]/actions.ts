@@ -285,6 +285,108 @@ export async function updateRoster(input: {
   return { ok: true };
 }
 
+// Single-player lineup edits for the voice scorekeeper. Unlike updateRoster,
+// these touch only the one row, so other players' positions stay as saved.
+
+const revalidateLineup = (gameId: string) => {
+  revalidatePath(`/score/${gameId}`);
+  revalidatePath(`/score/${gameId}/roster`);
+  revalidatePath(`/games/${gameId}`);
+};
+
+// Put a player in a live game's lineup. They count as a sub unless they're on
+// that team's roster this season.
+export async function addToLineup(input: {
+  gameId: string;
+  teamId: string;
+  playerId: string;
+  position: Position;
+}): Promise<ActionResult> {
+  if (!["forward", "defense", "goalie"].includes(input.position)) return { ok: false, error: "Invalid position." };
+  const access = await ensureLiveAccess(input.gameId);
+  if (!access.ok) return access;
+  const { supabase, game } = access;
+  if (input.teamId !== game.home_team_id && input.teamId !== game.away_team_id) {
+    return { ok: false, error: "That team isn't playing in this game." };
+  }
+
+  const { data: existing, error: exErr } = await supabase
+    .from("game_appearances")
+    .select("team_id")
+    .eq("game_id", input.gameId)
+    .eq("player_id", input.playerId)
+    .maybeSingle();
+  if (exErr) return { ok: false, error: exErr.message };
+  if (existing) return { ok: false, error: "That player is already in the lineup." };
+
+  const { data: seasonRow, error: sErr } = await supabase.from("games").select("season_id").eq("id", input.gameId).single();
+  if (sErr) return { ok: false, error: sErr.message };
+  const { data: member, error: mErr } = await supabase
+    .from("team_players")
+    .select("player_id")
+    .eq("season_id", seasonRow.season_id)
+    .eq("team_id", input.teamId)
+    .eq("player_id", input.playerId)
+    .maybeSingle();
+  if (mErr) return { ok: false, error: mErr.message };
+
+  const { error } = await supabase.from("game_appearances").insert({
+    game_id: input.gameId,
+    team_id: input.teamId,
+    player_id: input.playerId,
+    position: input.position,
+    is_sub: !member,
+  });
+  if (error) return { ok: false, error: error.message };
+
+  await lockAvailability(supabase, input.gameId);
+  revalidateLineup(input.gameId);
+  return { ok: true };
+}
+
+// Take a player out of a live game's lineup. Refused if they have events
+// recorded, or if they're the team's only goalie.
+export async function removeFromLineup(input: { gameId: string; playerId: string }): Promise<ActionResult> {
+  const access = await ensureLiveAccess(input.gameId);
+  if (!access.ok) return access;
+  const { supabase } = access;
+
+  const [{ data: apps, error: appsErr }, { data: events, error: evErr }] = await Promise.all([
+    supabase.from("game_appearances").select("player_id, team_id, position").eq("game_id", input.gameId),
+    supabase
+      .from("game_events")
+      .select("id")
+      .eq("game_id", input.gameId)
+      .or(
+        `player_id.eq.${input.playerId},assist1_player_id.eq.${input.playerId},assist2_player_id.eq.${input.playerId},penalty_shot_taker_id.eq.${input.playerId}`,
+      )
+      .limit(1),
+  ]);
+  if (appsErr) return { ok: false, error: appsErr.message };
+  if (evErr) return { ok: false, error: evErr.message };
+
+  const row = (apps ?? []).find((a) => a.player_id === input.playerId);
+  if (!row) return { ok: false, error: "That player isn't in the lineup." };
+  if ((events ?? []).length > 0) {
+    return { ok: false, error: "Can't remove a player who has events recorded. Undo their events first." };
+  }
+  if (row.position === "goalie") {
+    const goalies = (apps ?? []).filter((a) => a.team_id === row.team_id && a.position === "goalie");
+    if (goalies.length <= 1) return { ok: false, error: "That's the team's only goalie. Add another goalie first." };
+  }
+
+  const { error } = await supabase
+    .from("game_appearances")
+    .delete()
+    .eq("game_id", input.gameId)
+    .eq("player_id", input.playerId);
+  if (error) return { ok: false, error: error.message };
+
+  await lockAvailability(supabase, input.gameId);
+  revalidateLineup(input.gameId);
+  return { ok: true };
+}
+
 // =============================================================================
 // LIVE SCORING (Wave 3)
 // =============================================================================

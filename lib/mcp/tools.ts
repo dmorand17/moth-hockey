@@ -172,7 +172,16 @@ export async function runMcpTool(name: McpToolName, args: Args, backend: Scoring
   const picked = await pickGame(backend, args.game_id);
   if (!picked.ok) return picked.result;
   const ctx = picked.ctx;
-  const deps = { ...backend, setRunning: noRunning, applyClock: noRunning };
+  // Lineup changes are voice-only for now; the MCP server doesn't expose them.
+  const noLineup = async () => ({ ok: false as const, error: "Lineup changes aren't available here." });
+  const deps = {
+    ...backend,
+    setRunning: noRunning,
+    applyClock: noRunning,
+    addToLineup: noLineup,
+    removeFromLineup: noLineup,
+    createPlayer: noLineup,
+  };
 
   switch (name) {
     case "get_game_state":

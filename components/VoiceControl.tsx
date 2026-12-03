@@ -99,7 +99,8 @@ function LeaveButton({ onClick }: { onClick: () => void }) {
 }
 
 // The agent's spoken acks after a write (WRITE_ACK in agent/src/tools.ts).
-const SHORT_ACK = /^(goal's in|penalty's in|puck's dropped|clock's (running|stopped|set)|end of the period|scratched that)\.?$/i;
+const SHORT_ACK =
+  /^(goal's in|penalty's in|puck's dropped|clock's (running|stopped|set)|end of the period|scratched that|marked out|sub's in)\.?$/i;
 
 function agentIdentityIn(room: Room | null): string | null {
   if (!room) return null;
@@ -200,6 +201,16 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
       const body = (await res.json()) as { serverUrl?: string; token?: string; error?: string };
       if (!res.ok || !body.serverUrl || !body.token) throw new Error(body.error ?? "Couldn't start voice.");
 
+      // Open the mic before any agent audio plays: on iPhones, starting the mic
+      // switches the audio session and silences whatever is already playing,
+      // which swallowed the agent's greeting.
+      const mic = await createLocalAudioTrack({
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      });
+      micRef.current = mic;
+
       const next = new Room();
       roomRef.current = next;
 
@@ -255,14 +266,9 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
       setRoom(next);
 
       // Publish the mic once, muted: a press only flips mute, so it's instant.
-      const mic = await createLocalAudioTrack({
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-      });
+      // The agent waits for this publish before it greets.
       await next.localParticipant.publishTrack(mic);
       await mic.mute();
-      micRef.current = mic;
 
       setStatus(agentIdentityIn(next) ? "ready" : "waiting");
       bumpIdle();

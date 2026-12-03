@@ -23,12 +23,17 @@ app/                  App Router routes (see Routes below)
   auth/confirm/       magic-link landing page; POSTs to verify the token
   auth/callback/route.ts  fallback: magic-link code → session exchange
   api/                route handlers: cron/write-ups (Vercel cron), hooks/new-user (DB webhook),
-                      media/upload (admin-only Blob upload tokens)
+                      media/upload (admin-only Blob upload tokens), voice/token (LiveKit token +
+                      agent dispatch), mcp (scorekeeping MCP server)
   admin/players/export/route.ts  admin-only CSV download of the players list
   seasons/[slug]/recap/  recap page + summary-actions.ts (AI report) + media-actions.ts (gallery)
 components/           shared components (mostly client/presentational)
   recap/              season recap sections: summary admin, jump bar, gallery + lightbox, uploader
 lib/
+  scoring/            live-game writes (goal, penalty, period, clock, undo) shared by the
+                      scorekeeper server actions and the MCP server; pure validators
+  voice/              voice + MCP tool mapping, roster name/number resolution, RPC contract
+  mcp/                MCP tool definitions, bearer auth, service-role backend
   queries.ts          server-side read helpers (typed Supabase selects)
   auth.ts             session + role gating (getAuthSession / requireRole / …)
   format.ts           pure formatters (clock, period labels)
@@ -53,6 +58,8 @@ lib/
 proxy.ts              Next 16 middleware (refreshes the auth cookie per request)
 scripts/              dev-lan.sh, supabase-push.sh, reset-staging.sh, local/ seed helpers
 vercel.json           Vercel cron schedule (daily /api/cron/write-ups)
+agent/                voice scorekeeper agent (LiveKit Agents, Node.js), its own package + Dockerfile;
+                      deployed to LiveKit Cloud, not Vercel
 supabase/             migrations/, seed.sql, config.toml (local stack), templates/ (auth
                       emails), reset-staging.sql, seed-spring-2025.sql
 docs/                 this folder
@@ -154,6 +161,8 @@ Route handlers:
 | `/admin/players/export` | admin session, else 403 (CSV of the current season's players, honoring the screen's `q` / `team` / `link` filters and an allowlisted `columns` set; names only when that param is missing or invalid) |
 | `/api/cron/write-ups` | `Authorization: Bearer $CRON_SECRET` (Vercel cron, `vercel.json`) |
 | `/api/hooks/new-user` | `x-webhook-secret: $NEW_USER_WEBHOOK_SECRET` (Supabase DB webhook) |
+| `/api/voice/token` | admin or scorekeeper session, live game, `NEXT_PUBLIC_VOICE_SCOREKEEPER=1` + LiveKit env |
+| `/api/mcp` | `Authorization: Bearer $MCP_API_TOKEN`, `MCP_ENABLED=1`; service-role client after the check, live games only |
 
 Contact info on `/players/[id]` is revealed only to `admin` / `team_captain` via
 `getSessionIfRole`.

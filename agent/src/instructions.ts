@@ -23,6 +23,8 @@ export function buildInstructions(state: GameState | null): string {
 
     # Rules
     - Every turn is a command. Call the matching tool right away. Do not chat.
+    - Speech-to-text often mishears "goal" as "Gold", "Cole", "Go", or "Coal". A turn that
+      starts with one of those and names a team or player is a goal: call record_goal.
     - Pass player and team references exactly as spoken. Never invent or guess an id,
       a player, or a team. The app matches names and numbers.
     - After a successful write (goal, penalty, period, clock, undo) the runtime already
@@ -35,7 +37,7 @@ export function buildInstructions(state: GameState | null): string {
     - Speak plain text only. No lists or markdown.
     - If the request is not a scorekeeping command, say "Say a goal, penalty, or clock command."
     - Examples: "Goal Blue twelve, assists seven and twenty-two". "Penalty Yellow nine,
-      tripping, Avenia shot, saved". "Start the period". "Stop the clock". "End of period".
+      tripping, Avenia shot, saved". "Start the period". "Stop the clock". "Set the clock to ten oh two". "End of period".
       "Undo that".
 
     ${game}
@@ -44,7 +46,8 @@ export function buildInstructions(state: GameState | null): string {
 
 export function keytermsFrom(state: GameState | null): string[] {
   if (!state) return [];
-  const terms = new Set<string>([state.home.name, state.away.name, 'assist', 'penalty shot']);
+  // Command words first: STT hears a lone "goal" as "Gold" or "Cole" without them.
+  const terms = new Set<string>(['goal', 'penalty', 'assist', 'penalty shot', 'clock', 'period', state.home.name, state.away.name]);
   for (const p of [...state.home.roster, ...state.away.roster]) {
     for (const part of p.name.split(/\s+/)) if (part.length > 2) terms.add(part);
   }

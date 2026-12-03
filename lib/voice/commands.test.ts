@@ -33,14 +33,16 @@ type Call = { name: string; input: unknown };
 function deps(result: ActionResult = { ok: true }) {
   const calls: Call[] = [];
   const running: boolean[] = [];
+  const clocks: number[] = [];
   const d: VoiceDeps = {
     recordGoal: async (input) => (calls.push({ name: "recordGoal", input }), result),
     recordPenalty: async (input) => (calls.push({ name: "recordPenalty", input }), result),
     advancePeriod: async (input) => (calls.push({ name: "advancePeriod", input }), result),
     undoEvent: async (input) => (calls.push({ name: "undoEvent", input }), result),
     setRunning: (r) => running.push(r),
+    applyClock: (s) => clocks.push(s),
   };
-  return { d, calls, running };
+  return { d, calls, running, clocks };
 }
 
 describe("record_goal", () => {
@@ -61,6 +63,16 @@ describe("record_goal", () => {
     const res = await runVoiceTool("record_goal", { scorer: "Goldfinger" }, ctx(), d);
     expect((calls[0].input as { teamId: string }).teamId).toBe("yellow");
     expect(res.ok && res.say).toBe("Yellow goal, 9 Goldfinger, unassisted. Blue 1, Yellow 2.");
+  });
+
+  test("asks who scored when only the team is said, and writes nothing", async () => {
+    const { d, calls } = deps();
+    for (const scorer of [undefined, null, "", "null", "None"]) {
+      const res = await runVoiceTool("record_goal", { team: "Yellow", scorer }, ctx(), d);
+      expect(res).toEqual({ ok: false, ask: "Who scored for Yellow?" });
+    }
+    expect((await runVoiceTool("record_goal", {}, ctx(), d)) as unknown).toEqual({ ok: false, ask: "Who scored?" });
+    expect(calls).toHaveLength(0);
   });
 
   test("asks which team when a number exists on both", async () => {
@@ -175,6 +187,20 @@ describe("clock and period", () => {
     const res = await runVoiceTool("pause_clock", {}, ctx({ running: true }), d);
     expect(running).toEqual([false]);
     expect(res.ok && res.say).toBe("Clock stopped, 8:41 second period.");
+  });
+
+  test("set_clock sets the clock from a spoken M:SS", async () => {
+    const { d, clocks } = deps();
+    expect(await runVoiceTool("set_clock", { clock: "10:02" }, ctx(), d)).toEqual({ ok: true, say: "Clock set to 10:02." });
+    expect(clocks).toEqual([602]);
+  });
+
+  test("set_clock rejects a clock it can't read, and the shootout", async () => {
+    const { d, clocks } = deps();
+    expect((await runVoiceTool("set_clock", { clock: "ten" }, ctx(), d)).ok).toBe(false);
+    expect((await runVoiceTool("set_clock", { clock: "10:75" }, ctx(), d)).ok).toBe(false);
+    expect((await runVoiceTool("set_clock", { clock: "4:00" }, ctx({ period: 5 }), d)).ok).toBe(false);
+    expect(clocks).toEqual([]);
   });
 
   test("won't start a clock at zero", async () => {

@@ -22,6 +22,7 @@ export const WRITE_ACK: Record<string, string> = {
   start_period: 'Started.',
   resume_clock: 'Started.',
   pause_clock: 'Stopped.',
+  set_clock: 'Done.',
   advance_period: 'Done.',
   undo_last_event: 'Undone.',
 };
@@ -75,7 +76,10 @@ export function createTools(call: ToolCaller) {
           .string()
           .nullable()
           .describe('Scoring team as spoken, usually a color like "Blue". Null if not said.'),
-        scorer: z.string().describe('The goal scorer as spoken, for example "12" or "Morand".'),
+        scorer: z
+          .string()
+          .nullable()
+          .describe('The goal scorer as spoken, for example "12" or "Morand". Null if not said yet.'),
         assists: z
           .array(z.string())
           .max(2)
@@ -130,6 +134,15 @@ export function createTools(call: ToolCaller) {
       description: 'Restart the stopped game clock.',
       parameters: noArgs,
       execute: exec(call, 'resume_clock', WRITE_ACK.resume_clock),
+    }),
+    llm.tool({
+      name: 'set_clock',
+      description:
+        'Set the game clock to a time, for "set the clock to", "update the time to", or "the clock should be". Does not start or stop it.',
+      parameters: z.object({
+        clock: z.string().describe('Time remaining as M:SS, for example "10:02" for "ten oh two" or "ten minutes two seconds".'),
+      }),
+      execute: exec(call, 'set_clock', WRITE_ACK.set_clock),
     }),
     llm.tool({
       name: 'undo_last_event',

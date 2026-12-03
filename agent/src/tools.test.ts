@@ -12,6 +12,7 @@ const EXPECTED = [
   'advance_period',
   'pause_clock',
   'resume_clock',
+  'set_clock',
   'undo_last_event',
 ];
 
@@ -76,4 +77,7 @@ test('instructions and keyterms carry the rosters', () => {
   assert.match(text, /Yellow \(away\): Sammy Goldfinger/);
   assert.match(text, /one word/);
   assert.ok(keytermsFrom(state).includes('Goldfinger'));
+  // Command words lead the list so the 100-term cap never drops them.
+  assert.deepEqual(keytermsFrom(state).slice(0, 2), ['goal', 'penalty']);
+  assert.match(text, /mishears "goal"/);
 });

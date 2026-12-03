@@ -325,7 +325,7 @@ function VoiceSession({
   onLeave: () => void;
   onToggleChirps: () => void;
 }) {
-  const { state, audioTrack, agentTranscriptions } = useVoiceAssistant();
+  const { state, audioTrack } = useVoiceAssistant();
   const streams = useTranscriptions();
   const talking = status === "talking";
 
@@ -336,10 +336,10 @@ function VoiceSession({
       : state === "speaking"
         ? "Speaking…"
         : status === "waiting" || state === "connecting" || state === "disconnected"
-          ? "Waiting for the voice agent…"
-          : "Voice ready · hold to talk (or Space)";
+          ? "Waiting for scorekeeper…"
+          : "Voice ready · push to talk (or Space)";
 
-  const lines = visibleLines(rpcLines, streams, agentTranscriptions);
+  const lines = visibleLines(rpcLines, streams);
 
   return (
     <div className="panel-bare p-3 space-y-2">
@@ -367,18 +367,11 @@ function VoiceSession({
         label="Tap to hear the agent"
         className="w-full min-h-[40px] font-semibold text-[13px] tracking-[0.06em] border bg-board-3 text-ice border-ice/40 rounded-[2px]"
       />
-      <div className="flex items-stretch gap-2">
-        <BarVisualizer
-          state={state}
-          trackRef={audioTrack}
-          barCount={5}
-          options={{ minHeight: 15, maxHeight: 100 }}
-          className="voice-meter shrink-0"
-          aria-hidden
-        />
+      <div className="flex items-center gap-3">
         <button
           type="button"
           aria-pressed={talking}
+          aria-label={talking ? "Release to send" : "Push to talk"}
           disabled={disabled || (status !== "ready" && !talking)}
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -388,12 +381,26 @@ function VoiceSession({
           onPointerCancel={() => void onRelease(true)}
           onContextMenu={(e) => e.preventDefault()}
           style={{ touchAction: "none", WebkitTouchCallout: "none", userSelect: "none" }}
-          className={`flex-1 min-h-[64px] font-semibold text-[15px] tracking-[0.08em] border rounded-[2px] transition-colors disabled:opacity-50 ${
+          className={`shrink-0 size-14 grid place-items-center rounded-full border transition-colors disabled:opacity-50 ${
             talking ? "bg-goal text-ink border-goal" : "bg-board-3 text-ice border-ice/40"
           }`}
         >
-          {talking ? "TALKING · RELEASE TO SEND" : "HOLD TO TALK"}
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <rect x="9" y="3" width="6" height="11" rx="3" />
+            <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+          </svg>
         </button>
+        <span className="eyebrow text-[12px] text-ink-faint" aria-hidden>
+          {talking ? "Release to send" : "Push to talk"}
+        </span>
+        <BarVisualizer
+          state={state}
+          trackRef={audioTrack}
+          barCount={5}
+          options={{ minHeight: 15, maxHeight: 100 }}
+          className="voice-meter shrink-0 ml-auto"
+          aria-hidden
+        />
       </div>
       {error && <div className="text-goal text-[12px]">{error}</div>}
       {lines.length > 0 && (
@@ -410,27 +417,22 @@ function VoiceSession({
   );
 }
 
+// One timeline, oldest first, of what you said, what the agent said, and the
+// detailed result of each tool call. The agent only speaks a one-word ack
+// ("Logged.") after a write, so those are dropped in favour of the tool line.
 function visibleLines(
   rpcLines: Line[],
-  streams: { text: string; participantInfo: { identity: string } }[],
-  agentTranscriptions: { id: string; text: string; final: boolean }[],
+  streams: { text: string; participantInfo: { identity: string }; streamInfo: { id: string; timestamp: number } }[],
 ): Line[] {
   const seen = new Set(rpcLines.map((l) => l.text));
   const out: Line[] = [...rpcLines];
   for (const s of streams) {
     const text = s.text.trim();
     if (!text || seen.has(text)) continue;
-    // Agent streams are covered by rpcLines or agentTranscriptions.
-    if (s.participantInfo.identity.startsWith("scorekeeper-")) {
-      seen.add(text);
-      out.push({ id: 1000 + out.length, who: "you", text });
-    }
-  }
-  for (const t of agentTranscriptions) {
-    const text = t.text.trim();
-    if (!t.final || !text || seen.has(text) || SHORT_ACK.test(text)) continue;
+    const who = s.participantInfo.identity.startsWith("scorekeeper-") ? "you" : "agent";
+    if (who === "agent" && SHORT_ACK.test(text)) continue;
     seen.add(text);
-    out.push({ id: 2000 + out.length, who: "agent", text });
+    out.push({ id: s.streamInfo.id, who, text, at: s.streamInfo.timestamp });
   }
-  return out.slice(-4);
+  return out.sort((a, b) => a.at - b.at).slice(-6);
 }

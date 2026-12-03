@@ -267,6 +267,7 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
       advancePeriod: (input) => act(() => advancePeriod(input)),
       undoEvent: (input) => act(() => undoEvent(input)),
       setRunning,
+      applyClock: (s) => applyClockRef.current(s),
     };
   }, [router]);
 
@@ -279,6 +280,10 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
     if (clamped === 0) setRunning(false);
     run(() => setClock({ gameId: game.id, clockSeconds: clamped, period: game.period }));
   };
+  const applyClockRef = useRef(applyClock);
+  useEffect(() => {
+    applyClockRef.current = applyClock;
+  });
 
   const onUndoSpecific = (eventId: string) => {
     if (!confirm("Delete this event? Score will be adjusted if needed.")) return;

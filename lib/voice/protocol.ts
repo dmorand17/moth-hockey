@@ -12,6 +12,7 @@ export const VOICE_TOOLS = [
   "advance_period",
   "pause_clock",
   "resume_clock",
+  "set_clock",
   "undo_last_event",
 ] as const;
 

@@ -71,6 +71,8 @@ export type VoiceDeps = {
   advancePeriod: (input: { gameId: string }) => Promise<ActionResult>;
   undoEvent: (input: { gameId: string; eventId: string }) => Promise<ActionResult>;
   setRunning: (running: boolean) => void;
+  /** Sets the scorekeeper's clock without changing whether it runs. */
+  applyClock: (clockSeconds: number) => void;
 };
 
 const PERIOD_WORDS = ["", "first period", "second period", "third period", "overtime", "shootout"];
@@ -153,12 +155,16 @@ export function planGoal(
   if (ctx.period >= 5) return { ok: false, result: { ok: false, error: "Shootout goals are tallied on screen, not by voice yet." } };
   const t = pickTeam(ctx, args.team);
   if (!t.ok) return t;
+  // "Goal Frost Giants" with no scorer: ask, instead of searching for nothing.
+  if (!spoken(args.scorer)) {
+    return { ok: false, result: { ok: false, ask: t.value ? `Who scored for ${t.value.name}?` : "Who scored?" } };
+  }
   const s = pickPlayer(ctx, args.scorer, t.value, "scorer");
   if (!s.ok) return s;
   const team = s.value.team;
   const scorer = s.value.player;
 
-  const assistRefs = (args.assists ?? []).filter((a) => a && a.trim());
+  const assistRefs = (args.assists ?? []).filter(spoken);
   if (assistRefs.length > 2) {
     return { ok: false, result: { ok: false, ask: "A goal has at most two assists. Which two?" } };
   }
@@ -320,6 +326,15 @@ export async function runVoiceTool(
       deps.setRunning(false);
       return { ok: true, say: `Clock stopped, ${stamp(ctx)}.` };
 
+    case "set_clock": {
+      if (ctx.period >= 5) return { ok: false, error: "There's no clock in a shootout." };
+      const m = /^(\d{1,2}):([0-5]\d)$/.exec(str(args.clock)?.trim() ?? "");
+      if (!m) return { ok: false, error: "Say the clock as minutes and seconds, like ten oh two." };
+      const seconds = Number(m[1]) * 60 + Number(m[2]);
+      deps.applyClock(seconds);
+      return { ok: true, say: `Clock set to ${formatClock(seconds)}.` };
+    }
+
     case "advance_period": {
       if (ctx.period >= 5) return { ok: false, error: "Already in the shootout." };
       if (ctx.period >= 3 && ctx.homeScore !== ctx.awayScore) {
@@ -337,6 +352,12 @@ export async function runVoiceTool(
       return res.ok ? { ok: true, say: `Removed ${describeEvent(ctx, last)}.` } : fail(res);
     }
   }
+}
+
+// The LLM sometimes writes the word "null" or "none" for a detail nobody said.
+function spoken(v: string | null | undefined): v is string {
+  const t = v?.trim().toLowerCase();
+  return !!t && t !== "null" && t !== "none" && t !== "unknown";
 }
 
 function str(v: unknown): string | null {

@@ -27,14 +27,28 @@ import type { VoiceContext, VoiceDeps } from "@/lib/voice/commands";
 const CLOCK_RE = /^(\d{1,2}):([0-5]?\d)$/;
 
 // Team colors span near-black (#1f2937) to near-white (#e5e7eb), so text laid on
-// a solid team color has to pick its own contrast rather than assume a dark board.
-function readableOn(hex: string): string {
+// a solid team color picks whichever of ink or board contrasts more with it.
+// A fixed luminance cutoff got mid-tones wrong: white on #4aa8ff is 2.3:1.
+function luminanceOf(hex: string): number {
   const h = hex.replace("#", "");
   const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255);
   const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
-  const luminance = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-  return luminance > 0.45 ? "var(--board)" : "var(--ink)";
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+const INK_HEX = "#f4f6f8"; // --ink
+const BOARD_HEX = "#0b0d10"; // --board
+
+function contrast(a: number, b: number): number {
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+function readableOn(hex: string): string {
+  const bg = luminanceOf(hex);
+  return contrast(bg, luminanceOf(BOARD_HEX)) > contrast(bg, luminanceOf(INK_HEX))
+    ? "var(--board)"
+    : "var(--ink)";
 }
 
 type Position = "forward" | "defense" | "goalie";
@@ -92,8 +106,10 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
 
   const [sheet, setSheet] = useState<
     | null
-    | { kind: "goal"; teamId: string }
-    | { kind: "penalty"; teamId: string }
+    // clockSeconds: the clock when GOAL/PENALTY was tapped. The event is
+    // stamped with it, not with the clock after picking players.
+    | { kind: "goal"; teamId: string; clockSeconds: number }
+    | { kind: "penalty"; teamId: string; clockSeconds: number }
     | { kind: "advance" }
     | { kind: "finalize" }
     | { kind: "clock" }
@@ -194,7 +210,15 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
   const run = (fn: () => Promise<{ ok: true; message?: string } | { ok: false; error: string }>) => {
     setError(null);
     startTransition(async () => {
-      const res = await fn();
+      // A thrown action (rink Wi-Fi drops, or a deploy mid-game) would
+      // otherwise reach the error boundary and replace the live screen.
+      let res: Awaited<ReturnType<typeof fn>>;
+      try {
+        res = await fn();
+      } catch (e) {
+        console.error("score action failed", e);
+        res = { ok: false, error: "Couldn't save. Check your signal and tap again." };
+      }
       if (!res.ok) {
         setError(res.error);
         toast.error(res.error);
@@ -379,14 +403,18 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
           <>
             <TeamActionColumn
               team={game.awayTeam}
-              onGoal={() => setSheet({ kind: "goal", teamId: game.awayTeam.id })}
-              onPenalty={() => setSheet({ kind: "penalty", teamId: game.awayTeam.id })}
+              onGoal={() => setSheet({ kind: "goal", teamId: game.awayTeam.id, clockSeconds: displayClock })}
+              onPenalty={() =>
+                setSheet({ kind: "penalty", teamId: game.awayTeam.id, clockSeconds: displayClock })
+              }
               disabled={pending}
             />
             <TeamActionColumn
               team={game.homeTeam}
-              onGoal={() => setSheet({ kind: "goal", teamId: game.homeTeam.id })}
-              onPenalty={() => setSheet({ kind: "penalty", teamId: game.homeTeam.id })}
+              onGoal={() => setSheet({ kind: "goal", teamId: game.homeTeam.id, clockSeconds: displayClock })}
+              onPenalty={() =>
+                setSheet({ kind: "penalty", teamId: game.homeTeam.id, clockSeconds: displayClock })
+              }
               disabled={pending}
             />
           </>
@@ -485,7 +513,7 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
 
       {sheet?.kind === "goal" && (
         <GoalSheet
-          game={{ ...game, clockSeconds: displayClock }}
+          game={{ ...game, clockSeconds: sheet.clockSeconds }}
           initialTeamId={sheet.teamId}
           homeRoster={homeRoster}
           awayRoster={awayRoster}
@@ -499,7 +527,7 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
 
       {sheet?.kind === "penalty" && (
         <PenaltySheet
-          game={{ ...game, clockSeconds: displayClock }}
+          game={{ ...game, clockSeconds: sheet.clockSeconds }}
           initialTeamId={sheet.teamId}
           homeRoster={homeRoster}
           awayRoster={awayRoster}
@@ -1097,10 +1125,12 @@ function ClockSheet({
 
 function Sheet({
   title,
+  subtitle,
   onCancel,
   children,
 }: {
   title: string;
+  subtitle?: string;
   onCancel: () => void;
   children: React.ReactNode;
 }) {
@@ -1108,7 +1138,12 @@ function Sheet({
     <div className="fixed inset-0 z-30 flex flex-col justify-end bg-board/80 backdrop-blur-sm">
       <div className="bg-board-2 border-t border-rule-strong rounded-t-lg max-h-[92dvh] flex flex-col">
         <header className="p-3 flex items-center justify-between border-b border-rule shrink-0">
-          <h3 className="font-semibold text-[18px] tracking-[0.1em]">{title}</h3>
+          <div className="min-w-0">
+            <h3 className="font-semibold text-[18px] tracking-[0.1em]">{title}</h3>
+            {subtitle && (
+              <p className="digit text-[13px] text-ink-dim tabular-nums mt-0.5">{subtitle}</p>
+            )}
+          </div>
           <button
             type="button"
             onClick={onCancel}
@@ -1158,7 +1193,11 @@ function GoalSheet({
   const step: "scorer" | "assists" = !scorerId ? "scorer" : "assists";
 
   return (
-    <Sheet title={`Goal · ${teamLabel}`} onCancel={onCancel}>
+    <Sheet
+      title={`Goal · ${teamLabel}`}
+      subtitle={`${formatPeriod(game.period)} · ${formatClock(game.clockSeconds)}`}
+      onCancel={onCancel}
+    >
       {step === "scorer" && (
         <div className="space-y-2">
           <p className="eyebrow text-[10px]">Scorer</p>
@@ -1280,7 +1319,11 @@ function PenaltySheet({
     !!shotResult;
 
   return (
-    <Sheet title={`Penalty · ${teamLabel}`} onCancel={onCancel}>
+    <Sheet
+      title={`Penalty · ${teamLabel}`}
+      subtitle={`${formatPeriod(game.period)} · ${formatClock(game.clockSeconds)}`}
+      onCancel={onCancel}
+    >
       {step === "offender" && (
         <div className="space-y-2">
           <p className="eyebrow text-[10px]">Offender</p>

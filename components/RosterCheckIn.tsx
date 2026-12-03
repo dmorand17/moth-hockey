@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { createNewSub, startGame, updateRoster } from "@/app/score/[gameId]/actions";
@@ -70,6 +71,8 @@ export function RosterCheckIn({
   );
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // Starting makes the game live, with no undo in the app, so it asks first.
+  const [confirming, setConfirming] = useState(false);
   const router = useRouter();
 
   const homeGoalies = useMemo(
@@ -217,7 +220,7 @@ export function RosterCheckIn({
         <button
           type="button"
           disabled={!canStart}
-          onClick={onSubmit}
+          onClick={mode === "start" ? () => setConfirming(true) : onSubmit}
           className={`w-full min-h-[52px] font-semibold text-[18px] tracking-[0.06em] rounded-[2px] border transition-colors ${
             canStart
               ? "bg-goal text-board border-goal hover:bg-goal-glow"
@@ -240,7 +243,76 @@ export function RosterCheckIn({
           </p>
         )}
       </div>
+      {confirming && (
+        <StartConfirm
+          awayTeam={awayTeam.name}
+          homeTeam={homeTeam.name}
+          awayCount={away.filter((p) => checked.has(p.id)).length}
+          homeCount={home.filter((p) => checked.has(p.id)).length}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => {
+            setConfirming(false);
+            onSubmit();
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+function StartConfirm({
+  awayTeam,
+  homeTeam,
+  awayCount,
+  homeCount,
+  onCancel,
+  onConfirm,
+}: {
+  awayTeam: string;
+  homeTeam: string;
+  awayCount: number;
+  homeCount: number;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  // Portaled to <body>: page wrappers create stacking contexts that would
+  // otherwise leave the bottom nav on top of this sheet.
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[60] flex flex-col justify-end bg-board/80 backdrop-blur-sm"
+      onClick={onCancel}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="start-confirm-title"
+        className="bg-board-2 border-t border-rule-strong rounded-t-lg p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-4"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h3 id="start-confirm-title" className="font-semibold text-[18px] text-ink">
+          Start {awayTeam} vs {homeTeam}?
+        </h3>
+        <p className="text-[15px] text-ink-dim">
+          {awayCount} and {homeCount} players checked in. The game goes live and shows as in
+          progress to everyone.
+        </p>
+        <button
+          type="button"
+          onClick={onConfirm}
+          className="w-full min-h-[52px] font-semibold text-[18px] tracking-[0.06em] rounded-[2px] border bg-goal text-board border-goal hover:bg-goal-glow"
+        >
+          Start Game
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="w-full min-h-[48px] font-semibold text-[15px] rounded-[2px] border border-rule text-ink-dim hover:text-ink"
+        >
+          Keep checking in
+        </button>
+      </div>
+    </div>,
+    document.body,
   );
 }
 

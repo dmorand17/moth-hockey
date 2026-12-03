@@ -5,7 +5,7 @@ Push-to-talk voice agent for the MOTH live scorekeeper, built with
 outside the Next.js build, and runs on LiveKit Cloud or any container host (for example k3s).
 
 How it works: the app's `/api/voice/token` route dispatches this agent by name into the room
-`moth-game-<gameId>`. The agent waits for the scorekeeper, reads the rosters over RPC, and keeps its
+`moth-game-<gameId>-<session>`. The agent waits for the scorekeeper, reads the rosters over RPC, and keeps its
 audio input off. The scorekeeper tab calls `start_turn` on press and `end_turn` on release
 ([manual turn control](https://docs.livekit.io/agents/logic/turns/#manual)). Each tool
 (`src/tools.ts`) is an RPC back to the tab, which runs the app's normal server actions. The agent also

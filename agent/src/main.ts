@@ -1,7 +1,7 @@
 // MOTH voice scorekeeper agent: push-to-talk ("walkie-talkie") over LiveKit.
 //
 // Flow: the app's token route dispatches this agent by name into the room
-// `moth-game-<gameId>`. The agent waits for the scorekeeper, reads the game
+// `moth-game-<gameId>-<session>`. The agent waits for the scorekeeper, reads the game
 // state over RPC, and keeps its audio input OFF. The tab calls start_turn on
 // press and end_turn on release (manual turn control), so nothing is
 // transcribed between presses.

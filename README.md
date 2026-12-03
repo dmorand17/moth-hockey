@@ -106,7 +106,7 @@ is written until you answer.
 
 How it fits together:
 
-- `components/VoiceControl.tsx` joins the room `moth-game-<gameId>` with a token from
+- `components/VoiceControl.tsx` joins the room `moth-game-<gameId>-<session>` with a token from
   `POST /api/voice/token` (admin or scorekeeper, live games only). The token dispatches the agent by
   name ([explicit dispatch](https://docs.livekit.io/agents/server/agent-dispatch/)).
 - The mic is published but muted. A press unmutes it and calls the agent's `start_turn` RPC; a

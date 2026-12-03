@@ -10,7 +10,13 @@ export type Position = "forward" | "defense" | "goalie";
 
 type Availability = "in" | "out" | null;
 
-type RosterPlayer = { id: string; name: string; position: Position; availability?: Availability };
+type RosterPlayer = {
+  id: string;
+  name: string;
+  position: Position;
+  availability?: Availability;
+  number?: number | null;
+};
 
 type Team = { id: string; name: string; color: string };
 
@@ -187,6 +193,11 @@ export function RosterCheckIn({
 
   return (
     <div className="space-y-5">
+      {/* The marks were only explained in a hover tooltip, which touch
+          screens never show. */}
+      <p className="text-[13px] text-ink-dim">
+        IN and OUT are each player&apos;s own reply for this game. — means no reply yet.
+      </p>
       <TeamRoster
         team={awayTeam}
         side="away"
@@ -385,6 +396,9 @@ function TeamRoster({
                   aria-hidden
                 >
                   {isChecked ? "✓" : ""}
+                </span>
+                <span className="digit text-[17px] leading-none w-7 shrink-0 text-ink tabular-nums">
+                  {p.number ?? ""}
                 </span>
                 <span className="flex-1 truncate text-[14px]">{p.name}</span>
                 {isLocked && (

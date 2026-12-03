@@ -84,6 +84,20 @@ describe("record_goal", () => {
     expect(calls).toHaveLength(0);
   });
 
+  test("asks for the infraction instead of saving a placeholder like \"unknown\"", async () => {
+    const { d, calls } = deps();
+    for (const penalty of ["unknown", "not sure", "penalty", "idk"]) {
+      const res = await runVoiceTool(
+        "record_penalty",
+        { team: "yellow", offender: "9", penalty, shot_taker: "7", shot_result: "saved" },
+        ctx(),
+        d,
+      );
+      expect("ask" in res && res.ask).toStartWith("What was the penalty on ");
+    }
+    expect(calls).toHaveLength(0);
+  });
+
   test("asks who took the penalty when only \"penalty\" is said, and writes nothing", async () => {
     const { d, calls } = deps();
     expect(await runVoiceTool("record_penalty", {}, ctx(), d)).toEqual({ ok: false, ask: "Who took the penalty?" });

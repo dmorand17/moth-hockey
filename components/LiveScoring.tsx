@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -114,7 +114,9 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
     | { kind: "finalize" }
     | { kind: "clock" }
     | { kind: "eventMenu"; event: EventRow }
+    | { kind: "deleteEvent"; event: EventRow }
     | { kind: "editEvent"; event: EventRow }
+    | { kind: "revertPeriod" }
   >(null);
 
   // Local clock that ticks while running. Source of truth for display only;
@@ -207,12 +209,17 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
     setClock({ gameId: game.id, clockSeconds: displayClock, period: game.period }).catch(() => {});
   }, [displayClock, running, game.id, game.period]);
 
-  const run = (fn: () => Promise<{ ok: true; message?: string } | { ok: false; error: string }>) => {
+  // success: what the toast says. undo: offer Undo for the event the write
+  // created, so a wrong save is one tap to take back.
+  const run = (
+    fn: () => Promise<ActionResult>,
+    opts: { success?: string; undo?: boolean } = {},
+  ) => {
     setError(null);
     startTransition(async () => {
       // A thrown action (rink Wi-Fi drops, or a deploy mid-game) would
       // otherwise reach the error boundary and replace the live screen.
-      let res: Awaited<ReturnType<typeof fn>>;
+      let res: ActionResult;
       try {
         res = await fn();
       } catch (e) {
@@ -222,10 +229,22 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
       if (!res.ok) {
         setError(res.error);
         toast.error(res.error);
-      } else {
-        toast.success(res.message ?? "Saved");
-        router.refresh();
+        return;
       }
+      const text = opts.success ?? res.message ?? "Saved";
+      const eventId = res.id;
+      if (opts.undo && eventId) {
+        toast.success(text, {
+          duration: 6000,
+          action: {
+            label: "Undo",
+            onClick: () => run(() => undoEvent({ gameId: game.id, eventId }), { success: "Undone" }),
+          },
+        });
+      } else {
+        toast.success(text);
+      }
+      router.refresh();
     });
   };
 
@@ -334,18 +353,42 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
     applyClockRef.current = applyClock;
   });
 
-  const onUndoSpecific = (eventId: string) => {
-    if (!confirm("Delete this event? Score will be adjusted if needed.")) return;
-    run(() => undoEvent({ gameId: game.id, eventId }));
-  };
+  const onRevertPeriod = () => setSheet({ kind: "revertPeriod" });
 
-  const onRevertPeriod = () => {
-    const stuck = events.filter((e) => e.period === game.period).length;
-    const warning = stuck
-      ? `\n\n${stuck} event${stuck === 1 ? "" : "s"} recorded in ${formatPeriod(game.period)} will stay there.`
-      : "";
-    if (!confirm(`Go back to ${formatPeriod(game.period - 1)}? The clock resets.${warning}`)) return;
-    run(() => revertPeriod({ gameId: game.id }));
+  // Toast text for a tapped-in goal or penalty: who, when, and the new score.
+  const rosterOf = (teamId: string) => (teamId === game.homeTeam.id ? homeRoster : awayRoster);
+  const goalToast = (p: {
+    teamId: string;
+    scorerId: string;
+    assist1Id?: string | null;
+    assist2Id?: string | null;
+    period: number;
+    clockSeconds: number;
+  }) => {
+    const roster = rosterOf(p.teamId);
+    const assists = [p.assist1Id, p.assist2Id].filter(Boolean).map((id) => playerLabel(roster, id!));
+    const away = game.awayScore + (p.teamId === game.awayTeam.id ? 1 : 0);
+    const home = game.homeScore + (p.teamId === game.homeTeam.id ? 1 : 0);
+    return [
+      `Goal · ${playerLabel(roster, p.scorerId)}`,
+      assists.length ? `A: ${assists.join(", ")}` : "Unassisted",
+      `${formatPeriod(p.period)} ${formatClock(p.clockSeconds)} · ${away}–${home}`,
+    ].join(" · ");
+  };
+  const penaltyToast = (p: {
+    committingTeamId: string;
+    offenderId: string;
+    penaltyType: PenaltyType;
+    penaltyTypeOther?: string | null;
+    shotTakerId: string;
+    shotResult: "goal" | "saved";
+  }) => {
+    const shooterTeam = p.committingTeamId === game.homeTeam.id ? game.awayTeam.id : game.homeTeam.id;
+    const type = p.penaltyType === "other" ? p.penaltyTypeOther || "Other" : prettyPenalty(p.penaltyType);
+    return `Penalty · ${playerLabel(rosterOf(p.committingTeamId), p.offenderId)} · ${type} · PS ${playerLabel(
+      rosterOf(shooterTeam),
+      p.shotTakerId,
+    )} ${p.shotResult === "goal" ? "scored" : "saved"}`;
   };
 
   const isP3End = game.period === 3;
@@ -520,7 +563,10 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
           onCancel={() => setSheet(null)}
           onSubmit={(payload) => {
             setSheet(null);
-            run(() => recordGoal({ gameId: game.id, ...payload }));
+            run(() => recordGoal({ gameId: game.id, ...payload }), {
+              success: goalToast(payload),
+              undo: true,
+            });
           }}
         />
       )}
@@ -534,7 +580,10 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
           onCancel={() => setSheet(null)}
           onSubmit={(payload) => {
             setSheet(null);
-            run(() => recordPenalty({ gameId: game.id, ...payload }));
+            run(() => recordPenalty({ gameId: game.id, ...payload }), {
+              success: penaltyToast(payload),
+              undo: true,
+            });
           }}
         />
       )}
@@ -575,26 +624,71 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
 
       {sheet?.kind === "eventMenu" && (
         <Sheet
-          title={`${sheet.event.type === "goal" ? "Goal" : "Penalty"} · ${sheet.event.scorer_name ?? ""}`}
+          title={eventTitle(sheet.event)}
+          subtitle={eventDetail(sheet.event, game)}
           onCancel={() => setSheet(null)}
         >
+          {/* Delete sits above Edit, away from the thumb, and is outlined:
+              it only opens a confirmation. */}
           <button
             type="button"
-            onClick={() => setSheet({ kind: "editEvent", event: sheet.event })}
-            className="w-full min-h-[52px] font-semibold text-[16px] tracking-[0.06em] rounded-[2px] border bg-board-3 text-ice border-ice/40 hover:border-ice"
+            onClick={() => setSheet({ kind: "deleteEvent", event: sheet.event })}
+            className="w-full min-h-[48px] font-semibold text-[15px] rounded-[2px] border border-rule text-goal hover:border-goal/60"
           >
-            EDIT
+            Delete {sheet.event.type === "goal" ? "goal" : "penalty"}…
           </button>
           <button
             type="button"
-            onClick={() => {
-              const id = sheet.event.id;
-              setSheet(null);
-              onUndoSpecific(id);
-            }}
-            className="w-full min-h-[52px] font-semibold text-[16px] tracking-[0.06em] rounded-[2px] border bg-board-3 text-goal border-goal/40 hover:border-goal"
+            onClick={() => setSheet({ kind: "editEvent", event: sheet.event })}
+            className="w-full min-h-[52px] font-semibold text-[18px] tracking-[0.06em] rounded-[2px] border bg-board-3 text-ice border-ice/40 hover:border-ice"
           >
-            DELETE
+            EDIT
+          </button>
+        </Sheet>
+      )}
+
+      {sheet?.kind === "deleteEvent" && (
+        <DeleteEventSheet
+          event={sheet.event}
+          game={game}
+          onCancel={() => setSheet(null)}
+          onConfirm={() => {
+            const eventId = sheet.event.id;
+            setSheet(null);
+            run(() => undoEvent({ gameId: game.id, eventId }), { success: "Deleted" });
+          }}
+        />
+      )}
+
+      {sheet?.kind === "revertPeriod" && (
+        <Sheet title={`Back to ${formatPeriod(game.period - 1)}?`} onCancel={() => setSheet(null)}>
+          <p className="text-[15px] text-ink-dim">
+            The clock resets for {formatPeriod(game.period - 1)}.
+            {(() => {
+              const stuck = events.filter((e) => e.period === game.period).length;
+              return stuck
+                ? ` ${stuck} event${stuck === 1 ? "" : "s"} recorded in ${formatPeriod(game.period)} will stay there.`
+                : "";
+            })()}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSheet(null);
+              run(() => revertPeriod({ gameId: game.id }), {
+                success: `Back to ${formatPeriod(game.period - 1)}`,
+              });
+            }}
+            className="w-full min-h-[48px] font-semibold text-[15px] rounded-[2px] border border-rule-strong text-ink hover:border-ice"
+          >
+            Go back to {formatPeriod(game.period - 1)}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSheet(null)}
+            className="w-full min-h-[52px] font-semibold text-[16px] rounded-[2px] border bg-board-3 text-ink-dim border-rule hover:text-ink"
+          >
+            Stay in {formatPeriod(game.period)}
           </button>
         </Sheet>
       )}
@@ -825,6 +919,8 @@ function ShootoutTallyColumn({
   );
 }
 
+const RECENT_EVENTS = 5;
+
 function EventsList({
   events,
   homeTeam,
@@ -838,6 +934,9 @@ function EventsList({
   onSelect: (event: EventRow) => void;
   disabled: boolean;
 }) {
+  // The latest few are what a scorekeeper checks; the full log stays a tap
+  // away, so the GOAL buttons aren't far above a long list.
+  const [showAll, setShowAll] = useState(false);
   if (events.length === 0) {
     return (
       <div className="border-t border-rule pt-3">
@@ -877,7 +976,7 @@ function EventsList({
         <span className="eyebrow text-[10px] text-ink-faint">tap to edit</span>
       </div>
       <ol className="divide-y divide-rule">
-        {events.map((e) => {
+        {(showAll ? events : events.slice(0, RECENT_EVENTS)).map((e) => {
           const team = e.team_id === homeTeam.id ? homeTeam : awayTeam;
           const isGoal = e.type === "goal";
           return (
@@ -949,6 +1048,15 @@ function EventsList({
           );
         })}
       </ol>
+      {events.length > RECENT_EVENTS && (
+        <button
+          type="button"
+          onClick={() => setShowAll((v) => !v)}
+          className="w-full min-h-[44px] font-semibold text-[14px] text-ink-dim hover:text-ink border border-rule rounded-[2px]"
+        >
+          {showAll ? "Show recent only" : `Show all ${events.length} events`}
+        </button>
+      )}
     </div>
   );
 }
@@ -978,7 +1086,7 @@ function PeriodStepper({
   disabled?: boolean;
 }) {
   const arrowCls =
-    "w-9 min-h-[36px] flex items-center justify-center rounded-[2px] border border-rule bg-board-3/80 text-ink-dim text-[15px] leading-none transition-colors hover:border-ice hover:text-ice disabled:opacity-25 disabled:hover:border-rule disabled:hover:text-ink-dim";
+    "w-11 min-h-[44px] flex items-center justify-center rounded-[2px] border border-rule bg-board-3/80 text-ink-dim text-[15px] leading-none transition-colors hover:border-ice hover:text-ice disabled:opacity-25 disabled:hover:border-rule disabled:hover:text-ink-dim";
   return (
     <div className="flex items-center gap-1.5">
       <button
@@ -1126,20 +1234,76 @@ function ClockSheet({
 function Sheet({
   title,
   subtitle,
+  cancelLabel = "Cancel",
   onCancel,
   children,
 }: {
   title: string;
   subtitle?: string;
+  cancelLabel?: string;
   onCancel: () => void;
   children: React.ReactNode;
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const onCancelRef = useRef(onCancel);
+  useEffect(() => {
+    onCancelRef.current = onCancel;
+  });
+  // Dialog behaviour: focus moves in (unless a field already took it),
+  // Tab stays inside, Escape closes, and focus goes back on close.
+  useEffect(() => {
+    const panel = panelRef.current;
+    const prev = document.activeElement as HTMLElement | null;
+    if (panel && !panel.contains(document.activeElement)) panel.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onCancelRef.current();
+        return;
+      }
+      if (e.key !== "Tab" || !panel) return;
+      const items = panel.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input, select, textarea, [href], [tabindex]:not([tabindex="-1"])',
+      );
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === panel)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      if (prev?.isConnected) prev.focus();
+    };
+  }, []);
   return (
-    <div className="fixed inset-0 z-30 flex flex-col justify-end bg-board/80 backdrop-blur-sm">
-      <div className="bg-board-2 border-t border-rule-strong rounded-t-lg max-h-[92dvh] flex flex-col">
-        <header className="p-3 flex items-center justify-between border-b border-rule shrink-0">
+    <div
+      className="fixed inset-0 z-30 flex flex-col justify-end bg-board/80 backdrop-blur-sm"
+      onClick={onCancel}
+    >
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        // The panel only takes focus so Tab starts inside it; the global
+        // focus ring would outline the whole sheet.
+        style={{ outline: "none", boxShadow: "none" }}
+        className="bg-board-2 border-t border-rule-strong rounded-t-lg max-h-[92dvh] flex flex-col"
+      >
+        <header className="p-3 flex items-center justify-between gap-2 border-b border-rule shrink-0">
           <div className="min-w-0">
-            <h3 className="font-semibold text-[18px] tracking-[0.1em]">{title}</h3>
+            <h3 id={titleId} className="font-semibold text-[18px] tracking-[0.1em]">
+              {title}
+            </h3>
             {subtitle && (
               <p className="digit text-[13px] text-ink-dim tabular-nums mt-0.5">{subtitle}</p>
             )}
@@ -1147,9 +1311,9 @@ function Sheet({
           <button
             type="button"
             onClick={onCancel}
-            className="eyebrow text-[10px] text-ink-dim hover:text-ink min-h-[40px] px-3"
+            className="min-h-[44px] px-3 shrink-0 font-semibold text-[13px] tracking-[0.08em] uppercase text-ink-dim hover:text-ink"
           >
-            Cancel
+            {cancelLabel}
           </button>
         </header>
         <div className="overflow-y-auto overscroll-contain p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] space-y-3">
@@ -1157,6 +1321,121 @@ function Sheet({
         </div>
       </div>
     </div>
+  );
+}
+
+// A short guide for first-time volunteers, opened from the top bar.
+export function ScoreHelp({ voiceEnabled = false }: { voiceEnabled?: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="eyebrow text-[11px] text-ink-faint hover:text-ink min-h-[44px] px-2"
+      >
+        How to score
+      </button>
+      {open && (
+        <Sheet title="How to score" cancelLabel="Close" onCancel={() => setOpen(false)}>
+          <ul className="space-y-3 text-[15px] text-ink-dim leading-snug">
+            <li>
+              <span className="text-ink font-semibold">Goals and penalties.</span>{" "}Tap GOAL or PENALTY
+              on the team&apos;s side, then pick players by jersey number. The time is taken when you tap
+              GOAL or PENALTY.
+            </li>
+            <li>
+              <span className="text-ink font-semibold">Clock.</span>{" "}START and PAUSE run it. Tap the time
+              to adjust it.
+            </li>
+            <li>
+              <span className="text-ink font-semibold">Periods.</span>{" "}The ◀ ▶ arrows by the period go
+              back a period or end this one early. At 0:00, a button to start the next period appears.
+            </li>
+            <li>
+              <span className="text-ink font-semibold">Mistakes.</span>{" "}Tap Undo on the message right after
+              saving, or tap any event in the list to edit or delete it.
+            </li>
+            <li>
+              <span className="text-ink font-semibold">In the event list,</span>{" "}A is an assist and PS is
+              the penalty shot.
+            </li>
+            {voiceEnabled && (
+              <li>
+                <span className="text-ink font-semibold">Voice.</span>{" "}Tap Turn on voice, hold the mic and
+                call it like &ldquo;Goal Blue twelve, assists seven and twenty-two.&rdquo;
+              </li>
+            )}
+          </ul>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+// "Goal · #7 Alex Boyd" style title for an event, from its row.
+function eventTitle(e: EventRow): string {
+  return `${e.type === "goal" ? "Goal" : "Penalty"} · ${e.scorer_name ?? "Unknown player"}`;
+}
+
+// "Frost Giants · P2 12:57 · Tripping": enough to tell identical names apart.
+function eventDetail(e: EventRow, game: Game): string {
+  const team = e.team_id === game.homeTeam.id ? game.homeTeam.name : game.awayTeam.name;
+  const what =
+    e.type === "goal"
+      ? [e.assist1_name, e.assist2_name].filter(Boolean).length
+        ? `A: ${[e.assist1_name, e.assist2_name].filter(Boolean).join(", ")}`
+        : "Unassisted"
+      : e.penalty_type === "other"
+        ? e.penalty_type_other || "Other"
+        : prettyPenalty(e.penalty_type);
+  return `${team} · ${formatPeriod(e.period)} ${formatClock(e.clock_seconds)} · ${what}`;
+}
+
+function DeleteEventSheet({
+  event,
+  game,
+  onCancel,
+  onConfirm,
+}: {
+  event: EventRow;
+  game: Game;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  // The team whose score drops: the scorer's for a goal, the shooter's
+  // (opposite the offender) for a penalty shot that went in.
+  const scoredFor =
+    event.type === "goal"
+      ? event.team_id
+      : event.penalty_shot_result === "goal"
+        ? event.team_id === game.homeTeam.id
+          ? game.awayTeam.id
+          : game.homeTeam.id
+        : null;
+  const away = game.awayScore - (scoredFor === game.awayTeam.id ? 1 : 0);
+  const home = game.homeScore - (scoredFor === game.homeTeam.id ? 1 : 0);
+  const noun = event.type === "goal" ? "goal" : "penalty";
+  return (
+    <Sheet title={`Delete this ${noun}?`} subtitle={`${event.scorer_name ?? "Unknown player"} · ${eventDetail(event, game)}`} onCancel={onCancel}>
+      <p className="text-[15px] text-ink-dim">
+        {scoredFor ? `The score goes back to ${away}–${home}.` : "The score doesn't change."}
+      </p>
+      <button
+        type="button"
+        onClick={onConfirm}
+        className="w-full min-h-[48px] font-semibold text-[15px] rounded-[2px] border border-goal/60 text-goal hover:border-goal"
+      >
+        Delete {noun}
+      </button>
+      <button
+        type="button"
+        onClick={onCancel}
+        className="w-full min-h-[52px] font-semibold text-[16px] rounded-[2px] border bg-board-3 text-ink border-rule-strong hover:border-ice"
+      >
+        Keep it
+      </button>
+    </Sheet>
   );
 }
 
@@ -1432,6 +1711,17 @@ function PenaltySheet({
           >
             CONFIRM PENALTY
           </button>
+          {!canSubmit && (
+            <p className="text-[13px] text-ink-dim text-center">
+              {penaltyType === "other" && !otherText.trim()
+                ? "Describe the penalty"
+                : !shotTakerId && !shotResult
+                  ? "Pick the shooter and the result"
+                  : !shotTakerId
+                    ? "Pick the shooter"
+                    : "Pick goal or saved"}
+            </p>
+          )}
         </div>
       )}
     </Sheet>
@@ -1513,7 +1803,7 @@ function FinalizeSheet({
   return (
     <Sheet title="Finalize game" onCancel={onCancel}>
       <p className="text-[13px] text-ink-dim">
-        Locks the score, hides the game from /score, and posts it to standings + stats.
+        Locks the score and posts it to standings and stats. It leaves the scorekeeping list.
       </p>
       <div className="panel-bare p-3">
         <div className="grid grid-cols-3 items-center gap-2">
@@ -1641,6 +1931,16 @@ function EditEventSheet({
       !!shotTakerId &&
       !!shotResult;
   // Note: for a penalty the offender is stored/edited via `scorerId`.
+  const dirty =
+    scorerId !== event.scorer_id ||
+    a1 !== event.assist1_id ||
+    a2 !== event.assist2_id ||
+    penaltyType !== ((event.penalty_type as PenaltyType | null) ?? null) ||
+    otherText !== (event.penalty_type_other ?? "") ||
+    shotTakerId !== event.shooter_id ||
+    shotResult !== event.penalty_shot_result ||
+    period !== event.period ||
+    clock !== event.clock_seconds;
 
   const commit = () => {
     if (isGoal) {
@@ -1790,7 +2090,7 @@ function EditEventSheet({
           autoFocus
           inputMode="numeric"
           value={clockText}
-          onChange={(e) => setClockText(e.target.value)}
+          onChange={(e) => setClockText(maskClockInput(e.target.value))}
           className="w-full min-h-[44px] bg-board-2 border border-rule-strong rounded-[2px] px-2 text-[16px] text-ink tabular-nums"
         />
         {localError && <p className="text-goal text-[12px]">{localError}</p>}
@@ -1876,13 +2176,13 @@ function EditEventSheet({
       </div>
       <button
         type="button"
-        disabled={!canSave}
+        disabled={!canSave || !dirty}
         onClick={commit}
         className={`w-full min-h-[52px] font-semibold text-[18px] tracking-[0.06em] rounded-[2px] border ${
-          canSave ? "bg-ice text-board border-ice" : "bg-board-3 text-ink-faint border-rule cursor-not-allowed"
+          canSave && dirty ? "bg-ice text-board border-ice" : "bg-board-3 text-ink-faint border-rule cursor-not-allowed"
         }`}
       >
-        SAVE CHANGES
+        {dirty ? "SAVE CHANGES" : "NO CHANGES"}
       </button>
     </Sheet>
   );
@@ -1935,7 +2235,7 @@ function PlayerGrid({
             aria-pressed={isSelected}
             className={`min-h-[48px] px-3 py-2 text-left rounded-[2px] border flex items-center gap-2 ${
               isSelected
-                ? "bg-board-3 border-ice text-ink"
+                ? "bg-ice/15 border-ice text-ink"
                 : "border-rule text-ink-dim hover:border-rule-strong hover:text-ink"
             }`}
           >
@@ -1951,6 +2251,11 @@ function PlayerGrid({
               {p.position === "forward" ? "FWD" : p.position === "defense" ? "DEF" : "G"}
             </span>
             {p.isSub && <span className="eyebrow text-[9px] text-goal">SUB</span>}
+            {isSelected && (
+              <svg aria-hidden viewBox="0 0 16 16" className="size-4 shrink-0 text-ice" fill="none">
+                <path d="M3 8.5l3 3 7-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            )}
           </button>
         );
       })}

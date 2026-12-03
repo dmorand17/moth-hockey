@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { SectionHeader } from "@/components/SectionHeader";
 import { TeamBadge } from "@/components/TeamBadge";
 import { RosterCheckIn } from "@/components/RosterCheckIn";
-import { LiveScoring } from "@/components/LiveScoring";
+import { LiveScoring, ScoreHelp } from "@/components/LiveScoring";
 import { HideChrome } from "@/components/HideChrome";
 import { InstallHint } from "@/components/InstallHint";
 import { getSessionIfRole, requireRole } from "@/lib/auth";
@@ -72,7 +72,7 @@ async function CheckInView({ game }: { game: GameRow }) {
   const { data: rosterRows, error } = await supabase
     .from("team_players")
     .select(
-      "team_id, position, player:player_id(id, first_name, last_name)",
+      "team_id, position, jersey_number, player:player_id(id, first_name, last_name)",
     )
     .eq("season_id", game.season_id)
     .in("team_id", [game.home_team_id, game.away_team_id]);
@@ -81,6 +81,7 @@ async function CheckInView({ game }: { game: GameRow }) {
   type RosterRow = {
     team_id: string;
     position: Position;
+    jersey_number: number | null;
     player: { id: string; first_name: string; last_name: string };
   };
   const rows = (rosterRows ?? []) as unknown as RosterRow[];
@@ -98,10 +99,10 @@ async function CheckInView({ game }: { game: GameRow }) {
 
   const home = rows
     .filter((r) => r.team_id === game.home_team_id)
-    .map((r) => ({ id: r.player.id, name: `${r.player.first_name} ${r.player.last_name}`, position: r.position, availability: availability.get(r.player.id) ?? null }));
+    .map((r) => ({ id: r.player.id, name: `${r.player.first_name} ${r.player.last_name}`, number: r.jersey_number, position: r.position, availability: availability.get(r.player.id) ?? null }));
   const away = rows
     .filter((r) => r.team_id === game.away_team_id)
-    .map((r) => ({ id: r.player.id, name: `${r.player.first_name} ${r.player.last_name}`, position: r.position, availability: availability.get(r.player.id) ?? null }));
+    .map((r) => ({ id: r.player.id, name: `${r.player.first_name} ${r.player.last_name}`, number: r.jersey_number, position: r.position, availability: availability.get(r.player.id) ?? null }));
 
   // Everyone starts checked except players who explicitly marked themselves OUT.
   const initiallyChecked = [...home, ...away]
@@ -262,12 +263,13 @@ async function LiveView({ game }: { game: GameRow }) {
     <div className="space-y-2">
       <HideChrome />
       <div className="flex items-center justify-between gap-3 -mt-1">
-        <Link href="/score" className="eyebrow text-[10px] text-ink-faint hover:text-ink min-h-[36px] flex items-center">
+        <Link href="/score" className="eyebrow text-[11px] text-ink-faint hover:text-ink min-h-[44px] flex items-center">
           ← Games
         </Link>
+        <ScoreHelp voiceEnabled={voiceOn} />
         <Link
           href={`/score/${game.id}/roster`}
-          className="eyebrow text-[10px] text-ink-faint hover:text-ice min-h-[36px] flex items-center"
+          className="eyebrow text-[11px] text-ink-faint hover:text-ice min-h-[44px] flex items-center"
         >
           Edit lineup →
         </Link>

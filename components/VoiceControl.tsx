@@ -249,6 +249,9 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
 
       await next.connect(body.serverUrl, body.token);
       await next.startAudio();
+      // Mount the audio renderer now: the agent greets as soon as it joins,
+      // often before the mic below is ready.
+      setRoom(next);
 
       // Publish the mic once, muted: a press only flips mute, so it's instant.
       const mic = await createLocalAudioTrack({
@@ -260,7 +263,6 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
       await mic.mute();
       micRef.current = mic;
 
-      setRoom(next);
       setStatus(agentIdentityIn(next) ? "ready" : "waiting");
       bumpIdle();
     } catch (e) {
@@ -376,17 +378,17 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
           </div>
           <LeaveButton onClick={() => void leave()} />
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-col items-center gap-2 py-1 text-center select-none [-webkit-touch-callout:none]">
           <button
             type="button"
             aria-label="Reconnect voice"
             disabled={disabled || resuming}
             onClick={() => void join(true)}
-            className="shrink-0 size-14 grid place-items-center rounded-full border bg-board-3 text-ice border-ice/40 disabled:opacity-50"
+            className="size-24 grid place-items-center rounded-full border-2 bg-board-3 text-ice border-ice/50 disabled:opacity-50"
           >
-            <MicIcon size={22} />
+            <MicIcon size={36} />
           </button>
-          <div className="min-w-0 flex-1">
+          <div>
             <div className="text-[15px] font-semibold text-ink">{resuming ? "Waking the scorekeeper…" : "Tap to reconnect"}</div>
             <div className="text-[12px] text-ink-faint">
               {resuming ? "Hold to talk once it says Ready." : "Voice pauses when it's quiet, to save minutes."}
@@ -397,8 +399,18 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
     );
   }
 
+  // Kept at the same spot in both trees below, so it doesn't remount (and cut
+  // off the agent's greeting) when the panel switches to the live view.
+  const audio = room ? (
+    <RoomContext.Provider value={room}>
+      <RoomAudioRenderer />
+    </RoomContext.Provider>
+  ) : null;
+
   if (!room || status === "idle" || status === "connecting" || status === "error") {
     return (
+      <>
+      {audio}
       <div className={`${VOICE_PANEL} flex items-center gap-3`}>
         <span className="shrink-0 size-10 grid place-items-center rounded-full bg-ice/15 text-ice">
           <MicIcon size={20} />
@@ -417,12 +429,14 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
           {status === "connecting" ? "Connecting…" : "Start"}
         </button>
       </div>
+      </>
     );
   }
 
   return (
+    <>
+    {audio}
     <RoomContext.Provider value={room}>
-      <RoomAudioRenderer />
       <VoiceSession
         status={status}
         error={error}
@@ -435,6 +449,7 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
         onToggleChirps={toggleChirps}
       />
     </RoomContext.Provider>
+    </>
   );
 }
 
@@ -500,7 +515,7 @@ function VoiceSession({
         label="Tap to hear the agent"
         className="w-full min-h-[40px] font-semibold text-[13px] tracking-[0.06em] border bg-board-3 text-ice border-ice/40 rounded-[2px]"
       />
-      <div className="flex items-center gap-3">
+      <div className="flex flex-col items-center gap-2 py-1 select-none [-webkit-touch-callout:none]">
         <button
           type="button"
           aria-pressed={talking}
@@ -514,24 +529,25 @@ function VoiceSession({
           onPointerCancel={() => void onRelease(true)}
           onContextMenu={(e) => e.preventDefault()}
           style={{ touchAction: "none", WebkitTouchCallout: "none", userSelect: "none" }}
-          className={`shrink-0 size-14 grid place-items-center rounded-full border transition-colors disabled:opacity-50 ${
-            talking ? "bg-goal text-ink border-goal" : "bg-board-3 text-ice border-ice/40"
+          className={`size-24 grid place-items-center rounded-full border-2 transition-colors disabled:opacity-50 ${
+            talking ? "bg-goal text-ink border-goal" : "bg-board-3 text-ice border-ice/50"
           }`}
         >
-          <MicIcon size={22} />
+          <MicIcon size={36} />
         </button>
-        <div className="min-w-0 flex-1" aria-hidden>
-          <div className="text-[15px] font-semibold text-ink">{talking ? "Release to send" : "Hold to talk"}</div>
-          <div className="hidden sm:block text-[12px] text-ink-faint">or hold Space</div>
+        <div className="flex items-center gap-2" aria-hidden>
+          <span className="text-[15px] font-semibold text-ink">{talking ? "Release to send" : "Hold to talk"}</span>
+          <BarVisualizer
+            state={state}
+            trackRef={audioTrack}
+            barCount={5}
+            options={{ minHeight: 15, maxHeight: 100 }}
+            className="voice-meter shrink-0"
+          />
         </div>
-        <BarVisualizer
-          state={state}
-          trackRef={audioTrack}
-          barCount={5}
-          options={{ minHeight: 15, maxHeight: 100 }}
-          className="voice-meter shrink-0"
-          aria-hidden
-        />
+        <div className="hidden sm:block -mt-2 text-[12px] text-ink-faint" aria-hidden>
+          or hold Space
+        </div>
       </div>
       {error && <div className="text-goal text-[12px]">{error}</div>}
       {lines.length > 0 && (

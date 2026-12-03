@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -27,14 +27,28 @@ import type { VoiceContext, VoiceDeps } from "@/lib/voice/commands";
 const CLOCK_RE = /^(\d{1,2}):([0-5]?\d)$/;
 
 // Team colors span near-black (#1f2937) to near-white (#e5e7eb), so text laid on
-// a solid team color has to pick its own contrast rather than assume a dark board.
-function readableOn(hex: string): string {
+// a solid team color picks whichever of ink or board contrasts more with it.
+// A fixed luminance cutoff got mid-tones wrong: white on #4aa8ff is 2.3:1.
+function luminanceOf(hex: string): number {
   const h = hex.replace("#", "");
   const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255);
   const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
-  const luminance = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-  return luminance > 0.45 ? "var(--board)" : "var(--ink)";
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+const INK_HEX = "#f4f6f8"; // --ink
+const BOARD_HEX = "#0b0d10"; // --board
+
+function contrast(a: number, b: number): number {
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+function readableOn(hex: string): string {
+  const bg = luminanceOf(hex);
+  return contrast(bg, luminanceOf(BOARD_HEX)) > contrast(bg, luminanceOf(INK_HEX))
+    ? "var(--board)"
+    : "var(--ink)";
 }
 
 type Position = "forward" | "defense" | "goalie";
@@ -92,13 +106,17 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
 
   const [sheet, setSheet] = useState<
     | null
-    | { kind: "goal"; teamId: string }
-    | { kind: "penalty"; teamId: string }
+    // clockSeconds: the clock when GOAL/PENALTY was tapped. The event is
+    // stamped with it, not with the clock after picking players.
+    | { kind: "goal"; teamId: string; clockSeconds: number }
+    | { kind: "penalty"; teamId: string; clockSeconds: number }
     | { kind: "advance" }
     | { kind: "finalize" }
     | { kind: "clock" }
     | { kind: "eventMenu"; event: EventRow }
+    | { kind: "deleteEvent"; event: EventRow }
     | { kind: "editEvent"; event: EventRow }
+    | { kind: "revertPeriod" }
   >(null);
 
   // Local clock that ticks while running. Source of truth for display only;
@@ -191,17 +209,42 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
     setClock({ gameId: game.id, clockSeconds: displayClock, period: game.period }).catch(() => {});
   }, [displayClock, running, game.id, game.period]);
 
-  const run = (fn: () => Promise<{ ok: true; message?: string } | { ok: false; error: string }>) => {
+  // success: what the toast says. undo: offer Undo for the event the write
+  // created, so a wrong save is one tap to take back.
+  const run = (
+    fn: () => Promise<ActionResult>,
+    opts: { success?: string; undo?: boolean } = {},
+  ) => {
     setError(null);
     startTransition(async () => {
-      const res = await fn();
+      // A thrown action (rink Wi-Fi drops, or a deploy mid-game) would
+      // otherwise reach the error boundary and replace the live screen.
+      let res: ActionResult;
+      try {
+        res = await fn();
+      } catch (e) {
+        console.error("score action failed", e);
+        res = { ok: false, error: "Couldn't save. Check your signal and tap again." };
+      }
       if (!res.ok) {
         setError(res.error);
         toast.error(res.error);
-      } else {
-        toast.success(res.message ?? "Saved");
-        router.refresh();
+        return;
       }
+      const text = opts.success ?? res.message ?? "Saved";
+      const eventId = res.id;
+      if (opts.undo && eventId) {
+        toast.success(text, {
+          duration: 6000,
+          action: {
+            label: "Undo",
+            onClick: () => run(() => undoEvent({ gameId: game.id, eventId }), { success: "Undone" }),
+          },
+        });
+      } else {
+        toast.success(text);
+      }
+      router.refresh();
     });
   };
 
@@ -310,18 +353,42 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
     applyClockRef.current = applyClock;
   });
 
-  const onUndoSpecific = (eventId: string) => {
-    if (!confirm("Delete this event? Score will be adjusted if needed.")) return;
-    run(() => undoEvent({ gameId: game.id, eventId }));
-  };
+  const onRevertPeriod = () => setSheet({ kind: "revertPeriod" });
 
-  const onRevertPeriod = () => {
-    const stuck = events.filter((e) => e.period === game.period).length;
-    const warning = stuck
-      ? `\n\n${stuck} event${stuck === 1 ? "" : "s"} recorded in ${formatPeriod(game.period)} will stay there.`
-      : "";
-    if (!confirm(`Go back to ${formatPeriod(game.period - 1)}? The clock resets.${warning}`)) return;
-    run(() => revertPeriod({ gameId: game.id }));
+  // Toast text for a tapped-in goal or penalty: who, when, and the new score.
+  const rosterOf = (teamId: string) => (teamId === game.homeTeam.id ? homeRoster : awayRoster);
+  const goalToast = (p: {
+    teamId: string;
+    scorerId: string;
+    assist1Id?: string | null;
+    assist2Id?: string | null;
+    period: number;
+    clockSeconds: number;
+  }) => {
+    const roster = rosterOf(p.teamId);
+    const assists = [p.assist1Id, p.assist2Id].filter(Boolean).map((id) => playerLabel(roster, id!));
+    const away = game.awayScore + (p.teamId === game.awayTeam.id ? 1 : 0);
+    const home = game.homeScore + (p.teamId === game.homeTeam.id ? 1 : 0);
+    return [
+      `Goal · ${playerLabel(roster, p.scorerId)}`,
+      assists.length ? `A: ${assists.join(", ")}` : "Unassisted",
+      `${formatPeriod(p.period)} ${formatClock(p.clockSeconds)} · ${away}–${home}`,
+    ].join(" · ");
+  };
+  const penaltyToast = (p: {
+    committingTeamId: string;
+    offenderId: string;
+    penaltyType: PenaltyType;
+    penaltyTypeOther?: string | null;
+    shotTakerId: string;
+    shotResult: "goal" | "saved";
+  }) => {
+    const shooterTeam = p.committingTeamId === game.homeTeam.id ? game.awayTeam.id : game.homeTeam.id;
+    const type = p.penaltyType === "other" ? p.penaltyTypeOther || "Other" : prettyPenalty(p.penaltyType);
+    return `Penalty · ${playerLabel(rosterOf(p.committingTeamId), p.offenderId)} · ${type} · PS ${playerLabel(
+      rosterOf(shooterTeam),
+      p.shotTakerId,
+    )} ${p.shotResult === "goal" ? "scored" : "saved"}`;
   };
 
   const isP3End = game.period === 3;
@@ -329,6 +396,7 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
   const inSO = game.period === 5;
   const tied = game.homeScore === game.awayScore;
   const soTied = game.shootoutHomeGoals === game.shootoutAwayGoals;
+  const periodOver = displayClock === 0 && !running;
 
   return (
     <div className="space-y-3 pb-3">
@@ -378,14 +446,18 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
           <>
             <TeamActionColumn
               team={game.awayTeam}
-              onGoal={() => setSheet({ kind: "goal", teamId: game.awayTeam.id })}
-              onPenalty={() => setSheet({ kind: "penalty", teamId: game.awayTeam.id })}
+              onGoal={() => setSheet({ kind: "goal", teamId: game.awayTeam.id, clockSeconds: displayClock })}
+              onPenalty={() =>
+                setSheet({ kind: "penalty", teamId: game.awayTeam.id, clockSeconds: displayClock })
+              }
               disabled={pending}
             />
             <TeamActionColumn
               team={game.homeTeam}
-              onGoal={() => setSheet({ kind: "goal", teamId: game.homeTeam.id })}
-              onPenalty={() => setSheet({ kind: "penalty", teamId: game.homeTeam.id })}
+              onGoal={() => setSheet({ kind: "goal", teamId: game.homeTeam.id, clockSeconds: displayClock })}
+              onPenalty={() =>
+                setSheet({ kind: "penalty", teamId: game.homeTeam.id, clockSeconds: displayClock })
+              }
               disabled={pending}
             />
           </>
@@ -399,8 +471,11 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
           - OT + decided: finalize (OT)
           - OT + tied: advance to shootout
           - Shootout + tally decided: finalize (shootout)
-          - Shootout + tied: disabled, prompts to adjust tallies */}
-      {game.period < 3 ? (
+          - Shootout + tied: disabled, prompts to adjust tallies
+          Advancing out of regulation only shows once the clock is stopped at
+          0:00, so a stray tap mid-period can't end it. The period stepper's ▶
+          still ends a period early. */}
+      {(game.period < 3 || (isP3End && tied)) && !periodOver ? null : game.period < 3 ? (
         <button
           type="button"
           onClick={() => setSheet({ kind: "advance" })}
@@ -481,28 +556,34 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
 
       {sheet?.kind === "goal" && (
         <GoalSheet
-          game={{ ...game, clockSeconds: displayClock }}
+          game={{ ...game, clockSeconds: sheet.clockSeconds }}
           initialTeamId={sheet.teamId}
           homeRoster={homeRoster}
           awayRoster={awayRoster}
           onCancel={() => setSheet(null)}
           onSubmit={(payload) => {
             setSheet(null);
-            run(() => recordGoal({ gameId: game.id, ...payload }));
+            run(() => recordGoal({ gameId: game.id, ...payload }), {
+              success: goalToast(payload),
+              undo: true,
+            });
           }}
         />
       )}
 
       {sheet?.kind === "penalty" && (
         <PenaltySheet
-          game={{ ...game, clockSeconds: displayClock }}
+          game={{ ...game, clockSeconds: sheet.clockSeconds }}
           initialTeamId={sheet.teamId}
           homeRoster={homeRoster}
           awayRoster={awayRoster}
           onCancel={() => setSheet(null)}
           onSubmit={(payload) => {
             setSheet(null);
-            run(() => recordPenalty({ gameId: game.id, ...payload }));
+            run(() => recordPenalty({ gameId: game.id, ...payload }), {
+              success: penaltyToast(payload),
+              undo: true,
+            });
           }}
         />
       )}
@@ -543,26 +624,71 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
 
       {sheet?.kind === "eventMenu" && (
         <Sheet
-          title={`${sheet.event.type === "goal" ? "Goal" : "Penalty"} · ${sheet.event.scorer_name ?? ""}`}
+          title={eventTitle(sheet.event)}
+          subtitle={eventDetail(sheet.event, game)}
           onCancel={() => setSheet(null)}
         >
+          {/* Delete sits above Edit, away from the thumb, and is outlined:
+              it only opens a confirmation. */}
           <button
             type="button"
-            onClick={() => setSheet({ kind: "editEvent", event: sheet.event })}
-            className="w-full min-h-[52px] font-semibold text-[16px] tracking-[0.06em] rounded-[2px] border bg-board-3 text-ice border-ice/40 hover:border-ice"
+            onClick={() => setSheet({ kind: "deleteEvent", event: sheet.event })}
+            className="w-full min-h-[48px] font-semibold text-[15px] rounded-[2px] border border-rule text-goal hover:border-goal/60"
           >
-            EDIT
+            Delete {sheet.event.type === "goal" ? "goal" : "penalty"}…
           </button>
           <button
             type="button"
-            onClick={() => {
-              const id = sheet.event.id;
-              setSheet(null);
-              onUndoSpecific(id);
-            }}
-            className="w-full min-h-[52px] font-semibold text-[16px] tracking-[0.06em] rounded-[2px] border bg-board-3 text-goal border-goal/40 hover:border-goal"
+            onClick={() => setSheet({ kind: "editEvent", event: sheet.event })}
+            className="w-full min-h-[52px] font-semibold text-[18px] tracking-[0.06em] rounded-[2px] border bg-board-3 text-ice border-ice/40 hover:border-ice"
           >
-            DELETE
+            EDIT
+          </button>
+        </Sheet>
+      )}
+
+      {sheet?.kind === "deleteEvent" && (
+        <DeleteEventSheet
+          event={sheet.event}
+          game={game}
+          onCancel={() => setSheet(null)}
+          onConfirm={() => {
+            const eventId = sheet.event.id;
+            setSheet(null);
+            run(() => undoEvent({ gameId: game.id, eventId }), { success: "Deleted" });
+          }}
+        />
+      )}
+
+      {sheet?.kind === "revertPeriod" && (
+        <Sheet title={`Back to ${formatPeriod(game.period - 1)}?`} onCancel={() => setSheet(null)}>
+          <p className="text-[15px] text-ink-dim">
+            The clock resets for {formatPeriod(game.period - 1)}.
+            {(() => {
+              const stuck = events.filter((e) => e.period === game.period).length;
+              return stuck
+                ? ` ${stuck} event${stuck === 1 ? "" : "s"} recorded in ${formatPeriod(game.period)} will stay there.`
+                : "";
+            })()}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSheet(null);
+              run(() => revertPeriod({ gameId: game.id }), {
+                success: `Back to ${formatPeriod(game.period - 1)}`,
+              });
+            }}
+            className="w-full min-h-[48px] font-semibold text-[15px] rounded-[2px] border border-rule-strong text-ink hover:border-ice"
+          >
+            Go back to {formatPeriod(game.period - 1)}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSheet(null)}
+            className="w-full min-h-[52px] font-semibold text-[16px] rounded-[2px] border bg-board-3 text-ink-dim border-rule hover:text-ink"
+          >
+            Stay in {formatPeriod(game.period)}
           </button>
         </Sheet>
       )}
@@ -605,11 +731,26 @@ function ScoreBar({
   disabled?: boolean;
 }) {
   return (
-    <div className="sticky top-0 z-20 -mx-4 sm:mx-0">
+    <div className="sticky top-[env(safe-area-inset-top)] z-20 -mx-4 sm:mx-0 before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-board">
       <div className="scoreboard relative overflow-hidden p-3 space-y-2">
+        {/* Names get their own row so they don't truncate against the
+            period control; the scores and clock sit on one line below. */}
+        <div className="relative flex items-center justify-between gap-3">
+          <TeamName team={game.awayTeam} align="left" />
+          <TeamName team={game.homeTeam} align="right" />
+        </div>
         <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-          <TeamScore team={game.awayTeam} score={game.awayScore} align="left" />
-          <div className="flex flex-col items-center min-w-[120px] gap-1.5">
+          <TeamScore score={game.awayScore} align="left" />
+          <div className="flex flex-col items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onEditClock}
+              title="Tap to adjust clock"
+              aria-label="Edit clock"
+              className="digit text-[44px] leading-none tabular-nums text-ink transition-opacity hover:opacity-80"
+            >
+              {formatClock(displayClock)}
+            </button>
             <PeriodStepper
               period={game.period}
               running={running}
@@ -617,19 +758,8 @@ function ScoreBar({
               onForward={onStepForwardPeriod}
               disabled={disabled}
             />
-            <button
-              type="button"
-              onClick={onEditClock}
-              title="Tap to adjust clock"
-              aria-label="Edit clock"
-              className={`digit text-[38px] leading-none tabular-nums transition-opacity hover:opacity-80 ${
-                running ? "text-ink" : "text-ink-dim"
-              }`}
-            >
-              {formatClock(displayClock)}
-            </button>
           </div>
-          <TeamScore team={game.homeTeam} score={game.homeScore} align="right" />
+          <TeamScore score={game.homeScore} align="right" />
         </div>
 
         {/* Full-width run control: the most-tapped button on the page, so it
@@ -652,38 +782,32 @@ function ScoreBar({
   );
 }
 
-function TeamScore({
-  team,
-  score,
-  align,
-}: {
-  team: Team;
-  score: number;
-  align: "left" | "right";
-}) {
+function TeamName({ team, align }: { team: Team; align: "left" | "right" }) {
   return (
     <div
-      className={`flex flex-col min-w-0 ${align === "right" ? "items-end" : "items-start"}`}
+      className={`flex items-center gap-2 min-w-0 ${align === "right" ? "flex-row-reverse" : ""}`}
     >
-      <div className={`flex items-center gap-2 ${align === "right" ? "flex-row-reverse" : ""}`}>
-        <span
-          aria-hidden
-          className="inline-block w-1.5 h-5 rounded-[1px] shrink-0"
-          style={{ backgroundColor: team.color }}
-        />
-        <span
-          className="font-semibold text-[13px] tracking-[0.06em] text-ink truncate max-w-[100px] sm:max-w-[160px] uppercase"
-        >
-          {team.name}
-        </span>
-      </div>
       <span
-        className="digit text-[44px] leading-none tabular-nums mt-1"
-        style={{ color: "var(--ink)" }}
-      >
-        {score}
+        aria-hidden
+        className="inline-block w-1.5 h-5 rounded-[1px] shrink-0"
+        style={{ backgroundColor: team.color }}
+      />
+      <span className="font-semibold text-[13px] tracking-[0.06em] text-ink truncate uppercase">
+        {team.name}
       </span>
     </div>
+  );
+}
+
+function TeamScore({ score, align }: { score: number; align: "left" | "right" }) {
+  return (
+    <span
+      className={`digit text-[52px] leading-none tabular-nums text-ink ${
+        align === "right" ? "text-right" : "text-left"
+      }`}
+    >
+      {score}
+    </span>
   );
 }
 
@@ -795,6 +919,8 @@ function ShootoutTallyColumn({
   );
 }
 
+const RECENT_EVENTS = 5;
+
 function EventsList({
   events,
   homeTeam,
@@ -808,6 +934,9 @@ function EventsList({
   onSelect: (event: EventRow) => void;
   disabled: boolean;
 }) {
+  // The latest few are what a scorekeeper checks; the full log stays a tap
+  // away, so the GOAL buttons aren't far above a long list.
+  const [showAll, setShowAll] = useState(false);
   if (events.length === 0) {
     return (
       <div className="border-t border-rule pt-3">
@@ -821,6 +950,23 @@ function EventsList({
       </div>
     );
   }
+  // Score after each goal (or penalty-shot goal), away–home like the
+  // scoreboard. Events arrive newest first, so count from the oldest.
+  const scoreAfter = new Map<string, string>();
+  let away = 0;
+  let home = 0;
+  for (const e of [...events].reverse()) {
+    const scoringTeam =
+      e.type === "goal"
+        ? e.team_id
+        : e.penalty_shot_result === "goal"
+          ? e.team_id === homeTeam.id ? awayTeam.id : homeTeam.id
+          : null;
+    if (!scoringTeam) continue;
+    if (scoringTeam === homeTeam.id) home += 1;
+    else away += 1;
+    scoreAfter.set(e.id, `${away}–${home}`);
+  }
   return (
     <div className="space-y-1.5 border-t border-rule pt-3">
       <div className="flex items-center justify-between">
@@ -830,7 +976,7 @@ function EventsList({
         <span className="eyebrow text-[10px] text-ink-faint">tap to edit</span>
       </div>
       <ol className="divide-y divide-rule">
-        {events.map((e) => {
+        {(showAll ? events : events.slice(0, RECENT_EVENTS)).map((e) => {
           const team = e.team_id === homeTeam.id ? homeTeam : awayTeam;
           const isGoal = e.type === "goal";
           return (
@@ -845,7 +991,7 @@ function EventsList({
                 <div className="flex flex-col items-start min-w-[52px] shrink-0">
                   <span
                     className={`font-semibold text-[13px] tracking-[0.06em] leading-none ${
-                      isGoal ? "text-goal" : "text-ice"
+                      isGoal ? "text-ink" : "text-ink-dim"
                     }`}
                   >
                     {isGoal ? "GOAL" : "PEN"}
@@ -889,14 +1035,28 @@ function EventsList({
                     </>
                   )}
                 </div>
-                <span className="eyebrow text-[10px] text-ink-faint shrink-0" aria-hidden>
-                  ↶
-                </span>
+                <div className="flex flex-col items-end shrink-0 max-w-[110px]">
+                  <span className="digit text-[15px] leading-none tabular-nums text-ink">
+                    {scoreAfter.get(e.id) ?? ""}
+                  </span>
+                  <span className="text-[12px] leading-tight text-ink-faint mt-1 truncate max-w-full">
+                    {team.name}
+                  </span>
+                </div>
               </button>
             </li>
           );
         })}
       </ol>
+      {events.length > RECENT_EVENTS && (
+        <button
+          type="button"
+          onClick={() => setShowAll((v) => !v)}
+          className="w-full min-h-[44px] font-semibold text-[14px] text-ink-dim hover:text-ink border border-rule rounded-[2px]"
+        >
+          {showAll ? "Show recent only" : `Show all ${events.length} events`}
+        </button>
+      )}
     </div>
   );
 }
@@ -926,7 +1086,7 @@ function PeriodStepper({
   disabled?: boolean;
 }) {
   const arrowCls =
-    "w-9 min-h-[36px] flex items-center justify-center rounded-[2px] border border-rule bg-board-3/80 text-ink-dim text-[15px] leading-none transition-colors hover:border-ice hover:text-ice disabled:opacity-25 disabled:hover:border-rule disabled:hover:text-ink-dim";
+    "w-11 min-h-[44px] flex items-center justify-center rounded-[2px] border border-rule bg-board-3/80 text-ink-dim text-[15px] leading-none transition-colors hover:border-ice hover:text-ice disabled:opacity-25 disabled:hover:border-rule disabled:hover:text-ink-dim";
   return (
     <div className="flex items-center gap-1.5">
       <button
@@ -943,6 +1103,8 @@ function PeriodStepper({
       >
         {running && <span className="live-dot" />}
         {formatPeriod(period)}
+        {/* The clock stays full brightness; this says it is stopped. */}
+        {!running && <span className="text-ink-dim">· Paused</span>}
       </span>
       <button
         type="button"
@@ -1071,29 +1233,209 @@ function ClockSheet({
 
 function Sheet({
   title,
+  subtitle,
+  cancelLabel = "Cancel",
   onCancel,
   children,
 }: {
   title: string;
+  subtitle?: string;
+  cancelLabel?: string;
   onCancel: () => void;
   children: React.ReactNode;
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const onCancelRef = useRef(onCancel);
+  useEffect(() => {
+    onCancelRef.current = onCancel;
+  });
+  // Dialog behaviour: focus moves in (unless a field already took it),
+  // Tab stays inside, Escape closes, and focus goes back on close.
+  useEffect(() => {
+    const panel = panelRef.current;
+    const prev = document.activeElement as HTMLElement | null;
+    if (panel && !panel.contains(document.activeElement)) panel.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onCancelRef.current();
+        return;
+      }
+      if (e.key !== "Tab" || !panel) return;
+      const items = panel.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input, select, textarea, [href], [tabindex]:not([tabindex="-1"])',
+      );
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === panel)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      if (prev?.isConnected) prev.focus();
+    };
+  }, []);
   return (
-    <div className="fixed inset-0 z-30 flex flex-col justify-end bg-board/80 backdrop-blur-sm">
-      <div className="bg-board-2 border-t border-rule-strong rounded-t-lg max-h-[92vh] flex flex-col">
-        <header className="p-3 flex items-center justify-between border-b border-rule shrink-0">
-          <h3 className="font-semibold text-[18px] tracking-[0.1em]">{title}</h3>
+    <div
+      className="fixed inset-0 z-30 flex flex-col justify-end bg-board/80 backdrop-blur-sm"
+      onClick={onCancel}
+    >
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        // The panel only takes focus so Tab starts inside it; the global
+        // focus ring would outline the whole sheet.
+        style={{ outline: "none", boxShadow: "none" }}
+        className="bg-board-2 border-t border-rule-strong rounded-t-lg max-h-[92dvh] flex flex-col"
+      >
+        <header className="p-3 flex items-center justify-between gap-2 border-b border-rule shrink-0">
+          <div className="min-w-0">
+            <h3 id={titleId} className="font-semibold text-[18px] tracking-[0.1em]">
+              {title}
+            </h3>
+            {subtitle && (
+              <p className="digit text-[13px] text-ink-dim tabular-nums mt-0.5">{subtitle}</p>
+            )}
+          </div>
           <button
             type="button"
             onClick={onCancel}
-            className="eyebrow text-[10px] text-ink-dim hover:text-ink min-h-[40px] px-3"
+            className="min-h-[44px] px-3 shrink-0 font-semibold text-[13px] tracking-[0.08em] uppercase text-ink-dim hover:text-ink"
           >
-            Cancel
+            {cancelLabel}
           </button>
         </header>
-        <div className="overflow-y-auto p-3 space-y-3">{children}</div>
+        <div className="overflow-y-auto overscroll-contain p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] space-y-3">
+          {children}
+        </div>
       </div>
     </div>
+  );
+}
+
+// A short guide for first-time volunteers, opened from the top bar.
+export function ScoreHelp({ voiceEnabled = false }: { voiceEnabled?: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="eyebrow text-[11px] text-ink-faint hover:text-ink min-h-[44px] px-2"
+      >
+        How to score
+      </button>
+      {open && (
+        <Sheet title="How to score" cancelLabel="Close" onCancel={() => setOpen(false)}>
+          <ul className="space-y-3 text-[15px] text-ink-dim leading-snug">
+            <li>
+              <span className="text-ink font-semibold">Goals and penalties.</span>{" "}Tap GOAL or PENALTY
+              on the team&apos;s side, then pick players by jersey number. The time is taken when you tap
+              GOAL or PENALTY.
+            </li>
+            <li>
+              <span className="text-ink font-semibold">Clock.</span>{" "}START and PAUSE run it. Tap the time
+              to adjust it.
+            </li>
+            <li>
+              <span className="text-ink font-semibold">Periods.</span>{" "}The ◀ ▶ arrows by the period go
+              back a period or end this one early. At 0:00, a button to start the next period appears.
+            </li>
+            <li>
+              <span className="text-ink font-semibold">Mistakes.</span>{" "}Tap Undo on the message right after
+              saving, or tap any event in the list to edit or delete it.
+            </li>
+            <li>
+              <span className="text-ink font-semibold">In the event list,</span>{" "}A is an assist and PS is
+              the penalty shot.
+            </li>
+            {voiceEnabled && (
+              <li>
+                <span className="text-ink font-semibold">Voice.</span>{" "}Tap Turn on voice, hold the mic and
+                call it like &ldquo;Goal Blue twelve, assists seven and twenty-two.&rdquo;
+              </li>
+            )}
+          </ul>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+// "Goal · #7 Alex Boyd" style title for an event, from its row.
+function eventTitle(e: EventRow): string {
+  return `${e.type === "goal" ? "Goal" : "Penalty"} · ${e.scorer_name ?? "Unknown player"}`;
+}
+
+// "Frost Giants · P2 12:57 · Tripping": enough to tell identical names apart.
+function eventDetail(e: EventRow, game: Game): string {
+  const team = e.team_id === game.homeTeam.id ? game.homeTeam.name : game.awayTeam.name;
+  const what =
+    e.type === "goal"
+      ? [e.assist1_name, e.assist2_name].filter(Boolean).length
+        ? `A: ${[e.assist1_name, e.assist2_name].filter(Boolean).join(", ")}`
+        : "Unassisted"
+      : e.penalty_type === "other"
+        ? e.penalty_type_other || "Other"
+        : prettyPenalty(e.penalty_type);
+  return `${team} · ${formatPeriod(e.period)} ${formatClock(e.clock_seconds)} · ${what}`;
+}
+
+function DeleteEventSheet({
+  event,
+  game,
+  onCancel,
+  onConfirm,
+}: {
+  event: EventRow;
+  game: Game;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  // The team whose score drops: the scorer's for a goal, the shooter's
+  // (opposite the offender) for a penalty shot that went in.
+  const scoredFor =
+    event.type === "goal"
+      ? event.team_id
+      : event.penalty_shot_result === "goal"
+        ? event.team_id === game.homeTeam.id
+          ? game.awayTeam.id
+          : game.homeTeam.id
+        : null;
+  const away = game.awayScore - (scoredFor === game.awayTeam.id ? 1 : 0);
+  const home = game.homeScore - (scoredFor === game.homeTeam.id ? 1 : 0);
+  const noun = event.type === "goal" ? "goal" : "penalty";
+  return (
+    <Sheet title={`Delete this ${noun}?`} subtitle={`${event.scorer_name ?? "Unknown player"} · ${eventDetail(event, game)}`} onCancel={onCancel}>
+      <p className="text-[15px] text-ink-dim">
+        {scoredFor ? `The score goes back to ${away}–${home}.` : "The score doesn't change."}
+      </p>
+      <button
+        type="button"
+        onClick={onConfirm}
+        className="w-full min-h-[48px] font-semibold text-[15px] rounded-[2px] border border-goal/60 text-goal hover:border-goal"
+      >
+        Delete {noun}
+      </button>
+      <button
+        type="button"
+        onClick={onCancel}
+        className="w-full min-h-[52px] font-semibold text-[16px] rounded-[2px] border bg-board-3 text-ink border-rule-strong hover:border-ice"
+      >
+        Keep it
+      </button>
+    </Sheet>
   );
 }
 
@@ -1130,7 +1472,11 @@ function GoalSheet({
   const step: "scorer" | "assists" = !scorerId ? "scorer" : "assists";
 
   return (
-    <Sheet title={`Goal · ${teamLabel}`} onCancel={onCancel}>
+    <Sheet
+      title={`Goal · ${teamLabel}`}
+      subtitle={`${formatPeriod(game.period)} · ${formatClock(game.clockSeconds)}`}
+      onCancel={onCancel}
+    >
       {step === "scorer" && (
         <div className="space-y-2">
           <p className="eyebrow text-[10px]">Scorer</p>
@@ -1140,22 +1486,19 @@ function GoalSheet({
 
       {step === "assists" && scorerId && (
         <div className="space-y-3">
-          <StepBack
-            onBack={() => {
+          <Summary
+            label="Scorer"
+            name={playerLabel(teamRoster, scorerId)}
+            onChange={() => {
               setScorerId(null);
               setA1(null);
               setA2(null);
             }}
-            label="Scorer"
-          />
-          <Summary
-            label="Scorer"
-            name={teamRoster.find((p) => p.id === scorerId)?.name ?? "?"}
           />
           {a1 && (
             <Summary
               label="Assist 1"
-              name={teamRoster.find((p) => p.id === a1)?.name ?? "?"}
+              name={playerLabel(teamRoster, a1)}
               onClear={() => {
                 setA1(null);
                 setA2(null);
@@ -1165,7 +1508,7 @@ function GoalSheet({
           {a2 && (
             <Summary
               label="Assist 2"
-              name={teamRoster.find((p) => p.id === a2)?.name ?? "?"}
+              name={playerLabel(teamRoster, a2)}
               onClear={() => setA2(null)}
             />
           )}
@@ -1255,7 +1598,11 @@ function PenaltySheet({
     !!shotResult;
 
   return (
-    <Sheet title={`Penalty · ${teamLabel}`} onCancel={onCancel}>
+    <Sheet
+      title={`Penalty · ${teamLabel}`}
+      subtitle={`${formatPeriod(game.period)} · ${formatClock(game.clockSeconds)}`}
+      onCancel={onCancel}
+    >
       {step === "offender" && (
         <div className="space-y-2">
           <p className="eyebrow text-[10px]">Offender</p>
@@ -1265,10 +1612,10 @@ function PenaltySheet({
 
       {step === "type" && offenderId && (
         <div className="space-y-2">
-          <StepBack onBack={() => setOffenderId(null)} label="Offender" />
           <Summary
             label="Offender"
-            name={committingRoster.find((p) => p.id === offenderId)?.name ?? "?"}
+            name={playerLabel(committingRoster, offenderId)}
+            onChange={() => setOffenderId(null)}
           />
           <p className="eyebrow text-[10px]">Penalty</p>
           <div className="grid grid-cols-2 gap-2">
@@ -1277,7 +1624,7 @@ function PenaltySheet({
                 key={t}
                 type="button"
                 onClick={() => setPenaltyType(t)}
-                className="min-h-[48px] eyebrow text-[11px] border border-rule rounded-[2px] hover:border-rule-strong hover:text-ink text-ink-dim"
+                className="min-h-[52px] px-2 font-semibold text-[16px] text-ink border border-rule rounded-[2px] hover:border-rule-strong"
               >
                 {prettyPenalty(t)}
               </button>
@@ -1288,18 +1635,15 @@ function PenaltySheet({
 
       {step === "shot" && offenderId && penaltyType && (
         <div className="space-y-3">
-          <StepBack
-            onBack={() => {
+          <Summary
+            label={`${prettyPenalty(penaltyType)} on`}
+            name={playerLabel(committingRoster, offenderId)}
+            onChange={() => {
               setPenaltyType(null);
               setOtherText("");
               setShotTakerId(null);
               setShotResult(null);
             }}
-            label="Penalty"
-          />
-          <Summary
-            label={`${prettyPenalty(penaltyType)} on`}
-            name={committingRoster.find((p) => p.id === offenderId)?.name ?? "?"}
           />
           {penaltyType === "other" && (
             <input
@@ -1367,6 +1711,17 @@ function PenaltySheet({
           >
             CONFIRM PENALTY
           </button>
+          {!canSubmit && (
+            <p className="text-[13px] text-ink-dim text-center">
+              {penaltyType === "other" && !otherText.trim()
+                ? "Describe the penalty"
+                : !shotTakerId && !shotResult
+                  ? "Pick the shooter and the result"
+                  : !shotTakerId
+                    ? "Pick the shooter"
+                    : "Pick goal or saved"}
+            </p>
+          )}
         </div>
       )}
     </Sheet>
@@ -1448,7 +1803,7 @@ function FinalizeSheet({
   return (
     <Sheet title="Finalize game" onCancel={onCancel}>
       <p className="text-[13px] text-ink-dim">
-        Locks the score, hides the game from /score, and posts it to standings + stats.
+        Locks the score and posts it to standings and stats. It leaves the scorekeeping list.
       </p>
       <div className="panel-bare p-3">
         <div className="grid grid-cols-3 items-center gap-2">
@@ -1576,6 +1931,16 @@ function EditEventSheet({
       !!shotTakerId &&
       !!shotResult;
   // Note: for a penalty the offender is stored/edited via `scorerId`.
+  const dirty =
+    scorerId !== event.scorer_id ||
+    a1 !== event.assist1_id ||
+    a2 !== event.assist2_id ||
+    penaltyType !== ((event.penalty_type as PenaltyType | null) ?? null) ||
+    otherText !== (event.penalty_type_other ?? "") ||
+    shotTakerId !== event.shooter_id ||
+    shotResult !== event.penalty_shot_result ||
+    period !== event.period ||
+    clock !== event.clock_seconds;
 
   const commit = () => {
     if (isGoal) {
@@ -1674,10 +2039,10 @@ function EditEventSheet({
                 setField(null);
               }}
               aria-pressed={penaltyType === t}
-              className={`min-h-[48px] eyebrow text-[11px] border rounded-[2px] ${
+              className={`min-h-[52px] px-2 font-semibold text-[16px] border rounded-[2px] ${
                 penaltyType === t
                   ? "bg-board-3 border-ice text-ink"
-                  : "border-rule text-ink-dim hover:border-rule-strong hover:text-ink"
+                  : "border-rule text-ink hover:border-rule-strong"
               }`}
             >
               {prettyPenalty(t)}
@@ -1725,7 +2090,7 @@ function EditEventSheet({
           autoFocus
           inputMode="numeric"
           value={clockText}
-          onChange={(e) => setClockText(e.target.value)}
+          onChange={(e) => setClockText(maskClockInput(e.target.value))}
           className="w-full min-h-[44px] bg-board-2 border border-rule-strong rounded-[2px] px-2 text-[16px] text-ink tabular-nums"
         />
         {localError && <p className="text-goal text-[12px]">{localError}</p>}
@@ -1811,13 +2176,13 @@ function EditEventSheet({
       </div>
       <button
         type="button"
-        disabled={!canSave}
+        disabled={!canSave || !dirty}
         onClick={commit}
         className={`w-full min-h-[52px] font-semibold text-[18px] tracking-[0.06em] rounded-[2px] border ${
-          canSave ? "bg-ice text-board border-ice" : "bg-board-3 text-ink-faint border-rule cursor-not-allowed"
+          canSave && dirty ? "bg-ice text-board border-ice" : "bg-board-3 text-ink-faint border-rule cursor-not-allowed"
         }`}
       >
-        SAVE CHANGES
+        {dirty ? "SAVE CHANGES" : "NO CHANGES"}
       </button>
     </Sheet>
   );
@@ -1842,6 +2207,10 @@ function PlayerGrid({
       const oa = order[a.position] ?? 9;
       const ob = order[b.position] ?? 9;
       if (oa !== ob) return oa - ob;
+      // Scorekeepers read the number on the sweater: numbers first, in order.
+      const na = a.number ?? Number.POSITIVE_INFINITY;
+      const nb = b.number ?? Number.POSITIVE_INFINITY;
+      if (na !== nb) return na - nb;
       return a.name.localeCompare(b.name);
     });
   }, [roster]);
@@ -1866,11 +2235,14 @@ function PlayerGrid({
             aria-pressed={isSelected}
             className={`min-h-[48px] px-3 py-2 text-left rounded-[2px] border flex items-center gap-2 ${
               isSelected
-                ? "bg-board-3 border-ice text-ink"
+                ? "bg-ice/15 border-ice text-ink"
                 : "border-rule text-ink-dim hover:border-rule-strong hover:text-ink"
             }`}
           >
-            <span className="text-[14px] flex-1 truncate">{p.name}</span>
+            <span className="digit text-[20px] leading-none w-7 shrink-0 text-ink tabular-nums">
+              {p.number ?? "–"}
+            </span>
+            <span className="text-[14px] leading-tight flex-1 min-w-0 line-clamp-2">{p.name}</span>
             <span
               className={`eyebrow text-[9px] ${
                 p.position === "goalie" ? "text-ice" : "text-ink-faint"
@@ -1879,6 +2251,11 @@ function PlayerGrid({
               {p.position === "forward" ? "FWD" : p.position === "defense" ? "DEF" : "G"}
             </span>
             {p.isSub && <span className="eyebrow text-[9px] text-goal">SUB</span>}
+            {isSelected && (
+              <svg aria-hidden viewBox="0 0 16 16" className="size-4 shrink-0 text-ice" fill="none">
+                <path d="M3 8.5l3 3 7-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            )}
           </button>
         );
       })}
@@ -1911,11 +2288,29 @@ function Summary({
   label,
   name,
   onClear,
+  onChange,
 }: {
   label: string;
   name: string;
   onClear?: () => void;
+  onChange?: () => void;
 }) {
+  if (onChange) {
+    // The whole row steps back to change this pick.
+    return (
+      <button
+        type="button"
+        onClick={onChange}
+        className="panel-bare w-full min-h-[48px] p-2 px-3 text-[15px] flex items-center gap-2 text-left hover:border-rule-strong"
+      >
+        <span className="eyebrow text-[11px] shrink-0">{label}</span>
+        <span className="text-ink flex-1 truncate">{name}</span>
+        <span className="font-semibold text-[11px] tracking-[0.08em] uppercase text-ice shrink-0">
+          Change
+        </span>
+      </button>
+    );
+  }
   return (
     <div className="panel-bare p-2 px-3 text-[13px] flex items-center gap-2">
       <span className="eyebrow text-[10px] shrink-0">{label}</span>
@@ -1932,4 +2327,11 @@ function Summary({
       )}
     </div>
   );
+}
+
+// "#7 Alex Boyd": scorekeepers match players by the number on the sweater.
+function playerLabel(roster: RosterPlayer[], id: string | null): string {
+  const p = roster.find((r) => r.id === id);
+  if (!p) return "?";
+  return p.number != null ? `#${p.number} ${p.name}` : p.name;
 }

@@ -425,15 +425,21 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
         <div className="min-w-0 flex-1">
           <div className="font-semibold text-[15px] text-ink">Use your voice</div>
           <div className="text-[12px] text-ink-faint">Call out goals, penalties and clock changes.</div>
-          {error && <div className="text-goal text-[12px] mt-1">{error}</div>}
+          {error && (
+            <div role="alert" className="text-goal text-[12px] mt-1">
+              {error}
+            </div>
+          )}
         </div>
         <button
           type="button"
           onClick={() => void join()}
           disabled={disabled || status === "connecting"}
-          className="shrink-0 min-h-[44px] px-5 font-semibold text-[14px] bg-ice text-board rounded-[2px] hover:brightness-110 disabled:opacity-50"
+          className="shrink-0 min-h-[44px] px-4 font-semibold text-[14px] text-ice border border-ice/50 rounded-[2px] hover:border-ice disabled:opacity-50"
         >
-          {status === "connecting" ? "Connecting…" : "Start"}
+          {/* Not "Start": the clock's START is on the same screen. Outlined so
+              it doesn't outweigh the scoring buttons. */}
+          {status === "connecting" ? "Connecting…" : "Turn on voice"}
         </button>
       </div>
       </>

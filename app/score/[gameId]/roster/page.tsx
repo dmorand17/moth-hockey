@@ -62,7 +62,7 @@ export default async function ScoreGameRosterPage({ params }: { params: Params }
   ] = await Promise.all([
     supabase
       .from("team_players")
-      .select("team_id, position, player:player_id(id, first_name, last_name)")
+      .select("team_id, position, jersey_number, player:player_id(id, first_name, last_name)")
       .eq("season_id", game.season_id)
       .in("team_id", [game.home_team_id, game.away_team_id]),
     supabase
@@ -83,6 +83,7 @@ export default async function ScoreGameRosterPage({ params }: { params: Params }
   type RosterRow = {
     team_id: string;
     position: Position;
+    jersey_number: number | null;
     player: { id: string; first_name: string; last_name: string };
   };
   type AppRow = {
@@ -124,6 +125,7 @@ export default async function ScoreGameRosterPage({ params }: { params: Params }
         return {
           id: r.player.id,
           name: `${r.player.first_name} ${r.player.last_name}`,
+          number: r.jersey_number,
           position: (app?.position ?? r.position) as Position,
         };
       });

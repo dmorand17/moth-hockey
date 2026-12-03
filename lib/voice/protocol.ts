@@ -29,7 +29,9 @@ export const PTT_START = "start_turn";
 export const PTT_END = "end_turn";
 export const PTT_CANCEL = "cancel_turn";
 
-export const roomNameForGame = (gameId: string) => `moth-game-${gameId}`;
+// A fresh room per voice session: the token only dispatches the agent when it
+// creates the room, so rejoining a room that hasn't closed yet left no agent.
+export const roomNameForGame = (gameId: string, session: string) => `moth-game-${gameId}-${session}`;
 export const scorekeeperIdentity = (userId: string) => `scorekeeper-${userId}`;
 
 // What every tool returns to the agent, serialised as JSON. `say` is the short

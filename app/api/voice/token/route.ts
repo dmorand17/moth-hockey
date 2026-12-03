@@ -5,7 +5,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { VOICE_TOKEN_TTL, voiceServerConfig } from "@/lib/voice/config";
 import { roomNameForGame, scorekeeperIdentity } from "@/lib/voice/protocol";
 
-// Mints a LiveKit token for the voice scorekeeper: one room per game, and the
+// Mints a LiveKit token for the voice scorekeeper: a new room per session, and the
 // token explicitly dispatches the voice agent into it.
 // https://docs.livekit.io/agents/server/agent-dispatch/#dispatch-on-participant-connection
 export async function POST(request: NextRequest) {
@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
   if (!game) return NextResponse.json({ error: "Game not found." }, { status: 404 });
   if (game.status !== "live") return NextResponse.json({ error: "Voice works on live games only." }, { status: 409 });
 
-  const roomName = roomNameForGame(gameId);
+  const roomName = roomNameForGame(gameId, crypto.randomUUID().slice(0, 8));
   const at = new AccessToken(cfg.apiKey, cfg.apiSecret, {
     identity: scorekeeperIdentity(session.userId),
     name: session.email,

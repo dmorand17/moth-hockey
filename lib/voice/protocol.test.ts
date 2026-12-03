@@ -14,7 +14,7 @@ describe("voice protocol", () => {
 
   test("names", () => {
     expect(rpcMethod("record_goal")).toBe("moth.record_goal");
-    expect(roomNameForGame("abc")).toBe("moth-game-abc");
+    expect(roomNameForGame("abc", "s1")).toBe("moth-game-abc-s1");
     expect(scorekeeperIdentity("u1")).toBe("scorekeeper-u1");
     expect(isVoiceTool("record_goal")).toBe(true);
     expect(isVoiceTool("finalize_game")).toBe(false);

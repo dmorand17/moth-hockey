@@ -9,6 +9,7 @@ import { InstallHint } from "@/components/InstallHint";
 import { getSessionIfRole, requireRole } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { formatDate, formatTime } from "@/lib/format";
+import { voiceFlagOn } from "@/lib/voice/config";
 
 type Params = Promise<{ gameId: string }>;
 
@@ -185,7 +186,7 @@ async function LiveView({ game }: { game: GameRow }) {
       .eq("game_id", game.id),
     supabase
       .from("team_players")
-      .select("player_id, position")
+      .select("player_id, position, jersey_number")
       .eq("season_id", game.season_id)
       .in("team_id", [game.home_team_id, game.away_team_id]),
     supabase
@@ -212,8 +213,10 @@ async function LiveView({ game }: { game: GameRow }) {
   // Position lookup: a player who appears as is_sub may not have a team_players
   // row for either of these teams; fall back to "forward" so the picker still works.
   const posByPlayer = new Map<string, Position>();
-  for (const t of (tps ?? []) as { player_id: string; position: Position }[]) {
+  const numberByPlayer = new Map<string, number | null>();
+  for (const t of (tps ?? []) as { player_id: string; position: Position; jersey_number: number | null }[]) {
     posByPlayer.set(t.player_id, t.position);
+    numberByPlayer.set(t.player_id, t.jersey_number);
   }
 
   const buildRoster = (teamId: string) =>
@@ -224,6 +227,7 @@ async function LiveView({ game }: { game: GameRow }) {
         name: `${a.player.first_name} ${a.player.last_name}`,
         position: posByPlayer.get(a.player.id) ?? ("forward" as Position),
         isSub: a.is_sub,
+        number: numberByPlayer.get(a.player.id) ?? null,
       }));
 
   const homeRoster = buildRoster(game.home_team_id);
@@ -278,6 +282,7 @@ async function LiveView({ game }: { game: GameRow }) {
         homeRoster={homeRoster}
         awayRoster={awayRoster}
         events={events}
+        voiceEnabled={voiceFlagOn()}
       />
     </div>
   );

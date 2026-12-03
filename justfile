@@ -65,3 +65,38 @@ seed-sample count="5" *args:
 # Push migrations to a cloud project (e.g. `just db-push staging --dry-run`)
 db-push target *args:
     scripts/supabase-push.sh {{target}} {{args}}
+
+# Dev server with the voice scorekeeper on (needs the LiveKit vars in .env.local)
+dev-voice:
+    NEXT_PUBLIC_VOICE_SCOREKEEPER=1 bun dev
+
+# Install the voice agent's dependencies
+[working-directory: 'agent']
+agent-install:
+    pnpm install
+
+# Run the voice agent locally, waiting for dispatches (needs agent/.env.local)
+[working-directory: 'agent']
+agent-dev:
+    pnpm dev
+
+# Typecheck and test the voice agent
+[working-directory: 'agent']
+agent-test:
+    pnpm typecheck && pnpm test
+
+# Deploy the voice agent to LiveKit Cloud (production; disconnects active sessions)
+[confirm('Deploy the voice agent to production?')]
+[working-directory: 'agent']
+agent-deploy:
+    lk agent deploy
+
+# Show the voice agent's status on LiveKit Cloud
+[working-directory: 'agent']
+agent-status:
+    lk agent status
+
+# Tail the voice agent's logs (e.g. `just agent-logs --log-type build`)
+[working-directory: 'agent']
+agent-logs *args:
+    lk agent logs {{args}}

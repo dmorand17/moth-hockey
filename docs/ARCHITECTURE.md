@@ -25,6 +25,7 @@ app/                  App Router routes (see Routes below)
   api/                route handlers: cron/write-ups (Vercel cron), hooks/new-user (DB webhook),
                       media/upload (admin-only Blob upload tokens), voice/token (LiveKit token +
                       agent dispatch), mcp (scorekeeping MCP server)
+  admin/players/export/route.ts  admin-only CSV download of the players list
   seasons/[slug]/recap/  recap page + summary-actions.ts (AI report) + media-actions.ts (gallery)
 components/           shared components (mostly client/presentational)
   recap/              season recap sections: summary admin, jump bar, gallery + lightbox, uploader
@@ -50,6 +51,7 @@ lib/
   storage.ts          the only server touchpoint with Vercel Blob (head, delete, upload tokens)
   lineup-availability.ts  writes scorekeeper check-in back to game_availability
   paginate.ts         page slicing helper
+  players-export.ts   admin player filters and formula-safe CSV columns
   *.test.ts           `bun test` specs for the pure modules
   write-ups/          AI game write-ups: OpenRouter client, prompt, parse, data, generate
   supabase/           Supabase client factories + generated types
@@ -130,10 +132,16 @@ client (`createServerClient<Database>`, etc.).
 
 ## Routes
 
-Public (anonymous read): `/`, `/teams`, `/teams/[slug]`, `/players/[id]`,
+Public (anonymous read): `/`, `/teams/[slug]` (`/teams` redirects to `/standings`), `/players/[id]`,
 `/schedule`, `/games/[id]`, `/standings`, `/stats`, `/stats/all-time`,
 `/recap` (redirects to the latest season recap), `/seasons/[slug]/recap` (plus
 its `opengraph-image` share card), `/about`, `/about/[section]`.
+
+Season selection: Home, `/teams/[slug]`, `/standings`, `/schedule` and
+`/stats` show the season from `selectedSeasonId()` in `lib/queries.ts`:
+`?season=<id>` first, then the `season` session cookie set by the header picker
+(`components/HeaderSeasonPicker.tsx` → `app/season-actions.ts`), else the
+current season.
 
 Auth flows: `/login`, `/signup`, `/account`, `/auth/confirm`, `/auth/callback`.
 
@@ -150,6 +158,7 @@ Route handlers:
 | Route | Auth |
 | --- | --- |
 | `/api/media/upload` | admin session (issues Vercel Blob client-upload tokens) |
+| `/admin/players/export` | admin session, else 403 (CSV of the current season's players, honoring the screen's `q` / `team` / `link` filters and an allowlisted `columns` set; names only when that param is missing or invalid) |
 | `/api/cron/write-ups` | `Authorization: Bearer $CRON_SECRET` (Vercel cron, `vercel.json`) |
 | `/api/hooks/new-user` | `x-webhook-secret: $NEW_USER_WEBHOOK_SECRET` (Supabase DB webhook) |
 | `/api/voice/token` | admin or scorekeeper session, live game, `NEXT_PUBLIC_VOICE_SCOREKEEPER=1` + LiveKit env |

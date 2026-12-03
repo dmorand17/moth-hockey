@@ -27,10 +27,11 @@ stored as aggregates.
 
 | Feature             | What it does                                                                                     |
 | ------------------- | ------------------------------------------------------------------------------------------------ |
-| **Home**            | Current-season standings, league leaders, recent results, upcoming games, and the Locker Room board. |
-| **Standings**       | Per-season point system (3-2-1 or 2-1-0) with full tiebreakers (pts → wins → goal differential → goals for). |
-| **Teams & rosters** | Per-team roster grouped by forwards / defense / goalies, plus team stats, schedule, and a captain badge. |
-| **Schedule**        | Full season schedule with a shareable team filter (`/schedule?team=<slug>`) and playoff round chips. |
+| **Home**            | Standings, league leaders, recent results, upcoming games, and the Locker Room board. |
+| **Season picker**   | A season dropdown in the site header switches Home, team pages, Standings, Schedule and Stats to a past season. The choice lasts for the browser session; a `?season=<id>` link overrides it. |
+| **Standings**       | Per-season point system (3-2-1 or 2-1-0) with full tiebreakers (pts → fewest PIM → fewest goals against → most goals for, then team name). |
+| **Team pages**      | Per-team roster grouped by forwards / defense / goalies with each player's season stats, plus team record, schedule, and a captain badge. Past-season teams open via `?season=<id>`. |
+| **Schedule**        | Full season schedule with a shareable team filter (`/schedule?team=<slug>`), and playoff round chips. |
 | **Game pages**      | Box score with goal and penalty-shot log (OT and shootout), a projected line and AI-written preview before the game, and an AI recap after it. |
 | **Player profiles** | Career stats per season plus all-time totals, interactive award badges, and captain history.     |
 | **Stats**           | Season leaders (points, goals, assists, penalties, goalies; subs don't count toward leaders) and paginated all-time stats. |
@@ -69,13 +70,14 @@ stored as aggregates.
 | Feature                | What it does                                                                  |
 | ---------------------- | ----------------------------------------------------------------------------- |
 | **League data CRUD**   | Create and edit teams, players, rosters, and the schedule.                    |
+| **Export players**     | Download the filtered players list as a CSV (`moth-players-YYYY-MM-DD.csv`). Pick columns first; names only unless others are selected. |
 | **Season management**  | Round-robin generation, season activation, and playoff seeding.               |
 | **Finalize a season**  | Lock in season totals and awards once the playoffs end; the season recap links from here. |
 | **Content & awards**   | Edit the markdown content pages and assign per-season player awards.          |
 | **AI write-ups**       | Edit or hide the AI-written game previews and recaps.                         |
 | **Season recap**       | Generate, edit and publish the AI season report; upload, caption, reorder and delete gallery photos, videos and PDFs (stored in Vercel Blob). The first photo leads the recap. |
 | **Users & roles**      | Link signups to players and assign roles (scorekeeper, admin, etc.).          |
-| **Edit finalized games** | Correct events on games scorekeepers have already locked.                    |
+| **Edit finalized games** | Correct events and availability (in/out) on games scorekeepers have already locked. |
 
 ## Roles
 
@@ -273,6 +275,8 @@ See [`docs/LOCAL-TESTING.md`](docs/LOCAL-TESTING.md) for full local dev and test
 - `bun run lint` — ESLint
 - `bun run test` — unit tests (`bun test` over the pure modules in `lib/`)
 
+A [`justfile`](justfile) wraps these plus the common Supabase commands — run `just` to list them.
+
 ## Git workflow
 
 `main` is the production line; `staging` is the pre-production line that the staging
@@ -292,9 +296,9 @@ See [`docs/RELEASING.md`](docs/RELEASING.md) for tagging releases.
 
 ## Screenshots
 
-|                    Standings                    |                  Teams                  |
+|                    Standings                    |                Team page                |
 | :---------------------------------------------: | :-------------------------------------: |
-|  ![Standings table](docs/images/standings.png)  |  ![Teams list](docs/images/teams.png)   |
+|  ![Standings table](docs/images/standings.png)  | ![Team roster with stats](docs/images/team.png) |
 |                   **Stats**                     |               **Box score**             |
 |     ![League stats](docs/images/stats.png)      | ![Game box score](docs/images/boxscore.png) |
 |                **Season recap**                 |                                         |

@@ -25,6 +25,9 @@ bun run test     # bun test over lib/ (pure modules)
 bun run dev:lan  # dev server reachable from other devices on your Wi-Fi (scripts/dev-lan.sh)
 ```
 
+The [`justfile`](../justfile) wraps these and the Supabase commands below
+(`just dev`, `just check`, `just db-reset`, `just seed-sample 4`, …) — run `just` to list them.
+
 `package.json` lists `sharp` and `unrs-resolver` under `trustedDependencies` /
 `ignoreScripts` — preserve that when changing dependencies. Use `bun add` /
 `bun install`, not npm/yarn.
@@ -135,7 +138,7 @@ is already seeded as admin.)
 
 - Live and final games show a **box score** built from the scorekeeper's check-in (`game_appearances`) and the game's events (`lib/box-score.ts`, tested). Skaters: G · A · PTS · PEN · PS · PSG; goalies: GA · PSF · PSV · result.
 - **Starting a game locks in availability:** every rostered player becomes `in` if checked in and `out` if not, overriding earlier self-reports (`lib/lineup-availability.ts`, called from `startGame` and `updateRoster`). Subs get no availability row. Failures are logged as `[lineup-availability]` and never block a start or a lineup edit. Games played before this shipped were not backfilled.
-- **Availability is locked after puck drop:** `setAvailability` (player self-service) and `setPlayerAvailability` (captain) reject changes once the game is no longer `scheduled`. Admins may still correct availability on started or final games via `setPlayerAvailability`.
+- **Availability is locked after puck drop:** `setAvailability` (player self-service) and `setPlayerAvailability` (captain) reject changes once the game is no longer `scheduled`. Admins may still correct availability on started or final games via `setPlayerAvailability`; the game page keeps the IN/OUT toggles for admins after finalize (#185). Subs stay scheduled-only.
 - **Per-game positions** (`0025`): `game_appearances.position` stores the position a player actually plays in that game. `startGame` and `updateRoster` write it from the check-in roster; `resolvePosition` (`lib/box-score.ts`) resolves the final display position (appearance → `game_subs` → `team_players` → `"forward"`). Older games (pre-`0025`) have `null` and fall back through the chain.
 - The game page splits Preview/Recap, Box score (with availability once started) and Play-by-play into tabs (`components/GameTabs.tsx`; the active tab lives in the URL hash).
 

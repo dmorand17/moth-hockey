@@ -3,7 +3,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { EmptyState } from "@/components/EmptyState";
 import { ScheduleView, type ScheduleGame, type ScheduleWeek } from "@/components/ScheduleView";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { getCurrentSeason } from "@/lib/queries";
+import { getSelectedSeason } from "@/lib/queries";
 import { NoSeason } from "@/components/NoSeason";
 import { localDateKey, byeTeamNamesByDate } from "@/lib/season-schedule";
 
@@ -14,9 +14,13 @@ export const metadata: Metadata = {
 
 type GameRowData = ScheduleGame & { home_team_id: string | null; away_team_id: string | null };
 
-export default async function SchedulePage({ searchParams }: { searchParams: Promise<{ team?: string }> }) {
-  const { team: teamParam } = await searchParams;
-  const season = await getCurrentSeason();
+export default async function SchedulePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ team?: string; season?: string }>;
+}) {
+  const { team: teamParam, season: seasonParam } = await searchParams;
+  const season = await getSelectedSeason(seasonParam);
   if (!season) return <NoSeason />;
   const supabase = await createSupabaseServerClient();
 

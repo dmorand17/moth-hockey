@@ -159,7 +159,8 @@ export default async function GamePage({
   const awayWon = isFinal && game.away_score > game.home_score;
 
   // Availability — show for any game with two real teams.
-  // Interactive controls (check-in, manage) only appear for scheduled games.
+  // Captains/players manage only while scheduled; admins can still correct
+  // in/out after puck drop (setPlayerAvailability already allows it).
   const isScheduled = game.status === "scheduled";
   let availability:
     | {
@@ -227,19 +228,18 @@ export default async function GamePage({
       ]);
       viewerPlayerId = me?.id ?? null;
 
-      if (isScheduled) {
-        if (roleRow?.role === "admin") {
-          manageableTeamIds = [homeTeam.id, awayTeam.id];
-        } else if (roleRow?.role === "team_captain") {
-          const { data: captainRow } = await supabase
-            .from("team_captains")
-            .select("team_id")
-            .eq("user_id", userData.user.id)
-            .eq("season_id", game.season_id)
-            .in("team_id", [homeTeam.id, awayTeam.id])
-            .maybeSingle();
-          if (captainRow) manageableTeamIds = [captainRow.team_id];
-        }
+      if (roleRow?.role === "admin") {
+        // Admins can correct availability on live/final games too (#185).
+        manageableTeamIds = [homeTeam.id, awayTeam.id];
+      } else if (isScheduled && roleRow?.role === "team_captain") {
+        const { data: captainRow } = await supabase
+          .from("team_captains")
+          .select("team_id")
+          .eq("user_id", userData.user.id)
+          .eq("season_id", game.season_id)
+          .in("team_id", [homeTeam.id, awayTeam.id])
+          .maybeSingle();
+        if (captainRow) manageableTeamIds = [captainRow.team_id];
       }
     }
 
@@ -271,11 +271,10 @@ export default async function GamePage({
       viewerPlayerId != null &&
       roster.some((r) => r.player?.id === viewerPlayerId && r.team_id === awayTeam.id);
 
-    // Sub search pool, only for viewers who can manage a team: every league
-    // player except both teams' rosters (they're already in this game's
-    // check-in) and anyone already lined up as a sub.
+    // Sub search pool, only while scheduled (sub APIs reject started games):
+    // every league player except both teams' rosters and anyone already a sub.
     let addableSubs: { id: string; name: string }[] = [];
-    if (manageableTeamIds.length > 0) {
+    if (isScheduled && manageableTeamIds.length > 0) {
       const taken = new Set([
         ...roster.map((r) => r.player?.id).filter((x): x is string => !!x),
         ...[...subsByTeam.values()].flat().map((s) => s.id),
@@ -395,12 +394,16 @@ export default async function GamePage({
             team={awayView}
             players={toManagedPlayers(availability.away)}
           >
-            <SubsManager
-              gameId={game.id}
-              teamId={awayView.id}
-              subs={availability.subsByTeam.get(awayView.id) ?? []}
-              addableSubs={availability.addableSubs}
-            />
+            {isScheduled ? (
+              <SubsManager
+                gameId={game.id}
+                teamId={awayView.id}
+                subs={availability.subsByTeam.get(awayView.id) ?? []}
+                addableSubs={availability.addableSubs}
+              />
+            ) : (
+              <SubsList subs={availability.subsByTeam.get(awayView.id) ?? []} />
+            )}
           </AvailabilityManager>
         ) : (
           <TeamAvailabilityCard
@@ -415,12 +418,16 @@ export default async function GamePage({
             team={homeView}
             players={toManagedPlayers(availability.home)}
           >
-            <SubsManager
-              gameId={game.id}
-              teamId={homeView.id}
-              subs={availability.subsByTeam.get(homeView.id) ?? []}
-              addableSubs={availability.addableSubs}
-            />
+            {isScheduled ? (
+              <SubsManager
+                gameId={game.id}
+                teamId={homeView.id}
+                subs={availability.subsByTeam.get(homeView.id) ?? []}
+                addableSubs={availability.addableSubs}
+              />
+            ) : (
+              <SubsList subs={availability.subsByTeam.get(homeView.id) ?? []} />
+            )}
           </AvailabilityManager>
         ) : (
           <TeamAvailabilityCard

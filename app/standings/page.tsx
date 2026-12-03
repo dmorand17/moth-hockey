@@ -3,9 +3,9 @@ import { recapState, seasonSlug } from "@/lib/seasons";
 import { TeamBadge } from "@/components/TeamBadge";
 import { DataTable } from "@/components/DataTable";
 import { SectionHeader } from "@/components/SectionHeader";
-import { SeasonSelect } from "@/components/SeasonSelect";
 import {
   getSeasons,
+  selectedSeasonId,
   getStandings,
   getHistoricalStandings,
   getChampionTeamId,
@@ -21,7 +21,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Standings",
-  description: "League table: wins, losses, overtime losses, goal differential and points.",
+  description: "League table: wins, losses, overtime losses, PIM, goal differential and points.",
 };
 
 function Diff({ value }: { value: number }) {
@@ -49,10 +49,11 @@ type SearchParams = Promise<{ season?: string }>;
 
 // Lowercase labels for the House Rules chip (matches the page's inline style).
 const TIE_LABELS: Record<TieKey, string> = {
+  pim: "PIM",
+  ga: "goals against",
+  gf: "goals for",
   wins: "wins",
   diff: "goal differential",
-  gf: "goals for",
-  ga: "goals against",
   h2h: "head-to-head",
 };
 
@@ -74,10 +75,10 @@ function pointsSummary(system: PointSystem): { label: string; value: string }[] 
 export default async function StandingsPage({ searchParams }: { searchParams: SearchParams }) {
   const { season: seasonParam } = await searchParams;
 
-  const seasons = await getSeasons();
+  const [seasons, seasonId] = await Promise.all([getSeasons(), selectedSeasonId(seasonParam)]);
   if (seasons.length === 0) return <NoSeason />;
   const season =
-    seasons.find((s) => s.id === seasonParam) ??
+    seasons.find((s) => s.id === seasonId) ??
     seasons.find((s) => s.is_current) ??
     seasons[0];
 
@@ -99,7 +100,6 @@ export default async function StandingsPage({ searchParams }: { searchParams: Se
         as="h1"
         action={
           <>
-            <SeasonSelect seasons={seasons} selectedId={season.id} />
             {recapHref && (
               <Link
                 href={recapHref}
@@ -158,7 +158,7 @@ export default async function StandingsPage({ searchParams }: { searchParams: Se
                   <td className="pl-4"><Rank i={i} /></td>
                   <td className="max-w-0 w-full">
                     <div className="flex items-center gap-1.5">
-                      <TeamBadge name={row.name} slug={row.slug} color={row.color} className="min-w-0" wrap />
+                      <TeamBadge name={row.name} slug={row.slug} color={row.color} className="min-w-0" wrap seasonId={season.is_current ? undefined : season.id} />
                       {row.is_champion && <Champion />}
                     </div>
                   </td>
@@ -202,6 +202,7 @@ export default async function StandingsPage({ searchParams }: { searchParams: Se
                 <th scope="col" className="text-right sm:w-14 hidden sm:table-cell">OTL</th>
                 <th scope="col" className="text-right sm:w-14 hidden sm:table-cell">GF</th>
                 <th scope="col" className="text-right sm:w-14 hidden sm:table-cell">GA</th>
+                <th scope="col" className="text-right sm:w-14 hidden sm:table-cell" title="Penalty minutes (each regular-season penalty counts as 1)">PIM</th>
                 <th scope="col" className="text-right sm:w-14">DIFF</th>
                 <th scope="col" className="text-right sm:w-14 pr-3 sm:pr-4">PTS</th>
               </tr>
@@ -212,7 +213,7 @@ export default async function StandingsPage({ searchParams }: { searchParams: Se
                   <td className="pl-3 sm:pl-4"><Rank i={i} /></td>
                   <td className="max-w-0 w-full">
                     <div className="flex items-center gap-1.5">
-                      <TeamBadge name={row.name} slug={row.slug} color={row.color} className="min-w-0" wrap />
+                      <TeamBadge name={row.name} slug={row.slug} color={row.color} className="min-w-0" wrap seasonId={season.is_current ? undefined : season.id} />
                       {row.team_id === championId && <Champion />}
                     </div>
                   </td>
@@ -225,6 +226,7 @@ export default async function StandingsPage({ searchParams }: { searchParams: Se
                   <td className="text-right tnum text-ink-dim hidden sm:table-cell">{row.otl}</td>
                   <td className="text-right tnum text-ink-dim hidden sm:table-cell">{row.gf}</td>
                   <td className="text-right tnum text-ink-dim hidden sm:table-cell">{row.ga}</td>
+                  <td className="text-right tnum text-ink-dim hidden sm:table-cell">{row.pim}</td>
                   <td className="text-right tnum font-semibold"><Diff value={row.diff} /></td>
                   <td className="text-right pr-3 sm:pr-4 tnum text-[17px] font-bold text-ink">{row.pts}</td>
                 </tr>
@@ -244,6 +246,10 @@ export default async function StandingsPage({ searchParams }: { searchParams: Se
           </li>
           <li>
             <span className="text-ink-dim">Tiebreakers:</span> {tieChain}
+          </li>
+          <li>
+            PIM is the number of penalties a team took in regular-season games. This league uses
+            penalty shots, so each penalty counts as 1 PIM.
           </li>
           <li>DIFF = goal differential (GF − GA). Gold rank marks first place.</li>
           {championId && <li>🏆 marks the playoff champion.</li>}

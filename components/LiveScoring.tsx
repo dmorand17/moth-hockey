@@ -252,7 +252,15 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
   }, []);
   const voiceDeps = useMemo<VoiceDeps>(() => {
     const act = async (fn: () => Promise<ActionResult>) => {
-      const res = await fn();
+      // A thrown action (network drop, or a tab left open across a deploy)
+      // becomes an error the agent can read out, not a failed RPC.
+      let res: ActionResult;
+      try {
+        res = await fn();
+      } catch (e) {
+        console.error("voice action failed", e);
+        res = { ok: false, error: "Couldn't save that. Reload the page and try again." };
+      }
       if (res.ok) {
         toast.success(res.message ?? "Saved by voice");
         router.refresh();

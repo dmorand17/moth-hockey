@@ -98,7 +98,8 @@ function LeaveButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-const SHORT_ACK = /^(logged|done|undone|started|stopped)\.?$/i;
+// The agent's spoken acks after a write (WRITE_ACK in agent/src/tools.ts).
+const SHORT_ACK = /^(goal's in|penalty's in|puck's dropped|clock's (running|stopped|set)|end of the period|scratched that)\.?$/i;
 
 function agentIdentityIn(room: Room | null): string | null {
   if (!room) return null;
@@ -566,7 +567,7 @@ function VoiceSession({
 
 // One timeline, oldest first, of what you said, what the agent said, and the
 // detailed result of each tool call. The agent only speaks a one-word ack
-// ("Logged.") after a write, so those are dropped in favour of the tool line.
+// ("Goal's in.") after a write, so those are dropped in favour of the tool line.
 function visibleLines(
   rpcLines: Line[],
   streams: { text: string; participantInfo: { identity: string }; streamInfo: { id: string; timestamp: number } }[],

@@ -17,14 +17,14 @@ export type ToolCaller = (tool: string, args: Record<string, unknown>) => Promis
 
 // One spoken word per successful write. Clarifications and failures speak more.
 export const WRITE_ACK: Record<string, string> = {
-  record_goal: 'Logged.',
-  record_penalty: 'Logged.',
-  start_period: 'Started.',
-  resume_clock: 'Started.',
-  pause_clock: 'Stopped.',
-  set_clock: 'Done.',
-  advance_period: 'Done.',
-  undo_last_event: 'Undone.',
+  record_goal: "Goal's in.",
+  record_penalty: "Penalty's in.",
+  start_period: "Puck's dropped.",
+  resume_clock: "Clock's running.",
+  pause_clock: "Clock's stopped.",
+  set_clock: "Clock's set.",
+  advance_period: 'End of the period.',
+  undo_last_event: 'Scratched that.',
 };
 
 type ToolJson = { ok?: boolean; say?: string; ask?: string; error?: string };

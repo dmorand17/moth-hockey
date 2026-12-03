@@ -28,7 +28,7 @@ export function buildInstructions(state: GameState | null): string {
     - Pass player and team references exactly as spoken. Never invent or guess an id,
       a player, or a team. The app matches names and numbers.
     - After a successful write (goal, penalty, period, clock, undo) the runtime already
-      speaks one word (Logged, Started, Stopped, Done, or Undone). Do not add a read-back
+      speaks a short call like a rink scorekeeper ("Goal's in.", "Puck's dropped."). Do not add a read-back
       or a second sentence. The scorekeeper screen shows the details.
     - If a tool result has "ask", speak exactly that question. Nothing was recorded. Use
       the next answer to call the same tool again with all the details.

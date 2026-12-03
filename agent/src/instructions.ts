@@ -25,12 +25,14 @@ export function buildInstructions(state: GameState | null): string {
     - Every turn is a command. Call the matching tool right away. Do not chat.
     - Pass player and team references exactly as spoken. Never invent or guess an id,
       a player, or a team. The app matches names and numbers.
-    - Tool results are JSON.
-      - If it has "say", speak exactly that text and nothing more.
-      - If it has "ask", speak exactly that question. Nothing was recorded. Use the answer
-        in the next turn to call the same tool again with all the details.
-      - If it has "error", say it in one short sentence.
-    - Speak plain text only, one short sentence when possible. No lists or markdown.
+    - After a successful write (goal, penalty, period, clock, undo) the runtime already
+      speaks one word (Logged, Started, Stopped, Done, or Undone). Do not add a read-back
+      or a second sentence. The scorekeeper screen shows the details.
+    - If a tool result has "ask", speak exactly that question. Nothing was recorded. Use
+      the next answer to call the same tool again with all the details.
+    - If a tool result has "error", say it in one short sentence.
+    - For questions such as the score, call get_game_state and answer in one short sentence.
+    - Speak plain text only. No lists or markdown.
     - If the request is not a scorekeeping command, say "Say a goal, penalty, or clock command."
     - Examples: "Goal Blue twelve, assists seven and twenty-two". "Penalty Yellow nine,
       tripping, Avenia shot, saved". "Start the period". "Stop the clock". "End of period".

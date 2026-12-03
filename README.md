@@ -119,6 +119,14 @@ How it fits together:
   scorekeeper's session (`lib/voice/commands.ts`). The agent never gets database access.
 - Events are stamped with the clock at the moment the button was pressed.
 - The page leaves the room after 15 minutes without a press.
+- The panel uses LiveKit's `BarVisualizer` (agent audio and state), `useVoiceAssistant`,
+  `RoomAudioRenderer`, and `StartAudio` (for iOS autoplay). The hold-to-talk button stays custom.
+- A short synthesized chirp plays when the mic opens, and a softer lower one when it closes
+  (Web Audio, not a trademarked sample). A Chirp on/off control is saved in `localStorage`.
+  The chirp plays while the published mic is muted, with a short delay before unmute.
+- After a successful write the agent speaks one word (Logged, Started, Stopped, Done, or
+  Undone). Questions and errors are spoken in full. The on-screen caption and event list
+  still show the details.
 
 ### Setup
 

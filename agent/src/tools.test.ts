@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { ToolResult } from '@livekit/agents';
 import { buildInstructions, keytermsFrom } from './instructions.ts';
-import { createTools } from './tools.ts';
+import { WRITE_ACK, createTools, replyFromTool } from './tools.ts';
 
 const EXPECTED = [
   'get_game_state',
@@ -22,18 +23,45 @@ test('exposes exactly the MVP tools', () => {
   );
 });
 
-test('each tool forwards its name and args to the scorekeeper tab unchanged', async () => {
+test('each write tool forwards args and speaks a one-word ack without an LLM reply', async () => {
   const calls: [string, unknown][] = [];
+  const spoken: string[] = [];
   const tools = createTools(async (tool, args) => {
     calls.push([tool, args]);
-    return JSON.stringify({ ok: true, say: 'done' });
+    return JSON.stringify({ ok: true, say: 'Blue goal, 12 Morand. Blue 2, Yellow 1.' });
   });
   const goal = tools.find((t) => t.name === 'record_goal')!;
   const args = { team: 'Blue', scorer: '12', assists: ['7', '22'] };
+  const ctx = { session: { say: (t: string) => spoken.push(t) } };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const out = await (goal.execute as any)(args, {});
-  assert.equal(out, JSON.stringify({ ok: true, say: 'done' }));
+  const out = await (goal.execute as any)(args, { ctx });
+  assert.ok(out instanceof ToolResult);
+  assert.equal(out.replyRequired, false);
+  assert.equal(spoken[0], WRITE_ACK.record_goal);
   assert.deepEqual(calls, [['record_goal', args]]);
+});
+
+test('replyFromTool speaks the question or error and skips the LLM', () => {
+  const spoken: string[] = [];
+  const speech = { say: (t: string) => spoken.push(t) };
+  const ask = replyFromTool(JSON.stringify({ ok: false, ask: 'Which Smith?' }), 'Logged.', speech);
+  assert.ok(ask instanceof ToolResult);
+  assert.equal(ask.replyRequired, false);
+  assert.deepEqual(spoken, ['Which Smith?']);
+  spoken.length = 0;
+  const err = replyFromTool(JSON.stringify({ ok: false, error: 'Game is final; not editable.' }), 'Logged.', speech);
+  assert.ok(err instanceof ToolResult);
+  assert.equal((err as ToolResult).replyRequired, false);
+  assert.deepEqual(spoken, ['Game is final; not editable.']);
+});
+
+test('get_game_state stays a plain result so the LLM can answer', async () => {
+  const tools = createTools(async () => JSON.stringify({ ok: true, say: '', data: { clock: '8:41' } }));
+  const tool = tools.find((t) => t.name === 'get_game_state')!;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const out = await (tool.execute as any)({}, {});
+  assert.equal(typeof out, 'string');
+  assert.equal(JSON.parse(out as string).data.clock, '8:41');
 });
 
 test('instructions and keyterms carry the rosters', () => {
@@ -46,5 +74,6 @@ test('instructions and keyterms carry the rosters', () => {
   const text = buildInstructions(state);
   assert.match(text, /Blue \(home\): 12 Doug Morand/);
   assert.match(text, /Yellow \(away\): Sammy Goldfinger/);
+  assert.match(text, /one word/);
   assert.ok(keytermsFrom(state).includes('Goldfinger'));
 });

@@ -11,6 +11,7 @@
     "test": "bun test lib"
   },
   "dependencies": {
+    "@livekit/components-react": "^2.9.26",
     "@modelcontextprotocol/server": "^2.4.0",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "^2.106.1",

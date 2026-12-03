@@ -6,20 +6,37 @@
 // agent using LiveKit manual turn control. The agent's tools call back into
 // this tab over RPC, and runVoiceTool runs the existing server actions under
 // the signed-in scorekeeper's session.
+//
+// LiveKit React pieces used here (not the full chat/transcript prefabs):
+// useVoiceAssistant, BarVisualizer, RoomAudioRenderer, StartAudio.
 // Docs: https://docs.livekit.io/agents/logic/turns/#manual
 //       https://docs.livekit.io/transport/data/rpc/
+//       https://docs.livekit.io/reference/components/react/hook/usevoiceassistant/
+//       https://docs.livekit.io/reference/components/react/component/barvisualizer/
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Room,
   RoomEvent,
-  Track,
   createLocalAudioTrack,
   type LocalAudioTrack,
-  type RemoteTrack,
   type RpcInvocationData,
 } from "livekit-client";
+import {
+  BarVisualizer,
+  RoomAudioRenderer,
+  RoomContext,
+  StartAudio,
+  useTranscriptions,
+  useVoiceAssistant,
+} from "@livekit/components-react";
 import { runVoiceTool, type VoiceContext, type VoiceDeps } from "@/lib/voice/commands";
+import {
+  chirpsEnabled as readChirpsEnabled,
+  playChirp,
+  setChirpsEnabled,
+  unlockChirps,
+} from "@/lib/voice/chirp";
 import {
   PTT_CANCEL,
   PTT_END,
@@ -36,6 +53,8 @@ type Line = { id: number; who: "you" | "agent"; text: string };
 const RELEASE_TAIL_MS = 250;
 // Leave the room after this long without a press, so agent minutes stop.
 const IDLE_LEAVE_MS = 15 * 60 * 1000;
+
+const SHORT_ACK = /^(logged|done|undone|started|stopped)\.?$/i;
 
 function agentIdentityIn(room: Room | null): string | null {
   if (!room) return null;
@@ -61,11 +80,12 @@ type Props = {
 export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }: Props) {
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
-  const [lines, setLines] = useState<Line[]>([]);
+  const [rpcLines, setRpcLines] = useState<Line[]>([]);
+  const [room, setRoom] = useState<Room | null>(null);
+  const [chirpsOn, setChirpsOn] = useState(true);
 
   const roomRef = useRef<Room | null>(null);
   const micRef = useRef<LocalAudioTrack | null>(null);
-  const audioEls = useRef<HTMLMediaElement[]>([]);
   const talkingRef = useRef(false);
   const pendingAskRef = useRef(false);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -80,7 +100,7 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
   const pushLine = useCallback((who: Line["who"], text: string) => {
     const t = text.trim();
     if (!t) return;
-    setLines((ls) => [...ls.slice(-3), { id: ++lineId.current, who, text: t }]);
+    setRpcLines((ls) => [...ls.slice(-3), { id: ++lineId.current, who, text: t }]);
   }, []);
 
   const agentIdentity = () => agentIdentityIn(roomRef.current);
@@ -88,13 +108,12 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
   const leave = useCallback(async () => {
     if (idleTimer.current) clearTimeout(idleTimer.current);
     talkingRef.current = false;
-    const room = roomRef.current;
+    const current = roomRef.current;
     roomRef.current = null;
+    setRoom(null);
     micRef.current?.stop();
     micRef.current = null;
-    audioEls.current.forEach((el) => el.remove());
-    audioEls.current = [];
-    if (room) await room.disconnect();
+    if (current) await current.disconnect();
     setStatus("idle");
   }, []);
 
@@ -108,7 +127,9 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
   const join = useCallback(async () => {
     setError(null);
     setStatus("connecting");
+    setChirpsOn(readChirpsEnabled());
     try {
+      await unlockChirps();
       const res = await fetch("/api/voice/token", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -117,13 +138,13 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
       const body = (await res.json()) as { serverUrl?: string; token?: string; error?: string };
       if (!res.ok || !body.serverUrl || !body.token) throw new Error(body.error ?? "Couldn't start voice.");
 
-      const room = new Room();
-      roomRef.current = room;
+      const next = new Room();
+      roomRef.current = next;
 
       // Tool RPCs from the agent. Only an agent participant may call them.
       for (const tool of VOICE_TOOLS) {
-        room.registerRpcMethod(rpcMethod(tool), async (data: RpcInvocationData) => {
-          const caller = room.remoteParticipants.get(data.callerIdentity);
+        next.registerRpcMethod(rpcMethod(tool), async (data: RpcInvocationData) => {
+          const caller = next.remoteParticipants.get(data.callerIdentity);
           if (!caller?.isAgent) return JSON.stringify({ ok: false, error: "Not allowed." } satisfies ToolResult);
           let args: Record<string, unknown> = {};
           try {
@@ -134,39 +155,27 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
           const { getContext: ctx, deps: d } = live.current;
           const result = await runVoiceTool(tool, args, ctx(), d);
           pendingAskRef.current = !result.ok && "ask" in result;
+          // Show the detailed read-back or question on screen; the agent only
+          // speaks a one-word ack on success.
+          if ("say" in result && result.say) pushLine("agent", result.say);
+          else if ("ask" in result && result.ask) pushLine("agent", result.ask);
+          else if ("error" in result && result.error) pushLine("agent", result.error);
           return JSON.stringify(result);
         });
       }
 
-      room.on(RoomEvent.TrackSubscribed, (track: RemoteTrack) => {
-        if (track.kind !== Track.Kind.Audio) return;
-        const el = track.attach();
-        el.style.display = "none";
-        document.body.appendChild(el);
-        audioEls.current.push(el);
-      });
-      room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => {
-        track.detach().forEach((el) => el.remove());
-      });
       const syncAgent = () => {
         if (talkingRef.current) return;
-        setStatus(agentIdentity() ? "ready" : "waiting");
+        setStatus(agentIdentityIn(next) ? "ready" : "waiting");
       };
-      room.on(RoomEvent.ParticipantConnected, syncAgent);
-      room.on(RoomEvent.ParticipantDisconnected, syncAgent);
-      room.on(RoomEvent.Disconnected, () => {
-        if (roomRef.current === room) void leave();
+      next.on(RoomEvent.ParticipantConnected, syncAgent);
+      next.on(RoomEvent.ParticipantDisconnected, syncAgent);
+      next.on(RoomEvent.Disconnected, () => {
+        if (roomRef.current === next) void leave();
       });
 
-      // Live captions of what the agent heard and said: useful in a loud rink.
-      room.registerTextStreamHandler("lk.transcription", async (reader, participant) => {
-        if (reader.info.attributes?.["lk.transcription_final"] === "false") return;
-        const text = await reader.readAll();
-        pushLine(participant.identity === room.localParticipant.identity ? "you" : "agent", text);
-      });
-
-      await room.connect(body.serverUrl, body.token);
-      await room.startAudio();
+      await next.connect(body.serverUrl, body.token);
+      await next.startAudio();
 
       // Publish the mic once, muted: a press only flips mute, so it's instant.
       const mic = await createLocalAudioTrack({
@@ -174,11 +183,12 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
         noiseSuppression: true,
         autoGainControl: true,
       });
-      await room.localParticipant.publishTrack(mic);
+      await next.localParticipant.publishTrack(mic);
       await mic.mute();
       micRef.current = mic;
 
-      setStatus(agentIdentity() ? "ready" : "waiting");
+      setRoom(next);
+      setStatus(agentIdentityIn(next) ? "ready" : "waiting");
       bumpIdle();
     } catch (e) {
       await leave();
@@ -197,6 +207,10 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
     // question keeps the clock from the original command.
     if (!pendingAskRef.current) live.current.onTalkStart();
     try {
+      await unlockChirps();
+      // Chirp first, while the published track is still muted, then open STT.
+      await playChirp("open");
+      if (!talkingRef.current) return;
       await rpcToAgent(roomRef.current, PTT_START);
       await micRef.current.unmute();
     } catch (e) {
@@ -213,6 +227,8 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
     talkingRef.current = false;
     await micRef.current?.mute();
     setStatus(agentIdentity() ? "ready" : "waiting");
+    // Close chirp after mute so it cannot reach STT, even acoustically.
+    void playChirp("close");
     try {
       await rpcToAgent(roomRef.current, cancel ? PTT_CANCEL : PTT_END);
     } catch (e) {
@@ -245,7 +261,13 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
 
   useEffect(() => () => void leave(), [leave]);
 
-  if (status === "idle" || status === "connecting" || status === "error") {
+  const toggleChirps = () => {
+    const next = !chirpsOn;
+    setChirpsEnabled(next);
+    setChirpsOn(next);
+  };
+
+  if (!room || status === "idle" || status === "connecting" || status === "error") {
     return (
       <div className="panel-bare p-3 flex items-center justify-between gap-3">
         <div className="min-w-0">
@@ -264,39 +286,115 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
     );
   }
 
+  return (
+    <RoomContext.Provider value={room}>
+      <RoomAudioRenderer />
+      <VoiceSession
+        status={status}
+        error={error}
+        rpcLines={rpcLines}
+        chirpsOn={chirpsOn}
+        disabled={disabled}
+        onPress={press}
+        onRelease={release}
+        onLeave={() => void leave()}
+        onToggleChirps={toggleChirps}
+      />
+    </RoomContext.Provider>
+  );
+}
+
+function VoiceSession({
+  status,
+  error,
+  rpcLines,
+  chirpsOn,
+  disabled,
+  onPress,
+  onRelease,
+  onLeave,
+  onToggleChirps,
+}: {
+  status: Status;
+  error: string | null;
+  rpcLines: Line[];
+  chirpsOn: boolean;
+  disabled?: boolean;
+  onPress: () => Promise<void>;
+  onRelease: (cancel?: boolean) => Promise<void>;
+  onLeave: () => void;
+  onToggleChirps: () => void;
+}) {
+  const { state, audioTrack, agentTranscriptions } = useVoiceAssistant();
+  const streams = useTranscriptions();
   const talking = status === "talking";
+
+  const label = talking
+    ? "Listening…"
+    : state === "thinking"
+      ? "Thinking…"
+      : state === "speaking"
+        ? "Speaking…"
+        : status === "waiting" || state === "connecting" || state === "disconnected"
+          ? "Waiting for the voice agent…"
+          : "Voice ready · hold to talk (or Space)";
+
+  const lines = visibleLines(rpcLines, streams, agentTranscriptions);
+
   return (
     <div className="panel-bare p-3 space-y-2">
       <div className="flex items-center justify-between gap-3">
-        <div className="eyebrow text-[11px] text-ink-faint">
-          {status === "waiting" ? "Waiting for the voice agent…" : talking ? "Listening…" : "Voice ready · hold to talk (or Space)"}
+        <div className="eyebrow text-[11px] text-ink-faint">{label}</div>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={onToggleChirps}
+            aria-pressed={chirpsOn}
+            className="eyebrow text-[10px] text-ink-faint hover:text-ink min-h-[32px] px-2"
+          >
+            {chirpsOn ? "Chirp on" : "Chirp off"}
+          </button>
+          <button
+            type="button"
+            onClick={onLeave}
+            className="eyebrow text-[10px] text-ink-faint hover:text-ink min-h-[32px] px-2"
+          >
+            Leave
+          </button>
         </div>
+      </div>
+      <StartAudio
+        label="Tap to hear the agent"
+        className="w-full min-h-[40px] font-semibold text-[13px] tracking-[0.06em] border bg-board-3 text-ice border-ice/40 rounded-[2px]"
+      />
+      <div className="flex items-stretch gap-2">
+        <BarVisualizer
+          state={state}
+          trackRef={audioTrack}
+          barCount={5}
+          options={{ minHeight: 15, maxHeight: 100 }}
+          className="voice-meter shrink-0"
+          aria-hidden
+        />
         <button
           type="button"
-          onClick={() => void leave()}
-          className="eyebrow text-[10px] text-ink-faint hover:text-ink min-h-[32px] px-2"
+          aria-pressed={talking}
+          disabled={disabled || (status !== "ready" && !talking)}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            void onPress();
+          }}
+          onPointerUp={() => void onRelease()}
+          onPointerCancel={() => void onRelease(true)}
+          onContextMenu={(e) => e.preventDefault()}
+          style={{ touchAction: "none", WebkitTouchCallout: "none", userSelect: "none" }}
+          className={`flex-1 min-h-[64px] font-semibold text-[15px] tracking-[0.08em] border rounded-[2px] transition-colors disabled:opacity-50 ${
+            talking ? "bg-goal text-ink border-goal" : "bg-board-3 text-ice border-ice/40"
+          }`}
         >
-          Leave
+          {talking ? "TALKING · RELEASE TO SEND" : "HOLD TO TALK"}
         </button>
       </div>
-      <button
-        type="button"
-        aria-pressed={talking}
-        disabled={status !== "ready" && !talking}
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
-          void press();
-        }}
-        onPointerUp={() => void release()}
-        onPointerCancel={() => void release(true)}
-        onContextMenu={(e) => e.preventDefault()}
-        style={{ touchAction: "none", WebkitTouchCallout: "none", userSelect: "none" }}
-        className={`w-full min-h-[64px] font-semibold text-[15px] tracking-[0.08em] border rounded-[2px] transition-colors disabled:opacity-50 ${
-          talking ? "bg-goal text-ink border-goal" : "bg-board-3 text-ice border-ice/40"
-        }`}
-      >
-        {talking ? "TALKING · RELEASE TO SEND" : "HOLD TO TALK"}
-      </button>
       {error && <div className="text-goal text-[12px]">{error}</div>}
       {lines.length > 0 && (
         <ul className="space-y-1 text-[12px]" aria-live="polite">
@@ -310,4 +408,29 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
       )}
     </div>
   );
+}
+
+function visibleLines(
+  rpcLines: Line[],
+  streams: { text: string; participantInfo: { identity: string } }[],
+  agentTranscriptions: { id: string; text: string; final: boolean }[],
+): Line[] {
+  const seen = new Set(rpcLines.map((l) => l.text));
+  const out: Line[] = [...rpcLines];
+  for (const s of streams) {
+    const text = s.text.trim();
+    if (!text || seen.has(text)) continue;
+    // Agent streams are covered by rpcLines or agentTranscriptions.
+    if (s.participantInfo.identity.startsWith("scorekeeper-")) {
+      seen.add(text);
+      out.push({ id: 1000 + out.length, who: "you", text });
+    }
+  }
+  for (const t of agentTranscriptions) {
+    const text = t.text.trim();
+    if (!t.final || !text || seen.has(text) || SHORT_ACK.test(text)) continue;
+    seen.add(text);
+    out.push({ id: 2000 + out.length, who: "agent", text });
+  }
+  return out.slice(-4);
 }

@@ -440,3 +440,31 @@ table.board-table .col-dim { color: var(--ink-faint); }
     rgba(255, 255, 255, 0.03) 7px
   );
 }
+
+/* Compact LiveKit BarVisualizer on the voice scorekeeper panel. */
+.voice-meter.lk-audio-bar-visualizer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  width: 36px;
+  min-height: 64px;
+  padding: 8px 0;
+}
+.voice-meter .lk-audio-bar {
+  display: block;
+  width: 3px;
+  border-radius: 1px;
+  background: var(--ink-faint);
+  opacity: 0.45;
+}
+.voice-meter .lk-audio-bar.lk-highlighted,
+.voice-meter[data-lk-va-state="speaking"] .lk-audio-bar.lk-highlighted,
+.voice-meter[data-lk-va-state="listening"] .lk-audio-bar.lk-highlighted {
+  background: var(--ice);
+  opacity: 1;
+}
+.voice-meter[data-lk-va-state="thinking"] .lk-audio-bar.lk-highlighted {
+  background: var(--gold);
+  opacity: 1;
+}

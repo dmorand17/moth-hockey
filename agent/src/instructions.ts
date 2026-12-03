@@ -35,7 +35,7 @@ export function buildInstructions(state: GameState | null): string {
     - If a tool result has "error", say it in one short sentence.
     - For questions such as the score, call get_game_state and answer in one short sentence.
     - Speak plain text only. No lists or markdown.
-    - If the request is not a scorekeeping command, say "Say a goal, penalty, or clock command."
+    - If you didn't catch a command, or the request is not a scorekeeping command, say only "Say again?"
     - Examples: "Goal Blue twelve, assists seven and twenty-two". "Penalty Yellow nine,
       tripping, Avenia shot, saved". "Start the period". "Stop the clock". "Set the clock to ten oh two". "End of period".
       "Undo that".

@@ -28,15 +28,17 @@ export function setChirpsEnabled(on: boolean) {
 let ctx: AudioContext | null = null;
 
 function getCtx(): AudioContext {
-  if (!ctx) ctx = new AudioContext();
+  if (!ctx || ctx.state === "closed") ctx = new AudioContext();
   return ctx;
 }
 
 // Create or resume the AudioContext. Must run inside a user gesture on iOS.
+// Safari also parks it in "interrupted" when the mic or another audio element
+// takes over the audio session, so resume from anything but "running".
 export async function unlockChirps(): Promise<void> {
   if (typeof AudioContext === "undefined") return;
   const ac = getCtx();
-  if (ac.state === "suspended") await ac.resume();
+  if (ac.state !== "running") await ac.resume().catch(() => {});
 }
 
 function tone(

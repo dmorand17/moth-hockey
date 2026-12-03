@@ -44,7 +44,7 @@ pnpm typecheck && pnpm test
 ```
 
 Run the app with `NEXT_PUBLIC_VOICE_SCOREKEEPER=1` and the same LiveKit project vars, start a game,
-and tap JOIN VOICE.
+and tap **Start** under **Use your voice**.
 
 ## Deploy to LiveKit Cloud
 

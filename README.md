@@ -95,8 +95,8 @@ Contact info (email/phone) is never exposed on public pages; RLS limits reads to
 ## Voice scorekeeper (beta)
 
 Push-to-talk scoring on the live scorekeeper page, built on [LiveKit Agents](https://docs.livekit.io/agents/).
-It works like a walkie-talkie: tap **JOIN VOICE**, then hold **HOLD TO TALK** (or hold Space on a
-keyboard), say one event, and release. The agent records it and reads it back, for example
+It works like a walkie-talkie: under **Use your voice**, tap **Start**, then hold the round push-to-talk
+button (or hold Space on a keyboard), say one event, and release. The agent records it and reads it back, for example
 "Blue goal, 12 Morand, from 7 Avenia. Blue 2, Yellow 1."
 
 Things you can say: "Goal Blue twelve, assists seven and twenty-two", "Penalty Yellow nine, tripping,
@@ -118,7 +118,8 @@ How it fits together:
   and numbers (`lib/voice/resolve.ts`) and runs the normal server actions under the signed-in
   scorekeeper's session (`lib/voice/commands.ts`). The agent never gets database access.
 - Events are stamped with the clock at the moment the button was pressed.
-- The page leaves the room after 15 minutes without a press.
+- Voice pauses after 3 minutes without a press, or 2 minutes with the page hidden: the page
+  leaves the room and the agent leaves with it, so agent minutes stop. Tap the mic to reconnect.
 - The panel uses LiveKit's `BarVisualizer` (agent audio and state), `useVoiceAssistant`,
   `RoomAudioRenderer`, and `StartAudio` (for iOS autoplay). The hold-to-talk button stays custom.
 - A short synthesized chirp plays when the mic opens, and a softer lower one when it closes

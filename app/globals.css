@@ -448,8 +448,8 @@ table.board-table .col-dim { color: var(--ink-faint); }
   justify-content: center;
   gap: 3px;
   width: 36px;
-  min-height: 64px;
-  padding: 8px 0;
+  height: 40px;
+  flex: none;
 }
 .voice-meter .lk-audio-bar {
   display: block;

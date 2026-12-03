@@ -49,13 +49,54 @@ import {
 import type { VoiceLogEntry } from "@/lib/voice/log";
 import { logVoice } from "@/app/score/[gameId]/actions";
 
-type Status = "idle" | "connecting" | "waiting" | "ready" | "talking" | "error";
+type Status = "idle" | "connecting" | "paused" | "resuming" | "waiting" | "ready" | "talking" | "error";
 type Line = { id: string; who: "you" | "agent"; text: string; at: number };
 
 // Keep listening a beat after release so the last word isn't clipped.
 const RELEASE_TAIL_MS = 250;
-// Leave the room after this long without a press, so agent minutes stop.
-const IDLE_LEAVE_MS = 15 * 60 * 1000;
+// Agent minutes bill for as long as the agent is in the room, so pause (leave
+// the room, which ends the agent's session) after a quiet spell or once the
+// page has been hidden a while. The next press reconnects.
+const IDLE_LEAVE_MS = 3 * 60 * 1000;
+const HIDDEN_LEAVE_MS = 2 * 60 * 1000;
+
+// The voice panel is tinted and outlined in ice so it stands apart from the
+// rest of the scoring screen, idle or live.
+const VOICE_PANEL = "panel-bare p-3 border border-ice/50 bg-ice/[0.06]";
+
+function BellIcon({ off }: { off: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+      {off && <path d="M3 3l18 18" />}
+    </svg>
+  );
+}
+
+function MicIcon({ size }: { size: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    </svg>
+  );
+}
+
+function LeaveButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="Leave voice"
+      title="Leave voice"
+      className="shrink-0 size-9 grid place-items-center rounded-full text-ink-faint hover:text-ink hover:bg-board-3"
+    >
+      <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+        <path d="M5 5l10 10M15 5L5 15" />
+      </svg>
+    </button>
+  );
+}
 
 const SHORT_ACK = /^(logged|done|undone|started|stopped)\.?$/i;
 
@@ -125,7 +166,7 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
 
   const agentIdentity = () => agentIdentityIn(roomRef.current);
 
-  const leave = useCallback(async () => {
+  const leave = useCallback(async (pause = false) => {
     if (idleTimer.current) clearTimeout(idleTimer.current);
     talkingRef.current = false;
     const current = roomRef.current;
@@ -134,19 +175,19 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
     micRef.current?.stop();
     micRef.current = null;
     if (current) await current.disconnect();
-    setStatus("idle");
+    setStatus(pause ? "paused" : "idle");
   }, []);
 
   const bumpIdle = useCallback(() => {
     if (idleTimer.current) clearTimeout(idleTimer.current);
     idleTimer.current = setTimeout(() => {
-      void leave();
+      if (!talkingRef.current) void leave(true);
     }, IDLE_LEAVE_MS);
   }, [leave]);
 
-  const join = useCallback(async () => {
+  const join = useCallback(async (resume = false) => {
     setError(null);
-    setStatus("connecting");
+    setStatus(resume ? "resuming" : "connecting");
     setChirpsOn(readChirpsEnabled());
     try {
       await unlockChirps();
@@ -203,7 +244,7 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
       next.on(RoomEvent.ParticipantConnected, syncAgent);
       next.on(RoomEvent.ParticipantDisconnected, syncAgent);
       next.on(RoomEvent.Disconnected, () => {
-        if (roomRef.current === next) void leave();
+        if (roomRef.current === next) void leave(true);
       });
 
       await next.connect(body.serverUrl, body.token);
@@ -247,6 +288,7 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
       await micRef.current.unmute();
     } catch (e) {
       talkingRef.current = false;
+      bumpIdle();
       await micRef.current?.mute();
       setError(e instanceof Error ? e.message : "Couldn't open the channel.");
       setStatus(agentIdentity() ? "ready" : "waiting");
@@ -257,6 +299,7 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
     if (!talkingRef.current) return;
     if (!cancel) await new Promise((r) => setTimeout(r, RELEASE_TAIL_MS));
     talkingRef.current = false;
+    bumpIdle();
     await micRef.current?.mute();
     setStatus(agentIdentity() ? "ready" : "waiting");
     // Close chirp after mute so it cannot reach STT, even acoustically.
@@ -266,7 +309,30 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
     } catch (e) {
       setError(e instanceof Error ? e.message : "The agent didn't get that.");
     }
-  }, []);
+  }, [bumpIdle]);
+
+  // Pause once the page has been hidden a while (phone locked, app switched).
+  // Mobile browsers may freeze the timer, so also check on return.
+  useEffect(() => {
+    if (!room) return;
+    let hiddenAt = 0;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onChange = () => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+      if (document.hidden) {
+        hiddenAt = Date.now();
+        timer = setTimeout(() => void leave(true), HIDDEN_LEAVE_MS);
+      } else if (hiddenAt && Date.now() - hiddenAt >= HIDDEN_LEAVE_MS) {
+        void leave(true);
+      }
+    };
+    document.addEventListener("visibilitychange", onChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onChange);
+      if (timer) clearTimeout(timer);
+    };
+  }, [room, leave]);
 
   // Hold Space to talk, unless typing in a field or a sheet input.
   useEffect(() => {
@@ -299,20 +365,56 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
     setChirpsOn(next);
   };
 
+  if (status === "paused" || status === "resuming") {
+    const resuming = status === "resuming";
+    return (
+      <div className={`${VOICE_PANEL} space-y-2`}>
+        <div className="flex items-center gap-2">
+          <span aria-hidden className={`shrink-0 size-2 rounded-full ${resuming ? "bg-gold" : "bg-ink-faint"}`} />
+          <div className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink" aria-live="polite">
+            {resuming ? "Reconnecting…" : "Paused"}
+          </div>
+          <LeaveButton onClick={() => void leave()} />
+        </div>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            aria-label="Reconnect voice"
+            disabled={disabled || resuming}
+            onClick={() => void join(true)}
+            className="shrink-0 size-14 grid place-items-center rounded-full border bg-board-3 text-ice border-ice/40 disabled:opacity-50"
+          >
+            <MicIcon size={22} />
+          </button>
+          <div className="min-w-0 flex-1">
+            <div className="text-[15px] font-semibold text-ink">{resuming ? "Waking the scorekeeper…" : "Tap to reconnect"}</div>
+            <div className="text-[12px] text-ink-faint">
+              {resuming ? "Hold to talk once it says Ready." : "Voice pauses when it's quiet, to save minutes."}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!room || status === "idle" || status === "connecting" || status === "error") {
     return (
-      <div className="panel-bare p-3 flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="eyebrow text-[11px] text-ink-faint">Voice scorekeeping</div>
+      <div className={`${VOICE_PANEL} flex items-center gap-3`}>
+        <span className="shrink-0 size-10 grid place-items-center rounded-full bg-ice/15 text-ice">
+          <MicIcon size={20} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="font-semibold text-[15px] text-ink">Use your voice</div>
+          <div className="text-[12px] text-ink-faint">Call out goals, penalties and clock changes.</div>
           {error && <div className="text-goal text-[12px] mt-1">{error}</div>}
         </div>
         <button
           type="button"
           onClick={() => void join()}
           disabled={disabled || status === "connecting"}
-          className="min-h-[40px] px-4 font-semibold text-[13px] tracking-[0.06em] border bg-board-3 text-ice border-ice/40 rounded-[2px] hover:border-ice disabled:opacity-50"
+          className="shrink-0 min-h-[44px] px-5 font-semibold text-[14px] bg-ice text-board rounded-[2px] hover:brightness-110 disabled:opacity-50"
         >
-          {status === "connecting" ? "JOINING…" : "JOIN VOICE"}
+          {status === "connecting" ? "Connecting…" : "Start"}
         </button>
       </div>
     );
@@ -369,31 +471,30 @@ function VoiceSession({
         ? "Speaking…"
         : status === "waiting" || state === "connecting" || state === "disconnected"
           ? "Waiting for scorekeeper…"
-          : "Voice ready · push to talk (or Space)";
+          : "Ready";
+  // Dot colour: red while you talk, gold while the agent works, ice when ready.
+  const dot = talking ? "bg-goal" : label === "Ready" ? "bg-ice" : label.startsWith("Waiting") ? "bg-ink-faint" : "bg-gold";
 
   const lines = visibleLines(rpcLines, streams);
 
   return (
-    <div className="panel-bare p-3 space-y-2">
-      <div className="flex items-center justify-between gap-3">
-        <div className="eyebrow text-[11px] text-ink-faint">{label}</div>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={onToggleChirps}
-            aria-pressed={chirpsOn}
-            className="eyebrow text-[10px] text-ink-faint hover:text-ink min-h-[32px] px-2"
-          >
-            {chirpsOn ? "Chirp on" : "Chirp off"}
-          </button>
-          <button
-            type="button"
-            onClick={onLeave}
-            className="eyebrow text-[10px] text-ink-faint hover:text-ink min-h-[32px] px-2"
-          >
-            Leave
-          </button>
+    <div className={`${VOICE_PANEL} space-y-2`}>
+      <div className="flex items-center gap-2">
+        <span aria-hidden className={`shrink-0 size-2 rounded-full ${dot}`} />
+        <div className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink" aria-live="polite">
+          {label}
         </div>
+        <button
+          type="button"
+          onClick={onToggleChirps}
+          aria-pressed={chirpsOn}
+          aria-label={chirpsOn ? "Turn chirps off" : "Turn chirps on"}
+          title={chirpsOn ? "Chirps on" : "Chirps off"}
+          className={`shrink-0 size-9 grid place-items-center rounded-full hover:bg-board-3 ${chirpsOn ? "text-ice" : "text-ink-faint"}`}
+        >
+          <BellIcon off={!chirpsOn} />
+        </button>
+        <LeaveButton onClick={onLeave} />
       </div>
       <StartAudio
         label="Tap to hear the agent"
@@ -417,20 +518,18 @@ function VoiceSession({
             talking ? "bg-goal text-ink border-goal" : "bg-board-3 text-ice border-ice/40"
           }`}
         >
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <rect x="9" y="3" width="6" height="11" rx="3" />
-            <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-          </svg>
+          <MicIcon size={22} />
         </button>
-        <span className="eyebrow text-[12px] text-ink-faint" aria-hidden>
-          {talking ? "Release to send" : "Push to talk"}
-        </span>
+        <div className="min-w-0 flex-1" aria-hidden>
+          <div className="text-[15px] font-semibold text-ink">{talking ? "Release to send" : "Hold to talk"}</div>
+          <div className="hidden sm:block text-[12px] text-ink-faint">or hold Space</div>
+        </div>
         <BarVisualizer
           state={state}
           trackRef={audioTrack}
           barCount={5}
           options={{ minHeight: 15, maxHeight: 100 }}
-          className="voice-meter shrink-0 ml-auto"
+          className="voice-meter shrink-0"
           aria-hidden
         />
       </div>

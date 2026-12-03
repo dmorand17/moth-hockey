@@ -14,6 +14,8 @@ const EXPECTED = [
   'resume_clock',
   'set_clock',
   'undo_last_event',
+  'mark_out',
+  'add_sub',
 ];
 
 test('exposes exactly the MVP tools', () => {

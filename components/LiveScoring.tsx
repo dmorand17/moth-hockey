@@ -14,6 +14,9 @@ import {
   setClock,
   undoEvent,
   type EditPayload,
+  addToLineup,
+  createNewSub,
+  removeFromLineup,
 } from "@/app/score/[gameId]/actions";
 import { PENALTY_TYPES, type PenaltyType } from "@/app/score/[gameId]/penalty-types";
 import { formatClock, formatPeriod, maskClockInput } from "@/lib/format";
@@ -78,9 +81,11 @@ type Props = {
   events: EventRow[];
   /** Show push-to-talk voice scorekeeping (NEXT_PUBLIC_VOICE_SCOREKEEPER=1). */
   voiceEnabled?: boolean;
+  /** Every league player, so voice can add a sub by name. */
+  leaguePlayers?: { id: string; name: string }[];
 };
 
-export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled = false }: Props) {
+export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled = false, leaguePlayers }: Props) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
@@ -233,11 +238,12 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
         penalty_type: e.penalty_type,
         penalty_shot_result: e.penalty_shot_result,
       })),
+      leaguePlayers,
     };
     // Fresh server data (an event saved, a new period) ends the command, so
     // drop the frozen clock.
     pressClockRef.current = null;
-  }, [game, homeRoster, awayRoster, events]);
+  }, [game, homeRoster, awayRoster, events, leaguePlayers]);
 
   const getVoiceContext = useCallback((): VoiceContext => {
     const base = voiceCtxRef.current!;
@@ -276,6 +282,17 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
       undoEvent: (input) => act(() => undoEvent(input)),
       setRunning,
       applyClock: (s) => applyClockRef.current(s),
+      addToLineup: (input) => act(() => addToLineup(input)),
+      removeFromLineup: (input) => act(() => removeFromLineup(input)),
+      createPlayer: async (input) => {
+        try {
+          const res = await createNewSub(input);
+          return res.ok ? { ok: true, id: res.player.id } : res;
+        } catch (e) {
+          console.error("voice createNewSub failed", e);
+          return { ok: false, error: "Couldn't add that player. Reload the page and try again." };
+        }
+      },
     };
   }, [router]);
 

@@ -175,10 +175,12 @@ async function LiveView({ game }: { game: GameRow }) {
     shooter: { id: string; first_name: string; last_name: string } | null;
   };
 
+  const voiceOn = voiceFlagOn();
   const [
     { data: apps, error: appsErr },
     { data: tps, error: tpsErr },
     { data: evRaw, error: evErr },
+    { data: allPlayers },
   ] = await Promise.all([
     supabase
       .from("game_appearances")
@@ -202,6 +204,10 @@ async function LiveView({ game }: { game: GameRow }) {
       .order("period", { ascending: false })
       .order("clock_seconds", { ascending: true })
       .order("created_at", { ascending: false }),
+    // Voice adds subs by name from everyone in the league.
+    voiceOn
+      ? supabase.from("players").select("id, first_name, last_name")
+      : Promise.resolve({ data: [] as { id: string; first_name: string; last_name: string }[] }),
   ]);
   if (appsErr) throw appsErr;
   if (tpsErr) throw tpsErr;
@@ -282,7 +288,8 @@ async function LiveView({ game }: { game: GameRow }) {
         homeRoster={homeRoster}
         awayRoster={awayRoster}
         events={events}
-        voiceEnabled={voiceFlagOn()}
+        voiceEnabled={voiceOn}
+        leaguePlayers={(allPlayers ?? []).map((p) => ({ id: p.id, name: `${p.first_name} ${p.last_name}` }))}
       />
     </div>
   );

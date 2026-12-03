@@ -11,12 +11,35 @@
 
 import { ServerOptions, cli, defineAgent, inference, voice, type JobContext } from '@livekit/agents';
 import { EnhancerModel, audioEnhancement } from '@livekit/plugins-ai-coustics';
+import { RoomEvent, TrackSource, type RemoteParticipant, type RemoteTrackPublication } from '@livekit/rtc-node';
 import { fileURLToPath } from 'node:url';
 import { config } from './config.ts';
 import { buildInstructions, keytermsFrom, type GameState } from './instructions.ts';
 import { RPC_PREFIX, createTools } from './tools.ts';
 
 const RPC_TIMEOUT_MS = 10_000;
+// Most a greeting waits for the scorekeeper's mic (the mic prompt can be slow).
+const MIC_WAIT_MS = 8_000;
+
+// The tab publishes its mic last, once it can play the agent's audio, so a
+// greeting sent before then is lost. Resolves when the mic is up, or on timeout.
+function micPublished(room: JobContext['room'], identity: string): Promise<void> {
+  const isMic = (p: RemoteTrackPublication) => p.source === TrackSource.SOURCE_MICROPHONE;
+  const who = room.remoteParticipants.get(identity);
+  if (who && [...who.trackPublications.values()].some(isMic)) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      room.off(RoomEvent.TrackPublished, onPublished);
+      resolve();
+    };
+    const onPublished = (pub: RemoteTrackPublication, p: RemoteParticipant) => {
+      if (p.identity === identity && isMic(pub)) done();
+    };
+    const timer = setTimeout(done, MIC_WAIT_MS);
+    room.on(RoomEvent.TrackPublished, onPublished);
+  });
+}
 
 export default defineAgent({
   entry: async (ctx: JobContext) => {
@@ -112,6 +135,7 @@ export default defineAgent({
     });
 
     // TTS only, no LLM call: confirms the channel is open.
+    await micPublished(ctx.room, scorekeeper);
     session.say('Ready for scorekeeping.');
   },
 });

@@ -41,7 +41,11 @@ export type VoiceContext = {
   running: boolean;
   /** Newest first, as the scorekeeper's events list shows them. */
   events: VoiceEvent[];
+  /** Everyone in the league, to find a sub by name. */
+  leaguePlayers?: { id: string; name: string }[];
 };
+
+export type LineupPosition = "forward" | "defense" | "goalie";
 
 export type RecordGoalInput = {
   gameId: string;
@@ -73,6 +77,13 @@ export type VoiceDeps = {
   setRunning: (running: boolean) => void;
   /** Sets the scorekeeper's clock without changing whether it runs. */
   applyClock: (clockSeconds: number) => void;
+  addToLineup: (input: { gameId: string; teamId: string; playerId: string; position: LineupPosition }) => Promise<ActionResult>;
+  removeFromLineup: (input: { gameId: string; playerId: string }) => Promise<ActionResult>;
+  createPlayer: (input: {
+    firstName: string;
+    lastName: string;
+    position: LineupPosition;
+  }) => Promise<{ ok: true; id: string } | { ok: false; error: string }>;
 };
 
 const PERIOD_WORDS = ["", "first period", "second period", "third period", "overtime", "shootout"];
@@ -201,6 +212,9 @@ export function planPenalty(
 ): { ok: true; input: RecordPenaltyInput; say: string } | { ok: false; result: ToolResult } {
   const t = pickTeam(ctx, args.team);
   if (!t.ok) return t;
+  if (!spoken(args.offender)) {
+    return { ok: false, result: { ok: false, ask: t.value ? `Who took the penalty for ${t.value.name}?` : "Who took the penalty?" } };
+  }
   const o = pickPlayer(ctx, args.offender, t.value, "player who took the penalty");
   if (!o.ok) return o;
   const committing = o.value.team;
@@ -291,6 +305,8 @@ export async function runVoiceTool(
         assists: Array.isArray(args.assists) ? args.assists.map(String) : null,
       });
       if (!plan.ok) return plan.result;
+      // Assists not mentioned yet (null, not an empty list): ask before writing.
+      if (!Array.isArray(args.assists)) return { ok: false, ask: "Any assists?" };
       const res = await deps.recordGoal(plan.input);
       return res.ok ? { ok: true, say: plan.say } : fail(res);
     }
@@ -351,7 +367,90 @@ export async function runVoiceTool(
       const res = await deps.undoEvent({ gameId: ctx.gameId, eventId: last.id });
       return res.ok ? { ok: true, say: `Removed ${describeEvent(ctx, last)}.` } : fail(res);
     }
+
+    case "mark_out": {
+      const t = pickTeam(ctx, str(args.team));
+      if (!t.ok) return t.result;
+      const ref = str(args.player);
+      if (!spoken(ref)) return { ok: false, ask: t.value ? `Who's out for ${t.value.name}?` : "Who's out?" };
+      const p = pickPlayer(ctx, ref, t.value, "player");
+      if (!p.ok) return p.result;
+      const res = await deps.removeFromLineup({ gameId: ctx.gameId, playerId: p.value.player.id });
+      return res.ok ? { ok: true, say: `${spokenPlayer(p.value.player)} out for ${p.value.team.name}.` } : fail(res);
+    }
+
+    case "add_sub":
+      return addSub(ctx, args, deps);
   }
+}
+
+const POSITION_WORDS: Record<string, LineupPosition> = {
+  forward: "forward",
+  defense: "defense",
+  defence: "defense",
+  d: "defense",
+  goalie: "goalie",
+  goal: "goalie",
+  goaltender: "goalie",
+};
+const IN_POSITION: Record<LineupPosition, string> = { forward: "at forward", defense: "on defense", goalie: "in goal" };
+
+const titleCase = (s: string) =>
+  s
+    .trim()
+    .split(/\s+/)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(" ");
+
+// Add a sub: someone already in the league, or (after a yes) a brand-new player.
+// Asks for the team, the name, and the position before writing anything.
+async function addSub(ctx: VoiceContext, args: Record<string, unknown>, deps: VoiceDeps): Promise<ToolResult> {
+  const t = pickTeam(ctx, str(args.team));
+  if (!t.ok) return t.result;
+  const team = t.value;
+  if (!team) return { ok: false, ask: `Which team is the sub for, ${ctx.home.name} or ${ctx.away.name}?` };
+  const ref = str(args.player);
+  if (!spoken(ref)) return { ok: false, ask: "Who's the sub?" };
+
+  for (const [side, roster] of [
+    [ctx.home, ctx.homeRoster],
+    [ctx.away, ctx.awayRoster],
+  ] as const) {
+    const r = resolvePlayer(ref, roster);
+    if (r.kind === "match") return { ok: false, error: `${spokenPlayer(r.value)} is already in the lineup for ${side.name}.` };
+  }
+
+  const inLineup = new Set([...ctx.homeRoster, ...ctx.awayRoster].map((p) => p.id));
+  const pool: VoicePlayer[] = (ctx.leaguePlayers ?? [])
+    .filter((p) => !inLineup.has(p.id))
+    .map((p) => ({ ...p, number: null, position: "forward" }));
+  const r = resolvePlayer(ref, pool);
+  if (r.kind === "ambiguous") {
+    const candidates = r.candidates.slice(0, 4).map((p) => p.name);
+    return { ok: false, ask: `Which sub: ${candidates.join(", or ")}?`, candidates };
+  }
+  const existing = r.kind === "match" ? r.value : null;
+  const name = existing ? existing.name : titleCase(ref);
+  const words = name.split(" ");
+  if (!existing && words.length < 2) return { ok: false, ask: "What's the sub's first and last name?" };
+
+  const position = POSITION_WORDS[str(args.position)?.trim().toLowerCase() ?? ""];
+  if (!position) return { ok: false, ask: `Is ${name} playing forward, defense, or goalie?` };
+
+  let playerId = existing?.id;
+  if (!playerId) {
+    if (args.new_player !== true) {
+      return {
+        ok: false,
+        ask: `${name} isn't in the league yet. Add them to ${team.name} as a new player, ${IN_POSITION[position]}?`,
+      };
+    }
+    const created = await deps.createPlayer({ firstName: words[0], lastName: words.slice(1).join(" "), position });
+    if (!created.ok) return { ok: false, error: created.error };
+    playerId = created.id;
+  }
+  const res = await deps.addToLineup({ gameId: ctx.gameId, teamId: team.id, playerId, position });
+  return res.ok ? { ok: true, say: `${name} in for ${team.name} ${IN_POSITION[position]}.` } : fail(res);
 }
 
 // The LLM sometimes writes the word "null" or "none" for a detail nobody said.

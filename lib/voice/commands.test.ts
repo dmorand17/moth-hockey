@@ -24,6 +24,12 @@ function ctx(over: Partial<VoiceContext> = {}): VoiceContext {
     clockSeconds: 521,
     running: false,
     events: [],
+    leaguePlayers: [
+      { id: "jordan", name: "Jordan Lee" },
+      { id: "chris1", name: "Chris Hall" },
+      { id: "chris2", name: "Chris Wong" },
+      { id: "doug", name: "Doug Morand" },
+    ],
     ...over,
   };
 }
@@ -41,6 +47,9 @@ function deps(result: ActionResult = { ok: true }) {
     undoEvent: async (input) => (calls.push({ name: "undoEvent", input }), result),
     setRunning: (r) => running.push(r),
     applyClock: (s) => clocks.push(s),
+    addToLineup: async (input) => (calls.push({ name: "addToLineup", input }), result),
+    removeFromLineup: async (input) => (calls.push({ name: "removeFromLineup", input }), result),
+    createPlayer: async (input) => (calls.push({ name: "createPlayer", input }), { ok: true, id: "new1" }),
   };
   return { d, calls, running, clocks };
 }
@@ -60,7 +69,7 @@ describe("record_goal", () => {
 
   test("infers the team from a unique scorer name", async () => {
     const { d, calls } = deps();
-    const res = await runVoiceTool("record_goal", { scorer: "Goldfinger" }, ctx(), d);
+    const res = await runVoiceTool("record_goal", { scorer: "Goldfinger", assists: [] }, ctx(), d);
     expect((calls[0].input as { teamId: string }).teamId).toBe("yellow");
     expect(res.ok && res.say).toBe("Yellow goal, 9 Goldfinger, unassisted. Blue 1, Yellow 2.");
   });
@@ -72,6 +81,27 @@ describe("record_goal", () => {
       expect(res).toEqual({ ok: false, ask: "Who scored for Yellow?" });
     }
     expect((await runVoiceTool("record_goal", {}, ctx(), d)) as unknown).toEqual({ ok: false, ask: "Who scored?" });
+    expect(calls).toHaveLength(0);
+  });
+
+  test("asks who took the penalty when only \"penalty\" is said, and writes nothing", async () => {
+    const { d, calls } = deps();
+    expect(await runVoiceTool("record_penalty", {}, ctx(), d)).toEqual({ ok: false, ask: "Who took the penalty?" });
+    expect(await runVoiceTool("record_penalty", { team: "Yellow", offender: null }, ctx(), d)).toEqual({
+      ok: false,
+      ask: "Who took the penalty for Yellow?",
+    });
+    expect(calls).toHaveLength(0);
+  });
+
+  test("asks about assists when none were mentioned, and writes nothing", async () => {
+    const { d, calls } = deps();
+    for (const assists of [undefined, null]) {
+      expect(await runVoiceTool("record_goal", { team: "blue", scorer: "12", assists }, ctx(), d)).toEqual({
+        ok: false,
+        ask: "Any assists?",
+      });
+    }
     expect(calls).toHaveLength(0);
   });
 
@@ -111,7 +141,7 @@ describe("record_goal", () => {
 
   test("passes a server action error back to the agent", async () => {
     const { d } = deps({ ok: false, error: "Game is final; not editable." });
-    const res = await runVoiceTool("record_goal", { team: "blue", scorer: "12" }, ctx(), d);
+    const res = await runVoiceTool("record_goal", { team: "blue", scorer: "12", assists: [] }, ctx(), d);
     expect(res).toEqual({ ok: false, error: "Game is final; not editable." });
   });
 });
@@ -259,5 +289,88 @@ describe("get_game_state", () => {
     const data = (res as { data: { clock: string; home: { roster: unknown[] } } }).data;
     expect(data.clock).toBe("8:41");
     expect(data.home.roster).toHaveLength(4);
+  });
+});
+
+describe("mark_out", () => {
+  test("removes a checked-in player", async () => {
+    const { d, calls } = deps();
+    const res = await runVoiceTool("mark_out", { team: "Blue", player: "seven" }, ctx(), d);
+    expect(calls).toEqual([{ name: "removeFromLineup", input: { gameId: "g1", playerId: "avenia" } }]);
+    expect(res).toEqual({ ok: true, say: "7 Avenia out for Blue." });
+  });
+
+  test("asks who when no player is said", async () => {
+    const { d, calls } = deps();
+    expect(await runVoiceTool("mark_out", { team: "Blue" }, ctx(), d)).toEqual({ ok: false, ask: "Who's out for Blue?" });
+    expect(calls).toHaveLength(0);
+  });
+
+  test("passes the server's refusal back", async () => {
+    const { d } = deps({ ok: false, error: "Can't remove a player who has events recorded. Undo their events first." });
+    const res = await runVoiceTool("mark_out", { player: "Goldfinger" }, ctx(), d);
+    expect(res).toEqual({ ok: false, error: "Can't remove a player who has events recorded. Undo their events first." });
+  });
+});
+
+describe("add_sub", () => {
+  test("adds an existing league player", async () => {
+    const { d, calls } = deps();
+    const res = await runVoiceTool("add_sub", { team: "Yellow", player: "Jordan Lee", position: "defense" }, ctx(), d);
+    expect(calls).toEqual([
+      { name: "addToLineup", input: { gameId: "g1", teamId: "yellow", playerId: "jordan", position: "defense" } },
+    ]);
+    expect(res).toEqual({ ok: true, say: "Jordan Lee in for Yellow on defense." });
+  });
+
+  test("asks for the team, the name, then the position, writing nothing", async () => {
+    const { d, calls } = deps();
+    expect(await runVoiceTool("add_sub", { player: "Jordan Lee" }, ctx(), d)).toEqual({
+      ok: false,
+      ask: "Which team is the sub for, Blue or Yellow?",
+    });
+    expect(await runVoiceTool("add_sub", { team: "Blue" }, ctx(), d)).toEqual({ ok: false, ask: "Who's the sub?" });
+    expect(await runVoiceTool("add_sub", { team: "Blue", player: "Jordan Lee" }, ctx(), d)).toEqual({
+      ok: false,
+      ask: "Is Jordan Lee playing forward, defense, or goalie?",
+    });
+    expect(calls).toHaveLength(0);
+  });
+
+  test("asks which one when the name matches several players", async () => {
+    const { d } = deps();
+    const res = await runVoiceTool("add_sub", { team: "Blue", player: "Chris", position: "forward" }, ctx(), d);
+    expect(res).toEqual({ ok: false, ask: "Which sub: Chris Hall, or Chris Wong?", candidates: ["Chris Hall", "Chris Wong"] });
+  });
+
+  test("refuses someone already in the lineup", async () => {
+    const { d, calls } = deps();
+    const res = await runVoiceTool("add_sub", { team: "Yellow", player: "Doug Morand", position: "forward" }, ctx(), d);
+    expect(res).toEqual({ ok: false, error: "12 Morand is already in the lineup for Blue." });
+    expect(calls).toHaveLength(0);
+  });
+
+  test("confirms before creating a new player, then creates and adds them", async () => {
+    const { d, calls } = deps();
+    const args = { team: "Blue", player: "pat o'neil", position: "goalie" };
+    expect(await runVoiceTool("add_sub", args, ctx(), d)).toEqual({
+      ok: false,
+      ask: "Pat O'neil isn't in the league yet. Add them to Blue as a new player, in goal?",
+    });
+    expect(calls).toHaveLength(0);
+
+    const res = await runVoiceTool("add_sub", { ...args, new_player: true }, ctx(), d);
+    expect(calls).toEqual([
+      { name: "createPlayer", input: { firstName: "Pat", lastName: "O'neil", position: "goalie" } },
+      { name: "addToLineup", input: { gameId: "g1", teamId: "blue", playerId: "new1", position: "goalie" } },
+    ]);
+    expect(res).toEqual({ ok: true, say: "Pat O'neil in for Blue in goal." });
+  });
+
+  test("asks for a full name before creating a new player", async () => {
+    const { d, calls } = deps();
+    const res = await runVoiceTool("add_sub", { team: "Blue", player: "Zed", position: "forward" }, ctx(), d);
+    expect(res).toEqual({ ok: false, ask: "What's the sub's first and last name?" });
+    expect(calls).toHaveLength(0);
   });
 });

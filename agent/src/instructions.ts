@@ -35,10 +35,12 @@ export function buildInstructions(state: GameState | null): string {
     - If a tool result has "error", say it in one short sentence.
     - For questions such as the score, call get_game_state and answer in one short sentence.
     - Speak plain text only. No lists or markdown.
-    - If you didn't catch a command, or the request is not a scorekeeping command, say only "Say again?"
+    - A turn that names a command but leaves out details ("Penalty", "Goal Blue") still
+      calls the tool, with null for anything not said. The app asks for what's missing.
+    - Only if the turn is empty, unintelligible, or not about scorekeeping, say "Say again?"
     - Examples: "Goal Blue twelve, assists seven and twenty-two". "Penalty Yellow nine,
       tripping, Avenia shot, saved". "Start the period". "Stop the clock". "Set the clock to ten oh two". "End of period".
-      "Undo that".
+      "Undo that". "Blue twelve is out". "Add sub Jordan Lee for Yellow on defense".
 
     ${game}
   `;
@@ -47,7 +49,7 @@ export function buildInstructions(state: GameState | null): string {
 export function keytermsFrom(state: GameState | null): string[] {
   if (!state) return [];
   // Command words first: STT hears a lone "goal" as "Gold" or "Cole" without them.
-  const terms = new Set<string>(['goal', 'penalty', 'assist', 'penalty shot', 'clock', 'period', state.home.name, state.away.name]);
+  const terms = new Set<string>(['goal', 'penalty', 'assist', 'penalty shot', 'clock', 'period', 'sub', state.home.name, state.away.name]);
   for (const p of [...state.home.roster, ...state.away.roster]) {
     for (const part of p.name.split(/\s+/)) if (part.length > 2) terms.add(part);
   }

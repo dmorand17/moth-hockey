@@ -101,8 +101,10 @@ button (or hold Space on a keyboard), say one event, and release. The agent reco
 
 Things you can say: "Goal Blue twelve, assists seven and twenty-two", "Penalty Yellow nine, tripping,
 Avenia shot, saved", "Start the period", "Stop the clock", "Resume the clock", "End of period",
-"Undo that". If a name or number matches more than one player, the agent asks which one, and nothing
-is written until you answer.
+"Undo that", "Blue twelve is out", "Add sub Jordan Lee for Yellow on defense". A sub the league
+doesn't have yet is created as a new player after you confirm the name. If a name or number matches more than one player, or a detail is missing ("Penalty",
+"Goal Blue", a goal with no assists said), the agent asks, and nothing is written until you answer.
+Say "unassisted" or "no" when there was no assist.
 
 How it fits together:
 

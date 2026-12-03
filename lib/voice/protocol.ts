@@ -14,6 +14,8 @@ export const VOICE_TOOLS = [
   "resume_clock",
   "set_clock",
   "undo_last_event",
+  "mark_out",
+  "add_sub",
 ] as const;
 
 export type VoiceToolName = (typeof VOICE_TOOLS)[number];

@@ -11,13 +11,10 @@
 
 import { ServerOptions, cli, defineAgent, inference, voice, type JobContext } from '@livekit/agents';
 import { EnhancerModel, audioEnhancement } from '@livekit/plugins-ai-coustics';
-import dotenv from 'dotenv';
 import { fileURLToPath } from 'node:url';
 import { config } from './config.ts';
 import { buildInstructions, keytermsFrom, type GameState } from './instructions.ts';
 import { RPC_PREFIX, createTools } from './tools.ts';
-
-dotenv.config({ path: '.env.local' });
 
 const RPC_TIMEOUT_MS = 10_000;
 

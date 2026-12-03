@@ -2,6 +2,12 @@
 // so no provider keys are needed. LIVEKIT_URL / LIVEKIT_API_KEY /
 // LIVEKIT_API_SECRET are read by the SDK itself (LiveKit Cloud injects them).
 
+import dotenv from 'dotenv';
+
+// Load .env.local here, not in main.ts: imports run before main.ts's own code,
+// so `config` below would otherwise read process.env before the file is loaded.
+dotenv.config({ path: '.env.local', quiet: true });
+
 const env = (k: string, d: string) => {
   const v = process.env[k];
   return v && v.trim() ? v.trim() : d;

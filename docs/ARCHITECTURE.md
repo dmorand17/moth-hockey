@@ -22,7 +22,7 @@ app/                  App Router routes (see Routes below)
   <route>/actions.ts  server actions ("use server") for that route's mutations
   auth/confirm/       magic-link landing page; POSTs to verify the token
   auth/callback/route.ts  fallback: magic-link code → session exchange
-  api/                route handlers: cron/write-ups (Vercel cron), hooks/new-user (DB webhook),
+  api/                route handlers: cron/write-ups (Vercel cron), hooks/new-user (DB webhook), admin/usage/ingest (agent cost reports),
                       media/upload (admin-only Blob upload tokens)
   admin/players/export/route.ts  admin-only CSV download of the players list
   seasons/[slug]/recap/  recap page + summary-actions.ts (AI report) + media-actions.ts (gallery)
@@ -49,6 +49,7 @@ lib/
   players-export.ts   admin player filters and formula-safe CSV columns
   *.test.ts           `bun test` specs for the pure modules
   write-ups/          AI game write-ups: OpenRouter client, prompt, parse, data, generate
+  usage/              AI/LiveKit cost tracker: price math, ingest auth+validation, agent reporter, stats (admin /admin/costs)
   supabase/           Supabase client factories + generated types
 proxy.ts              Next 16 middleware (refreshes the auth cookie per request)
 scripts/              dev-lan.sh, supabase-push.sh, reset-staging.sh, local/ seed helpers
@@ -153,6 +154,7 @@ Route handlers:
 | `/api/media/upload` | admin session (issues Vercel Blob client-upload tokens) |
 | `/admin/players/export` | admin session, else 403 (CSV of the current season's players, honoring the screen's `q` / `team` / `link` filters and an allowlisted `columns` set; names only when that param is missing or invalid) |
 | `/api/cron/write-ups` | `Authorization: Bearer $CRON_SECRET` (Vercel cron, `vercel.json`) |
+| `/api/admin/usage/ingest` | `Authorization: Bearer $USAGE_INGEST_TOKEN` (≥32 chars, constant-time; LiveKit agents report usage here — see [COSTS.md](./COSTS.md)) |
 | `/api/hooks/new-user` | `x-webhook-secret: $NEW_USER_WEBHOOK_SECRET` (Supabase DB webhook) |
 
 Contact info on `/players/[id]` is revealed only to `admin` / `team_captain` via

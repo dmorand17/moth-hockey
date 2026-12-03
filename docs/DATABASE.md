@@ -39,6 +39,7 @@ this doc reflects what the migrations actually create.
 | `0029_season_recaps.sql` | `season_recaps` (published AI season summary) and admin-only `season_recap_drafts` |
 | `0030_season_media.sql` | `season_media` — recap photo/video/PDF gallery (files in Vercel Blob) |
 | `0031_standings_tiebreakers.sql` | Default `seasons.tiebreakers` is `{pim,ga,gf}`; backfills rows still on `{wins,diff,gf}` |
+| `0032_ai_usage_costs.sql` | `ai_usage_events` (admin-read RLS; service-role inserts) and `ai_price_table` (admin CRUD), seeded with LiveKit rates. See [`COSTS.md`](./COSTS.md) |
 
 Enum changes are isolated in `0003` on purpose: Postgres won't let a new enum
 value be used in the same transaction that adds it.

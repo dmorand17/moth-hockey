@@ -11,6 +11,7 @@ import { generateAndStore } from "@/lib/write-ups/generate";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { syncAvailabilityFromLineup } from "@/lib/lineup-availability";
+import { toVoiceLogRows } from "@/lib/voice/log";
 import {
   advancePeriodCore,
   recordGoalCore,
@@ -623,5 +624,17 @@ export async function editEvent(
 
   revalidatePath(`/score/${input.gameId}`);
   revalidatePath(`/games/${input.gameId}`);
+  return { ok: true };
+}
+
+// Save voice-scorekeeper interactions for the game's admin-only voice log.
+// Best effort: a failed log write never blocks scoring.
+export async function logVoice(input: { gameId: string; entries: unknown[] }): Promise<ActionResult> {
+  await requireRole(["admin", "scorekeeper"]);
+  const rows = toVoiceLogRows(input.gameId, Array.isArray(input.entries) ? input.entries : []);
+  if (rows.length === 0) return { ok: true };
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.from("game_voice_log").insert(rows as Database["public"]["Tables"]["game_voice_log"]["Insert"][]);
+  if (error) return { ok: false, error: error.message };
   return { ok: true };
 }

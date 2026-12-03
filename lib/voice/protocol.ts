@@ -20,6 +20,8 @@ export type VoiceToolName = (typeof VOICE_TOOLS)[number];
 
 export const RPC_PREFIX = "moth.";
 export const rpcMethod = (tool: VoiceToolName) => `${RPC_PREFIX}${tool}`;
+/** Agent → tab: one finished line of the conversation, for the game's voice log. */
+export const LOG_RPC = `${RPC_PREFIX}log`;
 
 // Push-to-talk RPCs the agent registers (names from the LiveKit manual turn
 // control docs: https://docs.livekit.io/agents/logic/turns/#manual).

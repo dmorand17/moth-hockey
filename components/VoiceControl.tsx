@@ -38,6 +38,7 @@ import {
   unlockChirps,
 } from "@/lib/voice/chirp";
 import {
+  LOG_RPC,
   PTT_CANCEL,
   PTT_END,
   PTT_START,
@@ -45,9 +46,11 @@ import {
   rpcMethod,
   type ToolResult,
 } from "@/lib/voice/protocol";
+import type { VoiceLogEntry } from "@/lib/voice/log";
+import { logVoice } from "@/app/score/[gameId]/actions";
 
 type Status = "idle" | "connecting" | "waiting" | "ready" | "talking" | "error";
-type Line = { id: number; who: "you" | "agent"; text: string };
+type Line = { id: string; who: "you" | "agent"; text: string; at: number };
 
 // Keep listening a beat after release so the last word isn't clipped.
 const RELEASE_TAIL_MS = 250;
@@ -100,8 +103,25 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
   const pushLine = useCallback((who: Line["who"], text: string) => {
     const t = text.trim();
     if (!t) return;
-    setRpcLines((ls) => [...ls.slice(-3), { id: ++lineId.current, who, text: t }]);
+    setRpcLines((ls) => [...ls.slice(-3), { id: `rpc-${++lineId.current}`, who, text: t, at: Date.now() }]);
   }, []);
+
+  // Voice log: queue entries and save them about once a second, in order.
+  // Best effort, so a failed write never gets in the way of scoring.
+  const logQueue = useRef<VoiceLogEntry[]>([]);
+  const logTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const queueLog = useCallback(
+    (entry: VoiceLogEntry) => {
+      logQueue.current.push(entry);
+      if (logTimer.current) return;
+      logTimer.current = setTimeout(() => {
+        logTimer.current = null;
+        const entries = logQueue.current.splice(0);
+        logVoice({ gameId, entries }).catch(() => {});
+      }, 1000);
+    },
+    [gameId],
+  );
 
   const agentIdentity = () => agentIdentityIn(roomRef.current);
 
@@ -154,6 +174,7 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
           }
           const { getContext: ctx, deps: d } = live.current;
           const result = await runVoiceTool(tool, args, ctx(), d);
+          queueLog({ kind: "tool", tool, args, result });
           pendingAskRef.current = !result.ok && "ask" in result;
           // Show the detailed read-back or question on screen; the agent only
           // speaks a one-word ack on success.
@@ -163,6 +184,17 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
           return JSON.stringify(result);
         });
       }
+
+      next.registerRpcMethod(LOG_RPC, async (data: RpcInvocationData) => {
+        if (!next.remoteParticipants.get(data.callerIdentity)?.isAgent) return "denied";
+        try {
+          const { kind, text } = JSON.parse(data.payload) as { kind?: unknown; text?: unknown };
+          if ((kind === "user" || kind === "agent") && typeof text === "string") queueLog({ kind, text });
+        } catch {
+          /* ignore a malformed line */
+        }
+        return "ok";
+      });
 
       const syncAgent = () => {
         if (talkingRef.current) return;
@@ -195,7 +227,7 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
       setError(e instanceof Error ? e.message : "Couldn't start voice.");
       setStatus("error");
     }
-  }, [gameId, bumpIdle, leave, pushLine]);
+  }, [gameId, bumpIdle, leave, pushLine, queueLog]);
 
   const press = useCallback(async () => {
     if (talkingRef.current || !micRef.current || !agentIdentity()) return;

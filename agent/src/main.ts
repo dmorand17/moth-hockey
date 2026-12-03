@@ -72,6 +72,16 @@ export default defineAgent({
       },
     });
 
+    // Forward each finished line (what the scorekeeper said, what the agent said)
+    // to the tab, which saves it to the game's voice log. Tool calls are logged
+    // by the tab itself, with their results.
+    session.on(voice.AgentSessionEventTypes.ConversationItemAdded, (ev) => {
+      const item = ev.item;
+      if (item.type !== 'message' || (item.role !== 'user' && item.role !== 'assistant')) return;
+      const text = item.textContent?.trim();
+      if (text) void call('log', { kind: item.role === 'user' ? 'user' : 'agent', text });
+    });
+
     // Closed channel: listen only while the button is held.
     session.input.setAudioEnabled(false);
 

@@ -8,8 +8,9 @@ How it works: the app's `/api/voice/token` route dispatches this agent by name i
 `moth-game-<gameId>`. The agent waits for the scorekeeper, reads the rosters over RPC, and keeps its
 audio input off. The scorekeeper tab calls `start_turn` on press and `end_turn` on release
 ([manual turn control](https://docs.livekit.io/agents/logic/turns/#manual)). Each tool
-(`src/tools.ts`) is an RPC back to the tab, which runs the app's normal server actions. The agent has
-no database access and no app secrets.
+(`src/tools.ts`) is an RPC back to the tab, which runs the app's normal server actions. The agent also
+sends each finished line of the conversation to the tab (`moth.log`), which saves it with every tool
+call to the game's admin-only voice log. The agent has no database access and no app secrets.
 
 ## Configuration
 

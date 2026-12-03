@@ -82,6 +82,11 @@ export default defineAgent({
       if (text) void call('log', { kind: item.role === 'user' ? 'user' : 'agent', text });
     });
 
+    // The session closes when the scorekeeper's tab disconnects (reload, Leave).
+    // Leave the room with it: an agent left behind looks ready to a rejoining tab
+    // but fails every turn, and the empty room lets the next join dispatch afresh.
+    session.on(voice.AgentSessionEventTypes.Close, (ev) => ctx.shutdown(`session closed: ${ev.reason}`));
+
     // Closed channel: listen only while the button is held.
     session.input.setAudioEnabled(false);
 

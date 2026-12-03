@@ -24,7 +24,7 @@ test('exposes exactly the MVP tools', () => {
   );
 });
 
-test('each write tool forwards args and speaks a one-word ack without an LLM reply', async () => {
+test('each write tool forwards args and speaks a short hockey ack without an LLM reply', async () => {
   const calls: [string, unknown][] = [];
   const spoken: string[] = [];
   const tools = createTools(async (tool, args) => {
@@ -75,7 +75,7 @@ test('instructions and keyterms carry the rosters', () => {
   const text = buildInstructions(state);
   assert.match(text, /Blue \(home\): 12 Doug Morand/);
   assert.match(text, /Yellow \(away\): Sammy Goldfinger/);
-  assert.match(text, /one word/);
+  assert.match(text, /short call like a rink scorekeeper/);
   assert.ok(keytermsFrom(state).includes('Goldfinger'));
   // Command words lead the list so the 100-term cap never drops them.
   assert.deepEqual(keytermsFrom(state).slice(0, 2), ['goal', 'penalty']);

@@ -125,9 +125,9 @@ How it fits together:
 - A short synthesized chirp plays when the mic opens, and a softer lower one when it closes
   (Web Audio, not a trademarked sample). A Chirp on/off control is saved in `localStorage`.
   The chirp plays while the published mic is muted, with a short delay before unmute.
-- After a successful write the agent speaks one word (Logged, Started, Stopped, Done, or
-  Undone). Questions and errors are spoken in full. The on-screen caption and event list
-  still show the details.
+- After a successful write the agent speaks a short rink call ("Goal's in.", "Penalty's in.",
+  "Puck's dropped.", "Clock's stopped.", "Scratched that."). Questions and errors are spoken in
+  full. The on-screen caption and event list still show the details.
 
 ### Setup
 

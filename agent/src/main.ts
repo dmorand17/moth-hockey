@@ -112,7 +112,7 @@ export default defineAgent({
     });
 
     // TTS only, no LLM call: confirms the channel is open.
-    session.say('Voice scorekeeper ready.');
+    session.say('Ready for scorekeeping.');
   },
 });
 

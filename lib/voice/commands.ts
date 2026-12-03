@@ -206,6 +206,11 @@ export function planGoal(
   };
 }
 
+// Words that fill the penalty slot without naming an infraction. Saving them
+// as an "other" penalty put "unknown" in the game log, so ask instead.
+const VAGUE_PENALTY =
+  /^(unknown|not sure|i'?m not sure|don'?t know|i don'?t know|no idea|idk|n\/?a|none|nothing|something|penalty|a penalty|other|\?+)[.!?]*$/i;
+
 export function planPenalty(
   ctx: VoiceContext,
   args: PenaltyArgs,
@@ -221,7 +226,7 @@ export function planPenalty(
   const offender = o.value.player;
   const shooting = otherTeam(ctx, committing.id);
 
-  if (!args.penalty || !args.penalty.trim()) {
+  if (!args.penalty || !args.penalty.trim() || VAGUE_PENALTY.test(args.penalty.trim())) {
     return { ok: false, result: { ok: false, ask: `What was the penalty on ${spokenPlayer(offender)}?` } };
   }
   const pen = resolvePenaltyType(args.penalty);

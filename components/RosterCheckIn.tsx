@@ -213,7 +213,7 @@ export function RosterCheckIn({
         <div className="panel-bare p-3 text-goal text-[13px]">{error}</div>
       )}
 
-      <div className="sticky bottom-3 z-10">
+      <div className="sticky bottom-[calc(var(--bottom-nav-h)+12px)] md:bottom-3 z-10">
         <button
           type="button"
           disabled={!canStart}

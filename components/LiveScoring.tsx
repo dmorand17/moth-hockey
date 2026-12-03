@@ -605,7 +605,7 @@ function ScoreBar({
   disabled?: boolean;
 }) {
   return (
-    <div className="sticky top-0 z-20 -mx-4 sm:mx-0">
+    <div className="sticky top-[env(safe-area-inset-top)] z-20 -mx-4 sm:mx-0 before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-board">
       <div className="scoreboard relative overflow-hidden p-3 space-y-2">
         <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <TeamScore team={game.awayTeam} score={game.awayScore} align="left" />
@@ -1080,7 +1080,7 @@ function Sheet({
 }) {
   return (
     <div className="fixed inset-0 z-30 flex flex-col justify-end bg-board/80 backdrop-blur-sm">
-      <div className="bg-board-2 border-t border-rule-strong rounded-t-lg max-h-[92vh] flex flex-col">
+      <div className="bg-board-2 border-t border-rule-strong rounded-t-lg max-h-[92dvh] flex flex-col">
         <header className="p-3 flex items-center justify-between border-b border-rule shrink-0">
           <h3 className="font-semibold text-[18px] tracking-[0.1em]">{title}</h3>
           <button
@@ -1091,7 +1091,9 @@ function Sheet({
             Cancel
           </button>
         </header>
-        <div className="overflow-y-auto p-3 space-y-3">{children}</div>
+        <div className="overflow-y-auto overscroll-contain p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] space-y-3">
+          {children}
+        </div>
       </div>
     </div>
   );
@@ -1842,6 +1844,10 @@ function PlayerGrid({
       const oa = order[a.position] ?? 9;
       const ob = order[b.position] ?? 9;
       if (oa !== ob) return oa - ob;
+      // Scorekeepers read the number on the sweater: numbers first, in order.
+      const na = a.number ?? Number.POSITIVE_INFINITY;
+      const nb = b.number ?? Number.POSITIVE_INFINITY;
+      if (na !== nb) return na - nb;
       return a.name.localeCompare(b.name);
     });
   }, [roster]);
@@ -1870,7 +1876,10 @@ function PlayerGrid({
                 : "border-rule text-ink-dim hover:border-rule-strong hover:text-ink"
             }`}
           >
-            <span className="text-[14px] flex-1 truncate">{p.name}</span>
+            <span className="digit text-[20px] leading-none w-7 shrink-0 text-ink tabular-nums">
+              {p.number ?? "–"}
+            </span>
+            <span className="text-[14px] leading-tight flex-1 min-w-0 line-clamp-2">{p.name}</span>
             <span
               className={`eyebrow text-[9px] ${
                 p.position === "goalie" ? "text-ice" : "text-ink-faint"

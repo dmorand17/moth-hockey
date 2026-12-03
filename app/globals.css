@@ -27,6 +27,8 @@
      it to 0px while the header is hidden on scroll. */
   --header-h: calc(57px + env(safe-area-inset-top));
   --bottom-nav-h: calc(57px + env(safe-area-inset-bottom)); /* 56px row + 1px border */
+  /* Toasts sit just above the bottom nav (or the home indicator without it). */
+  --toast-bottom: 24px;
   /* 1 while the site header is on screen, 0 while it's hidden on scroll. */
   --header-shown: 1;
 }
@@ -101,6 +103,12 @@ body {
   }
   body.chrome-off {
     padding-bottom: 0;
+  }
+  body {
+    --toast-bottom: calc(var(--bottom-nav-h) + 8px);
+  }
+  body.chrome-off {
+    --toast-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
   }
 }
 body.chrome-off > [data-bottom-nav] {
@@ -326,8 +334,31 @@ body.chrome-off > footer {
   display: none !important;
 }
 body.chrome-off > main {
-  padding-top: 0.5rem !important;
-  padding-bottom: 0.5rem !important;
+  /* Installed app runs full-bleed (black-translucent): clear the status bar
+     and home indicator once the header and bottom nav are gone. */
+  padding-top: calc(0.5rem + env(safe-area-inset-top, 0px)) !important;
+  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px)) !important;
+}
+/* No pull-to-refresh on the live screen: a reload drops voice and the
+   running clock. Other pages keep it. */
+html:has(body.chrome-off) {
+  overscroll-behavior-y: none;
+}
+/* A save disables the scoring controls. Fade the dimming in only if the save
+   is slow, so quick saves don't blink the whole screen; re-enabling is
+   instant because this transition only applies while disabled. */
+body.chrome-off button:disabled {
+  transition: opacity 150ms cubic-bezier(0.23, 1, 0.32, 1) 150ms;
+}
+
+/* iOS zooms into any field under 16px and leaves the page zoomed. Unlayered,
+   so it wins over text-[14px] utilities on touch devices. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
 }
 
 /* Page transition */

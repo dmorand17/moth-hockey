@@ -329,6 +329,7 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
   const inSO = game.period === 5;
   const tied = game.homeScore === game.awayScore;
   const soTied = game.shootoutHomeGoals === game.shootoutAwayGoals;
+  const periodOver = displayClock === 0 && !running;
 
   return (
     <div className="space-y-3 pb-3">
@@ -399,8 +400,11 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
           - OT + decided: finalize (OT)
           - OT + tied: advance to shootout
           - Shootout + tally decided: finalize (shootout)
-          - Shootout + tied: disabled, prompts to adjust tallies */}
-      {game.period < 3 ? (
+          - Shootout + tied: disabled, prompts to adjust tallies
+          Advancing out of regulation only shows once the clock is stopped at
+          0:00, so a stray tap mid-period can't end it. The period stepper's ▶
+          still ends a period early. */}
+      {(game.period < 3 || (isP3End && tied)) && !periodOver ? null : game.period < 3 ? (
         <button
           type="button"
           onClick={() => setSheet({ kind: "advance" })}
@@ -607,9 +611,24 @@ function ScoreBar({
   return (
     <div className="sticky top-[env(safe-area-inset-top)] z-20 -mx-4 sm:mx-0 before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-board">
       <div className="scoreboard relative overflow-hidden p-3 space-y-2">
+        {/* Names get their own row so they don't truncate against the
+            period control; the scores and clock sit on one line below. */}
+        <div className="relative flex items-center justify-between gap-3">
+          <TeamName team={game.awayTeam} align="left" />
+          <TeamName team={game.homeTeam} align="right" />
+        </div>
         <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-          <TeamScore team={game.awayTeam} score={game.awayScore} align="left" />
-          <div className="flex flex-col items-center min-w-[120px] gap-1.5">
+          <TeamScore score={game.awayScore} align="left" />
+          <div className="flex flex-col items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onEditClock}
+              title="Tap to adjust clock"
+              aria-label="Edit clock"
+              className="digit text-[44px] leading-none tabular-nums text-ink transition-opacity hover:opacity-80"
+            >
+              {formatClock(displayClock)}
+            </button>
             <PeriodStepper
               period={game.period}
               running={running}
@@ -617,19 +636,8 @@ function ScoreBar({
               onForward={onStepForwardPeriod}
               disabled={disabled}
             />
-            <button
-              type="button"
-              onClick={onEditClock}
-              title="Tap to adjust clock"
-              aria-label="Edit clock"
-              className={`digit text-[38px] leading-none tabular-nums transition-opacity hover:opacity-80 ${
-                running ? "text-ink" : "text-ink-dim"
-              }`}
-            >
-              {formatClock(displayClock)}
-            </button>
           </div>
-          <TeamScore team={game.homeTeam} score={game.homeScore} align="right" />
+          <TeamScore score={game.homeScore} align="right" />
         </div>
 
         {/* Full-width run control: the most-tapped button on the page, so it
@@ -652,38 +660,32 @@ function ScoreBar({
   );
 }
 
-function TeamScore({
-  team,
-  score,
-  align,
-}: {
-  team: Team;
-  score: number;
-  align: "left" | "right";
-}) {
+function TeamName({ team, align }: { team: Team; align: "left" | "right" }) {
   return (
     <div
-      className={`flex flex-col min-w-0 ${align === "right" ? "items-end" : "items-start"}`}
+      className={`flex items-center gap-2 min-w-0 ${align === "right" ? "flex-row-reverse" : ""}`}
     >
-      <div className={`flex items-center gap-2 ${align === "right" ? "flex-row-reverse" : ""}`}>
-        <span
-          aria-hidden
-          className="inline-block w-1.5 h-5 rounded-[1px] shrink-0"
-          style={{ backgroundColor: team.color }}
-        />
-        <span
-          className="font-semibold text-[13px] tracking-[0.06em] text-ink truncate max-w-[100px] sm:max-w-[160px] uppercase"
-        >
-          {team.name}
-        </span>
-      </div>
       <span
-        className="digit text-[44px] leading-none tabular-nums mt-1"
-        style={{ color: "var(--ink)" }}
-      >
-        {score}
+        aria-hidden
+        className="inline-block w-1.5 h-5 rounded-[1px] shrink-0"
+        style={{ backgroundColor: team.color }}
+      />
+      <span className="font-semibold text-[13px] tracking-[0.06em] text-ink truncate uppercase">
+        {team.name}
       </span>
     </div>
+  );
+}
+
+function TeamScore({ score, align }: { score: number; align: "left" | "right" }) {
+  return (
+    <span
+      className={`digit text-[52px] leading-none tabular-nums text-ink ${
+        align === "right" ? "text-right" : "text-left"
+      }`}
+    >
+      {score}
+    </span>
   );
 }
 
@@ -821,6 +823,23 @@ function EventsList({
       </div>
     );
   }
+  // Score after each goal (or penalty-shot goal), away–home like the
+  // scoreboard. Events arrive newest first, so count from the oldest.
+  const scoreAfter = new Map<string, string>();
+  let away = 0;
+  let home = 0;
+  for (const e of [...events].reverse()) {
+    const scoringTeam =
+      e.type === "goal"
+        ? e.team_id
+        : e.penalty_shot_result === "goal"
+          ? e.team_id === homeTeam.id ? awayTeam.id : homeTeam.id
+          : null;
+    if (!scoringTeam) continue;
+    if (scoringTeam === homeTeam.id) home += 1;
+    else away += 1;
+    scoreAfter.set(e.id, `${away}–${home}`);
+  }
   return (
     <div className="space-y-1.5 border-t border-rule pt-3">
       <div className="flex items-center justify-between">
@@ -845,7 +864,7 @@ function EventsList({
                 <div className="flex flex-col items-start min-w-[52px] shrink-0">
                   <span
                     className={`font-semibold text-[13px] tracking-[0.06em] leading-none ${
-                      isGoal ? "text-goal" : "text-ice"
+                      isGoal ? "text-ink" : "text-ink-dim"
                     }`}
                   >
                     {isGoal ? "GOAL" : "PEN"}
@@ -889,9 +908,14 @@ function EventsList({
                     </>
                   )}
                 </div>
-                <span className="eyebrow text-[10px] text-ink-faint shrink-0" aria-hidden>
-                  ↶
-                </span>
+                <div className="flex flex-col items-end shrink-0 max-w-[110px]">
+                  <span className="digit text-[15px] leading-none tabular-nums text-ink">
+                    {scoreAfter.get(e.id) ?? ""}
+                  </span>
+                  <span className="text-[12px] leading-tight text-ink-faint mt-1 truncate max-w-full">
+                    {team.name}
+                  </span>
+                </div>
               </button>
             </li>
           );
@@ -943,6 +967,8 @@ function PeriodStepper({
       >
         {running && <span className="live-dot" />}
         {formatPeriod(period)}
+        {/* The clock stays full brightness; this says it is stopped. */}
+        {!running && <span className="text-ink-dim">· Paused</span>}
       </span>
       <button
         type="button"
@@ -1142,22 +1168,19 @@ function GoalSheet({
 
       {step === "assists" && scorerId && (
         <div className="space-y-3">
-          <StepBack
-            onBack={() => {
+          <Summary
+            label="Scorer"
+            name={playerLabel(teamRoster, scorerId)}
+            onChange={() => {
               setScorerId(null);
               setA1(null);
               setA2(null);
             }}
-            label="Scorer"
-          />
-          <Summary
-            label="Scorer"
-            name={teamRoster.find((p) => p.id === scorerId)?.name ?? "?"}
           />
           {a1 && (
             <Summary
               label="Assist 1"
-              name={teamRoster.find((p) => p.id === a1)?.name ?? "?"}
+              name={playerLabel(teamRoster, a1)}
               onClear={() => {
                 setA1(null);
                 setA2(null);
@@ -1167,7 +1190,7 @@ function GoalSheet({
           {a2 && (
             <Summary
               label="Assist 2"
-              name={teamRoster.find((p) => p.id === a2)?.name ?? "?"}
+              name={playerLabel(teamRoster, a2)}
               onClear={() => setA2(null)}
             />
           )}
@@ -1267,10 +1290,10 @@ function PenaltySheet({
 
       {step === "type" && offenderId && (
         <div className="space-y-2">
-          <StepBack onBack={() => setOffenderId(null)} label="Offender" />
           <Summary
             label="Offender"
-            name={committingRoster.find((p) => p.id === offenderId)?.name ?? "?"}
+            name={playerLabel(committingRoster, offenderId)}
+            onChange={() => setOffenderId(null)}
           />
           <p className="eyebrow text-[10px]">Penalty</p>
           <div className="grid grid-cols-2 gap-2">
@@ -1279,7 +1302,7 @@ function PenaltySheet({
                 key={t}
                 type="button"
                 onClick={() => setPenaltyType(t)}
-                className="min-h-[48px] eyebrow text-[11px] border border-rule rounded-[2px] hover:border-rule-strong hover:text-ink text-ink-dim"
+                className="min-h-[52px] px-2 font-semibold text-[16px] text-ink border border-rule rounded-[2px] hover:border-rule-strong"
               >
                 {prettyPenalty(t)}
               </button>
@@ -1290,18 +1313,15 @@ function PenaltySheet({
 
       {step === "shot" && offenderId && penaltyType && (
         <div className="space-y-3">
-          <StepBack
-            onBack={() => {
+          <Summary
+            label={`${prettyPenalty(penaltyType)} on`}
+            name={playerLabel(committingRoster, offenderId)}
+            onChange={() => {
               setPenaltyType(null);
               setOtherText("");
               setShotTakerId(null);
               setShotResult(null);
             }}
-            label="Penalty"
-          />
-          <Summary
-            label={`${prettyPenalty(penaltyType)} on`}
-            name={committingRoster.find((p) => p.id === offenderId)?.name ?? "?"}
           />
           {penaltyType === "other" && (
             <input
@@ -1676,10 +1696,10 @@ function EditEventSheet({
                 setField(null);
               }}
               aria-pressed={penaltyType === t}
-              className={`min-h-[48px] eyebrow text-[11px] border rounded-[2px] ${
+              className={`min-h-[52px] px-2 font-semibold text-[16px] border rounded-[2px] ${
                 penaltyType === t
                   ? "bg-board-3 border-ice text-ink"
-                  : "border-rule text-ink-dim hover:border-rule-strong hover:text-ink"
+                  : "border-rule text-ink hover:border-rule-strong"
               }`}
             >
               {prettyPenalty(t)}
@@ -1920,11 +1940,29 @@ function Summary({
   label,
   name,
   onClear,
+  onChange,
 }: {
   label: string;
   name: string;
   onClear?: () => void;
+  onChange?: () => void;
 }) {
+  if (onChange) {
+    // The whole row steps back to change this pick.
+    return (
+      <button
+        type="button"
+        onClick={onChange}
+        className="panel-bare w-full min-h-[48px] p-2 px-3 text-[15px] flex items-center gap-2 text-left hover:border-rule-strong"
+      >
+        <span className="eyebrow text-[11px] shrink-0">{label}</span>
+        <span className="text-ink flex-1 truncate">{name}</span>
+        <span className="font-semibold text-[11px] tracking-[0.08em] uppercase text-ice shrink-0">
+          Change
+        </span>
+      </button>
+    );
+  }
   return (
     <div className="panel-bare p-2 px-3 text-[13px] flex items-center gap-2">
       <span className="eyebrow text-[10px] shrink-0">{label}</span>
@@ -1941,4 +1979,11 @@ function Summary({
       )}
     </div>
   );
+}
+
+// "#7 Alex Boyd": scorekeepers match players by the number on the sweater.
+function playerLabel(roster: RosterPlayer[], id: string | null): string {
+  const p = roster.find((r) => r.id === id);
+  if (!p) return "?";
+  return p.number != null ? `#${p.number} ${p.name}` : p.name;
 }

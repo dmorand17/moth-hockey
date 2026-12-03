@@ -61,7 +61,13 @@ export async function POST(request: NextRequest) {
     emptyTimeout: 20,
     departureTimeout: 5,
     maxParticipants: 2,
-    agents: [new RoomAgentDispatch({ agentName: cfg.agentName, metadata: JSON.stringify(metadata) })],
+    agents: [
+      new RoomAgentDispatch({
+        agentName: cfg.agentName,
+        metadata: JSON.stringify(metadata),
+        ...(cfg.deployment ? { deployment: cfg.deployment } : {}),
+      }),
+    ],
   });
 
   return NextResponse.json(

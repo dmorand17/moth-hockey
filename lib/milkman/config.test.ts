@@ -18,4 +18,10 @@ describe("milkmanServerConfig", () => {
       toolsSecret: "t",
     });
   });
+  test("omits deployment unless LIVEKIT_AGENT_DEPLOYMENT_TARGET is set", () => {
+    expect(milkmanServerConfig(full)?.deployment).toBeUndefined();
+    expect(milkmanServerConfig({ ...full, LIVEKIT_AGENT_DEPLOYMENT_TARGET: "" })?.deployment).toBeUndefined();
+    expect(milkmanServerConfig({ ...full, LIVEKIT_AGENT_DEPLOYMENT_TARGET: "   " })?.deployment).toBeUndefined();
+    expect(milkmanServerConfig({ ...full, LIVEKIT_AGENT_DEPLOYMENT_TARGET: "staging" })?.deployment).toBe("staging");
+  });
 });

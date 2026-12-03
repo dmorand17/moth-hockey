@@ -77,6 +77,7 @@ App (Vercel):
 | `MILKMAN_AGENT_NAME` | Optional, default `milkman`. |
 | `MILKMAN_TOOLS_SECRET` | Optional. Signs tool passes. Defaults to `LIVEKIT_API_SECRET`. |
 | `MILKMAN_TOOLS_URL` | Optional origin for the agent's tool calls. Defaults to the request origin. Set it to the production URL if sessions start from a domain the agent can't reach. |
+| `LIVEKIT_AGENT_DEPLOYMENT_TARGET` | Optional. App-side only. Set to `staging` on the Vercel staging / Preview environment so the token route dispatches the staging agent. Leave unset on production. Distinct from the container-side `LIVEKIT_AGENT_DEPLOYMENT` that LiveKit Cloud injects into the agent worker. |
 
 Agent (`agent-milkman/`, LiveKit Cloud injects the `LIVEKIT_*` ones):
 `MILKMAN_AGENT_NAME`, `MILKMAN_STT_MODEL`, `MILKMAN_STT_LANGUAGE`, `MILKMAN_LLM_MODEL`,
@@ -87,19 +88,33 @@ Agent (`agent-milkman/`, LiveKit Cloud injects the `LIVEKIT_*` ones):
 
 1. Create or reuse a LiveKit Cloud project. Add the three `LIVEKIT_*` vars and `NEXT_PUBLIC_MILKMAN=1`
    in Vercel (Preview first), and redeploy.
-2. Deploy the agent:
+2. Deploy the agent (first time, from your machine):
    ```bash
    cd agent-milkman
    lk cloud auth
-   lk agent create      # first time: registers the agent, writes livekit.toml, builds, deploys
-   lk agent deploy      # later changes
+   lk agent create      # registers the agent, writes livekit.toml, builds, deploys production
    lk agent logs
    ```
-   Use the agent name `milkman` (or set `MILKMAN_AGENT_NAME` on both sides).
+   Use the agent name `milkman` (or set `MILKMAN_AGENT_NAME` on both sides). Commit `livekit.toml`.
 3. Sign in, tap **Ask the Milkman**, and ask something.
 
 Preview deployments behind Vercel Deployment Protection can't be reached by the agent's tool calls.
 Point `MILKMAN_TOOLS_URL` at an unprotected deployment, or test on staging/prod.
+
+### Staging deploys (GitHub Action)
+
+Non-production deployments need the [Ship plan or higher](https://livekit.com/pricing). The workflow at
+`.github/workflows/deploy-milkman-agent-staging.yml` runs `lk agent deploy --deployment staging` when
+`agent-milkman/` changes are pushed to the `staging` branch (or on `workflow_dispatch`). Production
+deploys stay manual (`lk agent deploy` or `lk agent promote --deployment staging`).
+
+One-time setup:
+
+1. Run `lk agent create` in `agent-milkman/` and commit `livekit.toml`. If you would rather not commit it, set the optional `LIVEKIT_MILKMAN_AGENT_ID` repo secret to the agent id instead.
+2. Add GitHub repo secrets `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` (Settings → Secrets and variables → Actions).
+3. Set `LIVEKIT_AGENT_DEPLOYMENT_TARGET=staging` on the Vercel environment that serves staging / Preview, and leave it unset on Production. This is an app-side variable. Do not confuse it with `LIVEKIT_AGENT_DEPLOYMENT`, which LiveKit Cloud injects into the agent container (`staging` here, empty string in production).
+
+Staging redeploys have no drain period: they immediately disconnect any active sessions. Only use the staging deployment for traffic that can tolerate that.
 
 ## Working on it
 

@@ -3,6 +3,16 @@
 // token route refuses to mint unless LiveKit is configured too, so prod is
 // unaffected until both are set.
 
+
+/** Non-production LiveKit Cloud deployment to dispatch, e.g. "staging".
+ *  Distinct from the container-side LIVEKIT_AGENT_DEPLOYMENT that LiveKit Cloud
+ *  injects into the agent worker. Empty or unset means production: the
+ *  `deployment` field is omitted from the dispatch. */
+export function agentDeploymentTarget(env: Record<string, string | undefined> = process.env): string | undefined {
+  const v = env.LIVEKIT_AGENT_DEPLOYMENT_TARGET?.trim();
+  return v || undefined;
+}
+
 export const milkmanFlagOn = () => process.env.NEXT_PUBLIC_MILKMAN === "1";
 
 export type MilkmanServerConfig = {
@@ -12,6 +22,8 @@ export type MilkmanServerConfig = {
   agentName: string;
   /** Secret for the agent's tool pass. Defaults to the LiveKit API secret. */
   toolsSecret: string;
+  /** Set when LIVEKIT_AGENT_DEPLOYMENT_TARGET is non-empty. */
+  deployment?: string;
 };
 
 export function milkmanServerConfig(env: Record<string, string | undefined> = process.env): MilkmanServerConfig | null {
@@ -26,6 +38,7 @@ export function milkmanServerConfig(env: Record<string, string | undefined> = pr
     apiSecret,
     agentName: env.MILKMAN_AGENT_NAME || "milkman",
     toolsSecret: env.MILKMAN_TOOLS_SECRET || apiSecret,
+    deployment: agentDeploymentTarget(env),
   };
 }
 

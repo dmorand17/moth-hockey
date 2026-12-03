@@ -30,6 +30,7 @@ beforeEach(() => {
   process.env.LIVEKIT_API_KEY = "key";
   process.env.LIVEKIT_API_SECRET = "secret";
   delete process.env.MILKMAN_TOOLS_SECRET;
+  delete process.env.LIVEKIT_AGENT_DEPLOYMENT_TARGET;
   session = { userId: "11111111-1111-1111-1111-111111111111", email: "a@b.c", role: null };
   player = { id: "p1", first_name: "Doug", last_name: "Morand" };
   (milkmanLimiter as unknown as { hits: Map<string, number[]> }).hits.clear();
@@ -66,6 +67,13 @@ describe("POST /api/milkman/token", () => {
     });
     // The pass verifies and carries the same identity.
     expect(verifyToolToken(meta.toolPass, "secret")).toMatchObject({ uid: session!.userId, pid: "p1" });
+    expect(dispatch.deployment ?? "").toBe("");
+  });
+  test("passes deployment on the dispatch when LIVEKIT_AGENT_DEPLOYMENT_TARGET is set", async () => {
+    process.env.LIVEKIT_AGENT_DEPLOYMENT_TARGET = "staging";
+    const body = (await (await tokenPost(tokenReq())).json()) as { token: string };
+    const dispatch = decodeJwt(body.token).roomConfig.agents[0];
+    expect(dispatch.deployment).toBe("staging");
   });
   test("still works for a user with no linked player (null ids in metadata)", async () => {
     player = null;

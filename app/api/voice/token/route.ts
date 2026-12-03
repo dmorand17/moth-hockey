@@ -42,7 +42,6 @@ export async function POST(request: NextRequest) {
       new RoomAgentDispatch({
         agentName: cfg.agentName,
         metadata: JSON.stringify({ gameId, userId: session.userId }),
-        ...(cfg.deployment ? { deployment: cfg.deployment } : {}),
       }),
     ],
   });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -17,6 +17,9 @@ import {
 } from "@/app/score/[gameId]/actions";
 import { PENALTY_TYPES, type PenaltyType } from "@/app/score/[gameId]/penalty-types";
 import { formatClock, formatPeriod, maskClockInput } from "@/lib/format";
+import { VoiceControl } from "@/components/VoiceControl";
+import type { ActionResult } from "@/lib/action-result";
+import type { VoiceContext, VoiceDeps } from "@/lib/voice/commands";
 
 const CLOCK_RE = /^(\d{1,2}):([0-5]?\d)$/;
 
@@ -33,7 +36,7 @@ function readableOn(hex: string): string {
 
 type Position = "forward" | "defense" | "goalie";
 
-type RosterPlayer = { id: string; name: string; position: Position; isSub: boolean };
+type RosterPlayer = { id: string; name: string; position: Position; isSub: boolean; number?: number | null };
 
 type Team = { id: string; name: string; color: string };
 
@@ -73,9 +76,11 @@ type Props = {
   homeRoster: RosterPlayer[];
   awayRoster: RosterPlayer[];
   events: EventRow[];
+  /** Show push-to-talk voice scorekeeping (NEXT_PUBLIC_VOICE_SCOREKEEPER=1). */
+  voiceEnabled?: boolean;
 };
 
-export function LiveScoring({ game, homeRoster, awayRoster, events }: Props) {
+export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled = false }: Props) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
@@ -196,6 +201,74 @@ export function LiveScoring({ game, homeRoster, awayRoster, events }: Props) {
   };
 
   const onToggleRun = () => setRunning((r) => !r);
+
+  // ---- Voice scorekeeping bridge -------------------------------------------
+  // The agent's tools run here (components/VoiceControl -> lib/voice/commands),
+  // calling the same server actions as the buttons, under this session.
+  const displayClockRef = useRef(displayClock);
+  useEffect(() => { displayClockRef.current = displayClock; }, [displayClock]);
+  // Clock at the moment the talk button was pressed: events are stamped with
+  // it, not with the clock a few seconds later when the agent acts.
+  const pressClockRef = useRef<number | null>(null);
+  const voiceCtxRef = useRef<Omit<VoiceContext, "clockSeconds" | "running"> | null>(null);
+  useEffect(() => {
+    const toVoice = (r: RosterPlayer[]) =>
+      r.map((p) => ({ id: p.id, name: p.name, number: p.number ?? null, position: p.position }));
+    voiceCtxRef.current = {
+      gameId: game.id,
+      home: { id: game.homeTeam.id, name: game.homeTeam.name },
+      away: { id: game.awayTeam.id, name: game.awayTeam.name },
+      homeRoster: toVoice(homeRoster),
+      awayRoster: toVoice(awayRoster),
+      homeScore: game.homeScore,
+      awayScore: game.awayScore,
+      period: game.period,
+      events: events.map((e) => ({
+        id: e.id,
+        type: e.type,
+        team_id: e.team_id,
+        period: e.period,
+        clock_seconds: e.clock_seconds,
+        scorer_name: e.scorer_name,
+        penalty_type: e.penalty_type,
+        penalty_shot_result: e.penalty_shot_result,
+      })),
+    };
+    // Fresh server data (an event saved, a new period) ends the command, so
+    // drop the frozen clock.
+    pressClockRef.current = null;
+  }, [game, homeRoster, awayRoster, events]);
+
+  const getVoiceContext = useCallback((): VoiceContext => {
+    const base = voiceCtxRef.current!;
+    return {
+      ...base,
+      clockSeconds: pressClockRef.current ?? displayClockRef.current,
+      running: runningRef.current,
+    };
+  }, []);
+  const onVoiceTalkStart = useCallback(() => {
+    pressClockRef.current = displayClockRef.current;
+  }, []);
+  const voiceDeps = useMemo<VoiceDeps>(() => {
+    const act = async (fn: () => Promise<ActionResult>) => {
+      const res = await fn();
+      if (res.ok) {
+        toast.success(res.message ?? "Saved by voice");
+        router.refresh();
+      } else {
+        toast.error(res.error);
+      }
+      return res;
+    };
+    return {
+      recordGoal: (input) => act(() => recordGoal(input)),
+      recordPenalty: (input) => act(() => recordPenalty(input)),
+      advancePeriod: (input) => act(() => advancePeriod(input)),
+      undoEvent: (input) => act(() => undoEvent(input)),
+      setRunning,
+    };
+  }, [router]);
 
   // Apply a new clock value without disturbing whether it's running — a
   // mid-period correction shouldn't force the scorekeeper to restart the clock.
@@ -355,6 +428,16 @@ export function LiveScoring({ game, homeRoster, awayRoster, events }: Props) {
         <div className="w-full min-h-[40px] eyebrow text-[11px] text-ink-faint flex items-center justify-center text-center">
           Shootout tied — adjust tallies to finalize
         </div>
+      )}
+
+      {voiceEnabled && (
+        <VoiceControl
+          gameId={game.id}
+          getContext={getVoiceContext}
+          deps={voiceDeps}
+          onTalkStart={onVoiceTalkStart}
+          disabled={pending}
+        />
       )}
 
       {/* Events log */}

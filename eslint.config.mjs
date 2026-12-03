@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     "supabase/.temp/**",
     // Claude Code worktree artifacts — not our source.
     ".claude/**",
+    // The voice agent is its own package with its own tsconfig (agent/).
+    "agent/**",
   ]),
 ]);
 

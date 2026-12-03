@@ -1,0 +1,11 @@
+**/*.test.ts
+node_modules
+npm-debug.log
+pnpm-debug.log
+dist/
+*.log
+.env
+.env.*
+.git
+.gitignore
+README.md

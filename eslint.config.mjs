@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     "supabase/.temp/**",
     // Claude Code worktree artifacts — not our source.
     ".claude/**",
+    // Separate package (own deps, typechecked on its own).
+    "agent-milkman/**",
   ]),
 ]);
 

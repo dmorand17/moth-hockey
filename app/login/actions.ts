@@ -28,5 +28,6 @@ export async function requestLoginLink(formData: FormData) {
     redirect(`/login?error=${encodeURIComponent(error.message)}`);
   }
 
-  redirect("/login?sent=1");
+  // `t` changes on every send, so a resend restarts the page's Resend cooldown.
+  redirect(`/login?sent=1&email=${encodeURIComponent(email)}&t=${Date.now()}`);
 }

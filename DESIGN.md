@@ -152,7 +152,7 @@ A near-black arena lit by one cold accent, with team colors and result colors do
 
 **Display Font:** Bebas Neue (with Impact, Helvetica Neue)
 **Body Font:** Inter (with system-ui, -apple-system, Segoe UI)
-**Number Font:** Inter with tabular figures. There is no system monospace anywhere.
+**Number Font:** Inter with tabular figures. There is no system monospace anywhere, with one exception: the admin-only voice log (the scorekeeper's VoiceLog and the Milkman's step list) sets raw tool names and payloads in monospace, because they are code.
 
 **Character:** Condensed scoreboard lettering for the headline, then a calm, legible sans that keeps columns of numbers aligned.
 
@@ -186,7 +186,7 @@ Flat. There are no shadows for depth. Hierarchy comes from tonal steps (Board Bl
 
 ## Shapes
 
-Mostly squared off. Scoring buttons are nearly square (2px), the scoreboard edge. Ghost buttons are 4px, primary buttons, inputs and chips 6px, panels and cards 8px. Bottom sheets round only their top corners (12px) and carry a 40px grab handle. The only circles are the live dot and small icon wells.
+Mostly squared off. Scoring buttons are nearly square (2px), the scoreboard edge. Ghost buttons are 4px, primary buttons, inputs and chips 6px, panels and cards 8px. Bottom sheets round only their top corners (12px) and carry a 40px grab handle. The only circles are the live dot, small icon wells, and the Milkman pill: the app's single floating action, and the one fully round button.
 
 ## Components
 
@@ -217,8 +217,12 @@ GOAL fills with the team's own color and its contrast-picked text, Bebas 23px wi
 - **Error:** the border turns Loss Red, driven by `aria-invalid`.
 
 ### Navigation
-- **Phones:** a fixed five-tab bottom bar on a blurred 95% board with a Rule top border. Tabs are icon over label; the active tab is Rink Ice with a 2px Rink Ice bar across its top, the others Ink Dim. "More" opens a bottom sheet of 52px rows.
-- **Desktop:** a sticky header with the same Rink Ice active state.
+- **Phones:** a fixed five-tab bottom bar on a blurred 95% board with a Rule top border. Tabs are icon over label; the active tab is Rink Ice with a 2px Rink Ice bar across its top, the others Ink Dim. "More" opens a bottom sheet of 52px rows, roughly by frequency: Ask the Milkman, Scorekeeper, Season recap, Admin, Account, About, Rules, FAQ, then Sign in or Sign out. The phone header carries only an account icon link; the More sheet replaces the account menu.
+- **Desktop:** a sticky header with the same Rink Ice active state, and an account menu for Admin, Scorekeeper and Account.
+- **Words:** "Sign in" and "Sign out", never "Log in".
+
+### Milkman pill (the one floating action)
+The only floating control and the only fully round button. A solid Rink Ice pill with Board Black text, 48px tall: the carton icon and "Milkman" in Inter 700 15px. A 2px Board Black ring cuts it out from whatever it floats over; it has no shadow. While a call is live it reads "On the line" with a pulsing Board Black dot, and a pending yes turns it Captain's Gold with "Confirm?". It slides away while the page scrolls down and comes back on scroll up or when scrolling stops (it only fades under reduced motion), and it never hides during a call. The carton is the Milkman's one icon everywhere, and it is always "the Milkman".
 
 ### Data tables (signature)
 Board 3 head row in 12px uppercase, 15px tabular body rows separated by Rule, Board Hover on row hover and optional Zebra striping. Secondary stat columns drop to Ink Faint. Heads can stick under the site header.

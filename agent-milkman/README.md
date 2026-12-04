@@ -22,7 +22,7 @@ the dispatch metadata. It has no database key and no app secrets. It leaves when
 | `MILKMAN_MAX_SECONDS` | `180` | Hard cap per session. |
 | `MILKMAN_TOOL_TIMEOUT_MS` | `8000` | Timeout for each data-route call. |
 | `USAGE_INGEST_URL` / `USAGE_INGEST_TOKEN` | | Cost tracker ([`docs/COSTS.md`](../docs/COSTS.md)). Usage is reported only when both are set. |
-| `MILKMAN_PERSONA_NAME` | `Virtual Milkman` | What the assistant calls itself in the prompt. The spoken greeting always says "Virtual Milkman". |
+| `MILKMAN_PERSONA_NAME` | `the Milkman` | What the assistant calls itself in the prompt. The spoken greeting always says "the Milkman". |
 
 ## Local development
 

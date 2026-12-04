@@ -312,10 +312,96 @@ export async function getUpcomingGames(seasonId: string, limit = 3): Promise<Sch
     )
     .eq("season_id", seasonId)
     .eq("status", "scheduled")
+    // Past-due scheduled games are awaiting a result, not next (see isUpcoming).
+    .gte("scheduled_at", new Date().toISOString())
     .order("scheduled_at", { ascending: true })
     .limit(limit);
   if (error) throw error;
   return (data ?? []) as unknown as ScheduledGame[];
+}
+
+export type LiveGame = ResultGame & { period: number; clock_seconds: number };
+
+// Games in progress right now, earliest puck drop first.
+export async function getLiveGames(seasonId: string): Promise<LiveGame[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("games")
+    .select(
+      "id, scheduled_at, home_score, away_score, decided_in, kind, playoff_round, period, clock_seconds, home_team:home_team_id(name, slug, color), away_team:away_team_id(name, slug, color)",
+    )
+    .eq("season_id", seasonId)
+    .eq("status", "live")
+    .order("scheduled_at", { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as unknown as LiveGame[];
+}
+
+export type MyNextGame = {
+  playerId: string;
+  team: { id: string; name: string; slug: string; color: string };
+  jersey_number: number | null;
+  position: "forward" | "defense" | "goalie";
+  game: {
+    id: string;
+    scheduled_at: string;
+    location: string | null;
+    home_team: { id: string; name: string; slug: string; color: string } | null;
+    away_team: { id: string; name: string; slug: string; color: string } | null;
+  } | null;
+  availability: "in" | "out" | null;
+};
+
+// The signed-in user's linked player, their roster spot this season, and
+// their team's next game (isUpcoming: scheduled and not yet started) with
+// their check-in. Null when signed out, not linked, or not rostered.
+export async function getMyNextGame(seasonId: string): Promise<MyNextGame | null> {
+  const supabase = await createSupabaseServerClient();
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return null;
+  const { data: player } = await supabase
+    .from("players")
+    .select("id")
+    .eq("user_id", userData.user.id)
+    .maybeSingle();
+  if (!player) return null;
+
+  const { data: rosterRaw } = await supabase
+    .from("team_players")
+    .select("jersey_number, position, team:team_id(id, name, slug, color)")
+    .eq("player_id", player.id)
+    .eq("season_id", seasonId)
+    .maybeSingle();
+  const roster = rosterRaw as unknown as Pick<MyNextGame, "jersey_number" | "position" | "team"> | null;
+  if (!roster?.team) return null;
+
+  const { data: gameRaw } = await supabase
+    .from("games")
+    .select(
+      "id, scheduled_at, location, " +
+        "home_team:home_team_id(id, name, slug, color), " +
+        "away_team:away_team_id(id, name, slug, color)",
+    )
+    .eq("season_id", seasonId)
+    .eq("status", "scheduled")
+    .or(`home_team_id.eq.${roster.team.id},away_team_id.eq.${roster.team.id}`)
+    .gte("scheduled_at", new Date().toISOString())
+    .order("scheduled_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  const game = gameRaw as unknown as MyNextGame["game"];
+
+  let availability: MyNextGame["availability"] = null;
+  if (game) {
+    const { data: avail } = await supabase
+      .from("game_availability")
+      .select("status")
+      .eq("game_id", game.id)
+      .eq("player_id", player.id)
+      .maybeSingle();
+    availability = (avail?.status as "in" | "out" | undefined) ?? null;
+  }
+  return { playerId: player.id, ...roster, game, availability };
 }
 
 export async function getRecentResults(seasonId: string, limit = 5): Promise<ResultGame[]> {
@@ -335,17 +421,18 @@ export async function getRecentResults(seasonId: string, limit = 5): Promise<Res
 
 export type { ScoringLeader } from "./leaders";
 
-// Current-season scoring leaders from goal events across the season's games.
-// Points earned while subbing for another team don't count (see
-// aggregateScoringLeaders). Penalty-shot goals are tracked separately and
-// excluded here.
+// Current-season scoring leaders from goal events in the season's final games
+// (live games don't count yet, matching /stats). Points earned while subbing
+// for another team don't count (see aggregateScoringLeaders). Penalty-shot
+// goals are tracked separately and excluded here.
 export async function getScoringLeaders(seasonId: string): Promise<ScoringLeader[]> {
   const supabase = await createSupabaseServerClient();
 
   const { data: games } = await supabase
     .from("games")
     .select("id")
-    .eq("season_id", seasonId);
+    .eq("season_id", seasonId)
+    .eq("status", "final");
   const gameIds = (games ?? []).map((g) => g.id);
   if (gameIds.length === 0) return [];
 

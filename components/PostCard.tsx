@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition, type ReactNode } from "react";
+import { useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { deletePost, editPost } from "@/app/post-actions";
@@ -10,9 +10,9 @@ import type { ActionResult } from "@/lib/action-result";
 import { BODY_MAX, type Post, type PostTeam } from "@/lib/board";
 
 const pill =
-  "min-h-11 px-4 rounded-full text-[14px] font-semibold border border-rule-strong text-ink-dim hover:text-ink hover:bg-board-3 transition-colors disabled:opacity-50";
+  "min-h-11 px-4 rounded-md text-[14px] font-semibold border border-rule-strong text-ink-dim hover:text-ink hover:bg-board-3 transition-colors disabled:opacity-50";
 const savePill =
-  "min-h-11 px-5 rounded-full text-[14px] font-bold bg-ice text-board hover:brightness-110 transition disabled:opacity-40";
+  "min-h-11 px-5 rounded-md text-[14px] font-bold bg-ice text-board hover:brightness-110 transition disabled:opacity-40";
 
 const icons = {
   reply: "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z",
@@ -31,7 +31,7 @@ function Action({
 }: {
   icon: keyof typeof icons;
   label: string;
-  tone: "ice" | "ink" | "goal";
+  tone: "ice" | "ink" | "loss";
   count?: number;
   onClick: () => void;
   disabled?: boolean;
@@ -39,7 +39,7 @@ function Action({
   const hover = {
     ice: "hover:text-ice [&:hover>span:first-child]:bg-ice/15",
     ink: "hover:text-ink [&:hover>span:first-child]:bg-ink/10",
-    goal: "hover:text-goal [&:hover>span:first-child]:bg-goal/15",
+    loss: "hover:text-loss [&:hover>span:first-child]:bg-loss/15",
   }[tone];
   return (
     <button
@@ -69,7 +69,7 @@ function Action({
   );
 }
 
-// Initials disc in the author's team color — the feed's "jersey".
+// Initials disc ringed in the author's team color — the feed's "jersey".
 export function Avatar({ name, team, size }: { name: string | null; team: PostTeam | null; size: "md" | "sm" }) {
   const initials = name
     ? name
@@ -82,29 +82,24 @@ export function Avatar({ name, team, size }: { name: string | null; team: PostTe
   return (
     <span
       aria-hidden
-      className={`relative shrink-0 grid place-items-center rounded-full bg-board-3 ring-1 ring-rule-strong font-semibold text-ink-dim select-none ${
-        size === "md" ? "h-10 w-10 text-[15px]" : "h-8 w-8 text-[13px]"
-      }`}
+      className={`shrink-0 grid place-items-center rounded-full bg-board-3 ring-2 font-semibold text-ink-dim select-none ${
+        team ? "" : "ring-rule-strong"
+      } ${size === "md" ? "h-10 w-10 text-[15px]" : "h-8 w-8 text-[13px]"}`}
+      style={team ? ({ "--tw-ring-color": team.color } as CSSProperties) : undefined}
     >
       {initials}
-      {team && (
-        <span
-          className="swatch absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ring-2 ring-board-2"
-          style={{ background: team.color }}
-        />
-      )}
     </span>
   );
 }
 
-// Team name with a small color dot.
+// Team name with its 4px color bar.
 function TeamChip({ team }: { team: PostTeam }) {
   return (
     <Link
       href={`/teams/${team.slug}`}
       className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink-faint hover:text-ink transition-colors"
     >
-      <span aria-hidden className="swatch h-2 w-2 rounded-full" style={{ background: team.color }} />
+      <span aria-hidden className="swatch w-1 h-3.5 shrink-0 rounded-[1px]" style={{ background: team.color }} />
       {team.name}
     </Link>
   );
@@ -184,7 +179,7 @@ export function PostCard({
                 className="w-full resize-y bg-board-2 border border-rule-strong focus:border-ice/60 outline-none rounded-xl px-3 py-2 text-[15px] leading-normal text-ink transition-colors"
               />
               <div className="flex items-center gap-2">
-                <span className={`text-[12px] tnum ${over ? "text-goal" : "text-ink-faint"}`}>
+                <span className={`text-[12px] tnum ${over ? "text-loss" : "text-ink-faint"}`}>
                   {body.trim().length}/{BODY_MAX}
                 </span>
                 <button
@@ -234,7 +229,7 @@ export function PostCard({
               <Action
                 icon="delete"
                 label="Delete"
-                tone="goal"
+                tone="loss"
                 disabled={pending}
                 onClick={() => {
                   if (window.confirm("Delete this post? Any replies will be deleted too.")) run(() => deletePost({ id: post.id }));

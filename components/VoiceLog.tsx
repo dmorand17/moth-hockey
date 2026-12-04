@@ -49,7 +49,7 @@ function ToolEntry({ tool, args, result }: { tool: string | null; args: unknown;
     <>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <span className="eyebrow text-[10px] mr-1.5">Command</span>
+          <span className="eyebrow text-[12px] mr-1.5">Command</span>
           <code className="text-ink">{tool}</code>
           <span className="block text-ink-dim">{outcome(result)}</span>
         </div>
@@ -72,13 +72,13 @@ function ToolEntry({ tool, args, result }: { tool: string | null; args: unknown;
         <div id={id} hidden={!open}>
           {hasJson(args) && (
             <>
-              <div className="eyebrow text-[10px] mt-1">Input</div>
+              <div className="eyebrow text-[12px] mt-1">Input</div>
               <pre className={PRE} style={CODE_FONT}>{JSON.stringify(args, null, 2)}</pre>
             </>
           )}
           {hasJson(result) && (
             <>
-              <div className="eyebrow text-[10px] mt-1">Result</div>
+              <div className="eyebrow text-[12px] mt-1">Result</div>
               <pre className={PRE} style={CODE_FONT}>{JSON.stringify(result, null, 2)}</pre>
             </>
           )}
@@ -105,7 +105,7 @@ export function VoiceLog({ rows }: { rows: VoiceLogRow[] }) {
                   <ToolEntry tool={r.tool} args={r.args} result={r.result} />
                 ) : (
                   <>
-                    <span className="eyebrow text-[10px] mr-1.5">{WHO[r.kind] ?? r.kind}</span>
+                    <span className="eyebrow text-[12px] mr-1.5">{WHO[r.kind] ?? r.kind}</span>
                     <span className={r.kind === "user" ? "text-ink-dim" : "text-ink"}>{r.text}</span>
                   </>
                 )}

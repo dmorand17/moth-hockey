@@ -121,12 +121,10 @@ function ScoreGameRow({ game }: { game: ScoreGame }) {
             {game.kind === "playoff" && (
               <PlayoffChip round={game.playoff_round} size="sm" />
             )}
-            {isLive ? (
+            {isLive && (
               <span className="chip chip-live">
                 <span className="live-dot" /> LIVE
               </span>
-            ) : (
-              <span className="chip">SCORE</span>
             )}
           </div>
         </div>
@@ -144,16 +142,31 @@ function ScoreGameRow({ game }: { game: ScoreGame }) {
           )}
         </div>
       </Link>
-      {isLive && (
-        <div className="mt-3 pt-3 border-t border-rule">
+      <div className="mt-3 pt-3 border-t border-rule flex flex-wrap items-center gap-2">
+        {isLive ? (
+          <>
+            <Link
+              href={`/score/${game.id}`}
+              className="inline-flex items-center justify-center min-h-11 px-5 rounded-md bg-ice text-board font-bold text-[15px] hover:brightness-110 transition"
+            >
+              Resume scoring
+            </Link>
+            <Link
+              href={`/score/${game.id}/roster`}
+              className="inline-flex items-center min-h-11 px-4 rounded border border-rule-strong text-ink-dim hover:text-ink hover:bg-board-3 font-semibold tracking-[0.06em] text-[13px] transition-colors"
+            >
+              Edit lineup
+            </Link>
+          </>
+        ) : (
           <Link
-            href={`/score/${game.id}/roster`}
-            className="eyebrow text-[11px] text-ink-dim hover:text-ink min-h-[36px] inline-flex items-center"
+            href={`/score/${game.id}`}
+            className="inline-flex items-center min-h-11 px-4 bg-ice/10 hover:bg-ice/20 border border-ice/40 text-ice font-semibold tracking-[0.06em] text-[13px] rounded transition-colors"
           >
-            Edit lineup →
+            Score game
           </Link>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

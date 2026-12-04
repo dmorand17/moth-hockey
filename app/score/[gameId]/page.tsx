@@ -32,6 +32,7 @@ type GameRow = {
   shootout_away_goals: number | null;
   home_team: { id: string; name: string; slug: string; color: string };
   away_team: { id: string; name: string; slug: string; color: string };
+  season: { period_length_minutes: number } | null;
 };
 
 export default async function ScoreGamePage({ params }: { params: Params }) {
@@ -48,7 +49,8 @@ export default async function ScoreGamePage({ params }: { params: Params }) {
         "home_score, away_score, period, clock_seconds, " +
         "decided_in, shootout_home_goals, shootout_away_goals, " +
         "home_team:home_team_id(id, name, slug, color), " +
-        "away_team:away_team_id(id, name, slug, color)",
+        "away_team:away_team_id(id, name, slug, color), " +
+        "season:season_id(period_length_minutes)",
     )
     .eq("id", gameId)
     .single();
@@ -293,12 +295,13 @@ async function LiveView({ game }: { game: GameRow }) {
           awayScore: game.away_score,
           period: game.period,
           clockSeconds: game.clock_seconds,
+          periodSeconds: (game.season?.period_length_minutes ?? 0) * 60,
           shootoutHomeGoals: game.shootout_home_goals ?? 0,
           shootoutAwayGoals: game.shootout_away_goals ?? 0,
         }}
         header={
           <>
-            <Link href="/score" className="eyebrow text-[11px] text-ink-faint hover:text-ink min-h-[44px] flex items-center">
+            <Link href="/score" className="eyebrow text-[12px] text-ink-faint hover:text-ink min-h-[44px] flex items-center">
               ← Games
             </Link>
             <ScoreHelp voiceEnabled={voiceOn} />
@@ -337,13 +340,13 @@ async function FinalStub({ game }: { game: GameRow }) {
             </span>
             <span className="digit text-[40px] leading-none mt-1">{game.away_score}</span>
             {game.decided_in === "shootout" && (
-              <span className="eyebrow text-[10px] text-ink-faint mt-1">
+              <span className="eyebrow text-[12px] text-ink-faint mt-1">
                 SO {game.shootout_away_goals ?? 0}
               </span>
             )}
           </div>
           <div className="flex flex-col items-center">
-            <span className="eyebrow text-[10px] text-ink-faint">FINAL{decidedSuffix}</span>
+            <span className="eyebrow text-[12px] text-ink-faint">FINAL{decidedSuffix}</span>
           </div>
           <div className="flex flex-col items-end min-w-0">
             <span
@@ -354,7 +357,7 @@ async function FinalStub({ game }: { game: GameRow }) {
             </span>
             <span className="digit text-[40px] leading-none mt-1">{game.home_score}</span>
             {game.decided_in === "shootout" && (
-              <span className="eyebrow text-[10px] text-ink-faint mt-1">
+              <span className="eyebrow text-[12px] text-ink-faint mt-1">
                 SO {game.shootout_home_goals ?? 0}
               </span>
             )}

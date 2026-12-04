@@ -195,7 +195,7 @@ export default async function AdminCostsPage() {
                   <td className="text-[12px]">{s.userId ? who.get(s.userId) ?? s.userId.slice(0, 8) : "—"}</td>
                   <td className="font-mono text-[12px]">{s.gameId ? s.gameId.slice(0, 8) : "—"}</td>
                   <td className="text-right font-mono text-[12px]">{s.agentMinutes ? s.agentMinutes.toFixed(1) : "—"}</td>
-                  <td className="text-[11px] text-ink-dim">{s.models.join(", ")}</td>
+                  <td className="text-[12px] text-ink-dim">{s.models.join(", ")}</td>
                   <td className="text-right pr-5 font-mono text-[12px]">
                     {formatUsd(s.costUsd)}
                     {s.unpriced && <span className="text-[#fbbf24]" title="Some rows have no price"> *</span>}
@@ -205,7 +205,7 @@ export default async function AdminCostsPage() {
             </tbody>
           </table>
         </div>
-        <p className="text-ink-faint text-[11px]">This month so far: {formatUsd(totalsSince(month, w.monthStart).costUsd)}. * = a row had no price; add one below.</p>
+        <p className="text-ink-faint text-[12px]">This month so far: {formatUsd(totalsSince(month, w.monthStart).costUsd)}. * = a row had no price; add one below.</p>
       </section>
 
       {lk && (
@@ -216,7 +216,7 @@ export default async function AdminCostsPage() {
               <>
                 <p>LiveKit Cloud: {lk.sessions} room session{lk.sessions === 1 ? "" : "s"}, {Math.round(lk.connectionMinutes)} connection minutes (all participants), {lk.bandwidthGb.toFixed(2)} GB.</p>
                 <p>Self-tracked: {lkSelfMinutes.toFixed(1)} agent session minutes.</p>
-                <p className="text-ink-faint text-[11px]">
+                <p className="text-ink-faint text-[12px]">
                   These measure different things: connection minutes count every participant (you plus the agent), so
                   expect roughly 2× the agent minutes for a one-agent room. LiveKit&apos;s Analytics API does not expose
                   Inference or agent-minute spend; check Billing in the LiveKit Cloud dashboard for the invoice.

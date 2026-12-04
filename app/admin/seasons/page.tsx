@@ -191,7 +191,7 @@ export default async function AdminSeasonsPage() {
       <section>
         <details className="group">
           <summary className="flex items-center gap-2 cursor-pointer list-none select-none min-h-9">
-            <span className="text-ink-faint text-[10px] transition-transform duration-150 group-open:rotate-90 inline-block shrink-0">
+            <span className="text-ink-faint text-[12px] transition-transform duration-150 group-open:rotate-90 inline-block shrink-0">
               ▶
             </span>
             <h2 className="font-display text-xl tracking-[0.04em] text-ink">
@@ -283,19 +283,19 @@ export default async function AdminSeasonsPage() {
                   className={`group rounded-lg border ${season.is_current ? "border-ice/40" : "border-rule"} bg-board-2/40 overflow-hidden`}
                 >
                   <summary className="flex flex-wrap items-center gap-3 px-4 py-3 cursor-pointer list-none select-none hover:bg-board-3 transition-colors">
-                    <span className="text-ink-faint text-[10px] transition-transform duration-150 group-open:rotate-90 inline-block shrink-0">
+                    <span className="text-ink-faint text-[12px] transition-transform duration-150 group-open:rotate-90 inline-block shrink-0">
                       ▶
                     </span>
                     <span className="font-semibold text-[15px] tracking-[0.04em] text-ink flex-1 min-w-[160px]">
                       {season.name.toUpperCase()}
                     </span>
                     {season.is_current && (
-                      <span className="chip chip-live text-[10px] px-1.5 py-0.5 shrink-0">
+                      <span className="chip chip-live text-[12px] px-1.5 py-0.5 shrink-0">
                         CURRENT
                       </span>
                     )}
                     {season.finalized_at && (
-                      <span className="chip chip-final text-[10px] px-1.5 py-0.5 shrink-0">
+                      <span className="chip chip-final text-[12px] px-1.5 py-0.5 shrink-0">
                         FINALIZED
                       </span>
                     )}
@@ -307,7 +307,7 @@ export default async function AdminSeasonsPage() {
                         Recap →
                       </Link>
                     )}
-                    <span className="font-mono text-[11px] text-ink-faint shrink-0">
+                    <span className="font-mono text-[12px] text-ink-faint shrink-0">
                       {teamCount} teams · {gameTotal} games
                     </span>
                   </summary>
@@ -350,7 +350,7 @@ export default async function AdminSeasonsPage() {
                           Point the public site (standings, schedule, stats) at
                           this season.
                           {unfinalizedCurrent && (
-                            <span className="block text-goal mt-1">
+                            <span className="block text-loss mt-1">
                               {unfinalizedCurrent.name} isn&apos;t finalized yet — finalize it
                               first or its stats won&apos;t show as a past season.
                             </span>
@@ -375,7 +375,7 @@ export default async function AdminSeasonsPage() {
 
                     {/* Dates — collapsed */}
                     <Disclosure label="Dates" hint="start & weeks">
-                      <p className="text-ink-faint text-[11px] mt-2 mb-2">
+                      <p className="text-ink-faint text-[12px] mt-2 mb-2">
                         Set the regular season weeks — the end date is calculated
                         from the start. Editing dates doesn&apos;t move existing
                         games — regenerate to reschedule.
@@ -411,7 +411,7 @@ export default async function AdminSeasonsPage() {
 
                     {/* Standings rules — collapsed */}
                     <Disclosure label="Standings rules" hint="points & tie-breakers">
-                      <p className="text-ink-faint text-[11px] mt-2 mb-2">
+                      <p className="text-ink-faint text-[12px] mt-2 mb-2">
                         Changing these recomputes this season&apos;s standings and
                         playoff seeding.
                       </p>
@@ -457,7 +457,7 @@ export default async function AdminSeasonsPage() {
                       {seasons.length > 1 && (
                         <details className="group/ct">
                           <summary className="flex items-center gap-1.5 cursor-pointer list-none select-none eyebrow text-ink-faint hover:text-ink transition-colors min-h-9">
-                            <span className="text-[10px] transition-transform duration-150 group-open/ct:rotate-90 inline-block">
+                            <span className="text-[12px] transition-transform duration-150 group-open/ct:rotate-90 inline-block">
                               ▶
                             </span>
                             Copy teams from another season
@@ -490,7 +490,7 @@ export default async function AdminSeasonsPage() {
                             <SubmitButton className={primaryBtn}>
                               COPY TEAMS
                             </SubmitButton>
-                            <p className="text-ink-faint text-[11px] w-full">
+                            <p className="text-ink-faint text-[12px] w-full">
                               Copies team names/colors only — rosters &amp;
                               captains stay per-season.
                             </p>
@@ -516,7 +516,7 @@ export default async function AdminSeasonsPage() {
                                 className="group/t border border-rule rounded"
                               >
                                 <summary className="flex items-center gap-2 px-3 py-2 cursor-pointer list-none select-none hover:bg-board-3 transition-colors rounded">
-                                  <span className="text-ink-faint text-[10px] transition-transform duration-150 group-open/t:rotate-90 inline-block">
+                                  <span className="text-ink-faint text-[12px] transition-transform duration-150 group-open/t:rotate-90 inline-block">
                                     ▶
                                   </span>
                                   <span
@@ -526,7 +526,7 @@ export default async function AdminSeasonsPage() {
                                   <span className="font-semibold text-[14px] tracking-[0.04em] text-ink">
                                     {team.name.toUpperCase()}
                                   </span>
-                                  <span className="font-mono text-[11px] text-ink-faint">
+                                  <span className="font-mono text-[12px] text-ink-faint">
                                     /{team.slug}
                                   </span>
                                   <span className="eyebrow text-ink-faint ml-auto">
@@ -599,13 +599,13 @@ export default async function AdminSeasonsPage() {
                                       </div>
                                       <SubmitButton
                                         disabled={teamPlayers.length === 0}
-                                        className="px-2.5 py-1 bg-ice/10 hover:bg-ice/20 border border-ice/40 text-ice font-semibold tracking-[0.1em] text-[11px] rounded transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                                        className="px-2.5 py-1 bg-ice/10 hover:bg-ice/20 border border-ice/40 text-ice font-semibold tracking-[0.1em] text-[12px] rounded transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
                                       >
                                         SAVE
                                       </SubmitButton>
                                     </ActionForm>
                                     {teamPlayers.length === 0 && (
-                                      <p className="text-ink-faint text-[11px] mt-1.5">
+                                      <p className="text-ink-faint text-[12px] mt-1.5">
                                         Add players to the roster to pick a captain.
                                       </p>
                                     )}
@@ -648,7 +648,7 @@ export default async function AdminSeasonsPage() {
                           </select>
                         </label>
                         <SubmitButton className={primaryBtn}>SET UP PLAYOFFS</SubmitButton>
-                        <p className="text-ink-faint text-[11px] flex-1 min-w-[220px]">
+                        <p className="text-ink-faint text-[12px] flex-1 min-w-[220px]">
                           Adds TBD-vs-TBD bracket stubs on the week(s) after your last
                           regular game (works for a generated or hand-built schedule).
                           Then seed them below.
@@ -681,7 +681,7 @@ export default async function AdminSeasonsPage() {
                         <SubmitButton className={primaryBtn}>
                           UPDATE PLAYOFF MATCHUPS
                         </SubmitButton>
-                        <p className="text-ink-faint text-[11px] flex-1 min-w-[220px]">
+                        <p className="text-ink-faint text-[12px] flex-1 min-w-[220px]">
                           Seeds each round from the current standings (top team is
                           home) and advances winners as earlier rounds finish. Set up the
                           bracket above first.
@@ -698,14 +698,14 @@ export default async function AdminSeasonsPage() {
                         <input type="hidden" name="season_id" value={season.id} />
 
                         {gameTotal > 0 && (
-                          <p className="text-goal/80 text-[12px]">
+                          <p className="text-loss/80 text-[12px]">
                             ⚠ This season already has {gameTotal} games. Generating
                             deletes all <em>scheduled</em> games and replaces them;
                             live and final games are kept.
                           </p>
                         )}
                         {teamCount < 2 && (
-                          <p className="text-goal/80 text-[12px]">
+                          <p className="text-loss/80 text-[12px]">
                             Add at least 2 teams (in this season&apos;s Teams section) before generating.
                           </p>
                         )}
@@ -783,7 +783,7 @@ export default async function AdminSeasonsPage() {
                     </Disclosure>
 
                     {/* Danger zone — collapsed by default */}
-                    <Disclosure label="Danger zone" accent="goal" hint="reset or delete">
+                    <Disclosure label="Danger zone" accent="loss" hint="reset or delete">
                       <div className="mt-3 space-y-4 panel-bare rounded-lg p-3">
                         {gameTotal > 0 && (
                           <div>
@@ -793,7 +793,7 @@ export default async function AdminSeasonsPage() {
                               seasonName={season.name}
                               gameTotal={gameTotal}
                             />
-                            <p className="text-ink-faint text-[11px] mt-2">
+                            <p className="text-ink-faint text-[12px] mt-2">
                               Deletes all {gameTotal} games and their scores/stats.
                               Teams and rosters are kept — regenerate afterward.
                             </p>
@@ -807,7 +807,7 @@ export default async function AdminSeasonsPage() {
                           <input type="hidden" name="id" value={season.id} />
                           <SubmitButton
                             disabled={!canDelete}
-                            className="text-goal/70 hover:text-goal font-semibold tracking-[0.1em] text-[12px] transition-colors disabled:opacity-30 disabled:hover:text-goal/70 disabled:cursor-not-allowed"
+                            className="text-loss/70 hover:text-loss font-semibold tracking-[0.1em] text-[12px] transition-colors disabled:opacity-30 disabled:hover:text-loss/70 disabled:cursor-not-allowed"
                             title={
                               !canDelete
                                 ? "Season must be inactive and have no games"
@@ -816,7 +816,7 @@ export default async function AdminSeasonsPage() {
                           >
                             DELETE SEASON
                           </SubmitButton>
-                          <p className="text-ink-faint text-[11px] mt-2">
+                          <p className="text-ink-faint text-[12px] mt-2">
                             Removes the season entirely. Only allowed when inactive
                             and game-free — reset first if it has games.
                           </p>
@@ -855,7 +855,7 @@ function FieldGroup({
         <span className="flex-1 h-px bg-rule/60" />
       </div>
       {children}
-      {hint && <p className="text-ink-faint text-[11px] leading-relaxed">{hint}</p>}
+      {hint && <p className="text-ink-faint text-[12px] leading-relaxed">{hint}</p>}
     </div>
   );
 }
@@ -869,21 +869,21 @@ function Disclosure({
 }: {
   label: string;
   hint?: string;
-  accent?: "ink" | "ice" | "goal";
+  accent?: "ink" | "ice" | "loss";
   children: ReactNode;
 }) {
   const color =
     accent === "ice"
       ? "text-ice hover:text-ink"
-      : accent === "goal"
-        ? "text-ink-faint hover:text-goal"
+      : accent === "loss"
+        ? "text-ink-faint hover:text-loss"
         : "text-ink-dim hover:text-ink";
   return (
     <details className="group/d border-t border-rule/50 pt-3">
       <summary
         className={`flex items-center gap-1.5 cursor-pointer list-none select-none eyebrow min-h-9 transition-colors ${color}`}
       >
-        <span className="text-[10px] transition-transform duration-150 group-open/d:rotate-90 inline-block">
+        <span className="text-[12px] transition-transform duration-150 group-open/d:rotate-90 inline-block">
           ▶
         </span>
         {label}
@@ -901,7 +901,7 @@ function Disclosure({
 function StatTile({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="panel-bare rounded-lg px-3 py-2 min-w-[88px]">
-      <div className="eyebrow text-[9px] text-ink-faint">{label}</div>
+      <div className="eyebrow text-[12px] text-ink-faint">{label}</div>
       <div className="font-mono text-[13px] text-ink mt-0.5">{value}</div>
     </div>
   );
@@ -923,7 +923,7 @@ function BracketRow({
   const isFinal = slot?.status === "final";
   return (
     <div className="flex flex-wrap items-center gap-3 panel-bare rounded px-3 py-2">
-      <span className="eyebrow text-[10px] shrink-0 w-24">{label}</span>
+      <span className="eyebrow text-[12px] shrink-0 w-24">{label}</span>
       <span className="flex items-center gap-1.5 flex-1 min-w-[180px]">
         <span
           className="h-2 w-2 rounded-sm shrink-0"
@@ -932,7 +932,7 @@ function BracketRow({
         <span className="text-ink text-[13px]">
           {slot?.home_team?.name ?? "TBD"}
         </span>
-        <span className="text-ink-faint text-[11px]">vs</span>
+        <span className="text-ink-faint text-[12px]">vs</span>
         <span
           className="h-2 w-2 rounded-sm shrink-0"
           style={{ background: slot?.away_team?.color ?? "#3a4150" }}
@@ -946,7 +946,7 @@ function BracketRow({
           <span className="font-mono text-ink text-[13px]">
             {slot?.home_score}–{slot?.away_score}
           </span>
-          <span className="chip chip-final text-[10px] px-1.5 py-0.5">FINAL</span>
+          <span className="chip chip-final text-[12px] px-1.5 py-0.5">FINAL</span>
         </span>
       ) : slot ? (
         <span className="eyebrow text-ink-faint shrink-0">Scheduled</span>

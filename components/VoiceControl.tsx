@@ -436,7 +436,7 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
           <div className="font-semibold text-[15px] text-ink">Use your voice</div>
           <div className="text-[12px] text-ink-faint">Call out goals, penalties, the clock and lineup changes.</div>
           {error && (
-            <div role="alert" className="text-goal text-[12px] mt-1">
+            <div role="alert" className="text-loss text-[12px] mt-1">
               {error}
             </div>
           )}
@@ -600,12 +600,12 @@ function VoiceSession({
           or hold Space
         </div>
       </div>
-      {error && <div className="text-goal text-[12px]">{error}</div>}
+      {error && <div className="text-loss text-[12px]">{error}</div>}
       {lines.length > 0 && (
         <ul className="space-y-1 text-[12px]" aria-live="polite">
           {lines.map((l) => (
             <li key={l.id} className={l.who === "you" ? "text-ink-faint" : "text-ink"}>
-              <span className="eyebrow text-[10px] mr-1">{l.who === "you" ? "You" : "Agent"}</span>
+              <span className="eyebrow text-[12px] mr-1">{l.who === "you" ? "You" : "Agent"}</span>
               {l.text}
             </li>
           ))}

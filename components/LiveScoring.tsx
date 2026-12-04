@@ -85,6 +85,8 @@ type Game = {
   awayScore: number;
   period: number;
   clockSeconds: number;
+  /** A regulation period's full length; 0 if unknown. */
+  periodSeconds?: number;
   shootoutHomeGoals: number;
   shootoutAwayGoals: number;
 };
@@ -429,7 +431,7 @@ export function LiveScoring({
         <button
           type="button"
           onClick={() => setSheet({ kind: "lineup" })}
-          className="eyebrow text-[11px] text-ink-faint hover:text-ice min-h-[44px] flex items-center"
+          className="eyebrow text-[12px] text-ink-faint hover:text-ice min-h-[44px] flex items-center"
         >
           Edit lineup
         </button>
@@ -447,7 +449,7 @@ export function LiveScoring({
       />
 
       {error && (
-        <div className="panel-bare p-3 text-goal text-[13px]">{error}</div>
+        <div className="panel-bare p-3 text-loss text-[13px]">{error}</div>
       )}
 
       {/* Per-team primary actions, visually bonded to the team scores above.
@@ -564,7 +566,7 @@ export function LiveScoring({
           FINALIZE · SHOOTOUT WIN
         </button>
       ) : (
-        <div className="w-full min-h-[40px] eyebrow text-[11px] text-ink-faint flex items-center justify-center text-center">
+        <div className="w-full min-h-[40px] eyebrow text-[12px] text-ink-faint flex items-center justify-center text-center">
           Shootout tied — adjust tallies to finalize
         </div>
       )}
@@ -679,7 +681,7 @@ export function LiveScoring({
           <button
             type="button"
             onClick={() => setSheet({ kind: "deleteEvent", event: sheet.event })}
-            className="w-full min-h-[48px] font-semibold text-[15px] rounded-[2px] border border-rule text-goal hover:border-goal/60"
+            className="w-full min-h-[48px] font-semibold text-[15px] rounded-[2px] border border-rule text-loss hover:border-loss/60"
           >
             Delete {sheet.event.type === "goal" ? "goal" : "penalty"}…
           </button>
@@ -776,6 +778,8 @@ function ScoreBar({
   onStepForwardPeriod?: () => void;
   disabled?: boolean;
 }) {
+  // Before puck drop (P1 at its full length) START is the one thing to do.
+  const preGame = !running && game.period === 1 && !!game.periodSeconds && displayClock === game.periodSeconds;
   return (
     <div className="sticky top-[env(safe-area-inset-top)] z-20 -mx-4 sm:mx-0 before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-board">
       <div className="scoreboard relative overflow-hidden p-3 space-y-2">
@@ -817,7 +821,9 @@ function ScoreBar({
           className={`relative w-full min-h-[48px] font-semibold text-[15px] tracking-[0.2em] border rounded-[2px] transition-colors disabled:opacity-40 ${
             running
               ? "bg-goal/20 text-goal border-goal/60 hover:bg-goal/30"
-              : "bg-board-3 text-ice border-ice/45 hover:border-ice hover:bg-ice/10"
+              : preGame
+                ? "bg-ice text-board border-ice font-bold hover:brightness-110"
+                : "bg-board-3 text-ice border-ice/45 hover:border-ice hover:bg-ice/10"
           }`}
           aria-label={running ? "Pause clock" : "Start clock"}
         >
@@ -933,7 +939,7 @@ function ShootoutTallyColumn({
   return (
     <TeamPanel team={team}>
       <div className="flex flex-col items-center gap-1 pt-1">
-        <span className="eyebrow text-[10px] text-ink-faint">SO TALLY</span>
+        <span className="eyebrow text-[12px] text-ink-faint">SO TALLY</span>
         <span
           className="digit text-[44px] leading-none tabular-nums"
           style={{ color: "var(--ink)" }}
@@ -987,10 +993,10 @@ function EventsList({
     return (
       <div className="border-t border-rule pt-3">
         <div className="flex items-center justify-between">
-          <span className="eyebrow text-[10px] text-ink-faint">Events</span>
-          <span className="eyebrow text-[10px] text-ink-faint">tap to edit</span>
+          <span className="eyebrow text-[12px] text-ink-faint">Events</span>
+          <span className="eyebrow text-[12px] text-ink-faint">tap to edit</span>
         </div>
-        <p className="eyebrow text-[10px] text-ink-faint text-center py-4">
+        <p className="eyebrow text-[12px] text-ink-faint text-center py-4">
           No events yet
         </p>
       </div>
@@ -1016,10 +1022,10 @@ function EventsList({
   return (
     <div className="space-y-1.5 border-t border-rule pt-3">
       <div className="flex items-center justify-between">
-        <span className="eyebrow text-[10px] text-ink-faint">
+        <span className="eyebrow text-[12px] text-ink-faint">
           Events · {events.length}
         </span>
-        <span className="eyebrow text-[10px] text-ink-faint">tap to edit</span>
+        <span className="eyebrow text-[12px] text-ink-faint">tap to edit</span>
       </div>
       <ol className="divide-y divide-rule">
         {(showAll ? events : events.slice(0, RECENT_EVENTS)).map((e) => {
@@ -1042,7 +1048,7 @@ function EventsList({
                   >
                     {isGoal ? "GOAL" : "PEN"}
                   </span>
-                  <span className="digit text-[11px] text-ink-faint mt-1 tabular-nums">
+                  <span className="digit text-[12px] text-ink-faint mt-1 tabular-nums">
                     {formatPeriod(e.period)} · {formatClock(e.clock_seconds)}
                   </span>
                 </div>
@@ -1052,7 +1058,7 @@ function EventsList({
                       <div className="text-[14px] truncate">{e.scorer_name}</div>
                       {(e.assist1_name || e.assist2_name) && (
                         <div className="text-[12px] text-ink-dim truncate">
-                          <span className="eyebrow text-[9px] mr-1">A</span>
+                          <span className="eyebrow text-[12px] mr-1">A</span>
                           {[e.assist1_name, e.assist2_name].filter(Boolean).join(", ")}
                         </div>
                       )}
@@ -1067,7 +1073,7 @@ function EventsList({
                       </div>
                       {e.shooter_name && (
                         <div className="text-[12px] text-ink-dim truncate">
-                          <span className="eyebrow text-[9px] mr-1">PS</span>
+                          <span className="eyebrow text-[12px] mr-1">PS</span>
                           {e.shooter_name}{" "}
                           <span
                             className={`font-semibold tracking-[0.06em] ${
@@ -1132,7 +1138,7 @@ function PeriodStepper({
   disabled?: boolean;
 }) {
   const arrowCls =
-    "w-11 min-h-[44px] flex items-center justify-center rounded-[2px] border border-rule bg-board-3/80 text-ink-dim text-[15px] leading-none transition-colors hover:border-ice hover:text-ice disabled:opacity-25 disabled:hover:border-rule disabled:hover:text-ink-dim";
+    "w-11 min-h-[44px] flex items-center justify-center rounded-[2px] border border-rule bg-board-3/80 text-ink-dim text-[15px] leading-none transition-colors hover:border-ice hover:text-ice disabled:opacity-40 disabled:hover:border-rule disabled:hover:text-ink-dim";
   return (
     <div className="flex items-center gap-1.5">
       <button
@@ -1216,7 +1222,7 @@ function ClockSheet({
         <span className="digit text-[52px] leading-none tabular-nums text-ink">
           {formatClock(value)}
         </span>
-        <span className="eyebrow text-[10px] text-ink-faint">
+        <span className="eyebrow text-[12px] text-ink-faint">
           {running ? "clock keeps running" : "clock stays paused"}
         </span>
       </div>
@@ -1235,7 +1241,7 @@ function ClockSheet({
       </div>
 
       <label className="flex items-center gap-3 rounded-[2px] border border-rule px-3 min-h-[48px]">
-        <span className="eyebrow text-[10px] text-ink-faint shrink-0">Set to</span>
+        <span className="eyebrow text-[12px] text-ink-faint shrink-0">Set to</span>
         <input
           value={text}
           onChange={(e) => setText(maskClockInput(e.target.value))}
@@ -1248,7 +1254,7 @@ function ClockSheet({
         />
       </label>
 
-      {localError && <p className="text-goal text-[13px]">{localError}</p>}
+      {localError && <p className="text-loss text-[13px]">{localError}</p>}
 
       <button
         type="button"
@@ -1378,7 +1384,7 @@ export function ScoreHelp({ voiceEnabled = false }: { voiceEnabled?: boolean }) 
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="eyebrow text-[11px] text-ink-faint hover:text-ink min-h-[44px] px-2"
+        className="eyebrow text-[12px] text-ink-faint hover:text-ink min-h-[44px] px-2"
       >
         How to score
       </button>
@@ -1470,7 +1476,7 @@ function DeleteEventSheet({
       <button
         type="button"
         onClick={onConfirm}
-        className="w-full min-h-[48px] font-semibold text-[15px] rounded-[2px] border border-goal/60 text-goal hover:border-goal"
+        className="w-full min-h-[48px] font-semibold text-[15px] rounded-[2px] border border-loss/60 text-loss hover:border-loss"
       >
         Delete {noun}
       </button>
@@ -1525,7 +1531,7 @@ function GoalSheet({
     >
       {step === "scorer" && (
         <div className="space-y-2">
-          <p className="eyebrow text-[10px]">Scorer</p>
+          <p className="eyebrow text-[12px]">Scorer</p>
           <PlayerGrid roster={teamRoster} onPick={(id) => setScorerId(id)} />
         </div>
       )}
@@ -1563,7 +1569,7 @@ function GoalSheet({
               in view. After A1 is chosen the same area swaps to A2. */}
           {!a2 && (
             <>
-              <p className="eyebrow text-[10px]">
+              <p className="eyebrow text-[12px]">
                 {a1 ? "Assist 2 (optional)" : "Assist 1 (optional)"}
               </p>
               <PlayerGrid
@@ -1651,7 +1657,7 @@ function PenaltySheet({
     >
       {step === "offender" && (
         <div className="space-y-2">
-          <p className="eyebrow text-[10px]">Offender</p>
+          <p className="eyebrow text-[12px]">Offender</p>
           <PlayerGrid roster={committingRoster} onPick={setOffenderId} />
         </div>
       )}
@@ -1663,7 +1669,7 @@ function PenaltySheet({
             name={playerLabel(committingRoster, offenderId)}
             onChange={() => setOffenderId(null)}
           />
-          <p className="eyebrow text-[10px]">Penalty</p>
+          <p className="eyebrow text-[12px]">Penalty</p>
           <div className="grid grid-cols-2 gap-2">
             {PENALTY_TYPES.map((t) => (
               <button
@@ -1701,13 +1707,13 @@ function PenaltySheet({
               className="w-full min-h-[40px] bg-board-2 border border-rule-strong rounded-[2px] px-2 text-[14px] text-ink placeholder:text-ink-faint"
             />
           )}
-          <p className="eyebrow text-[10px]">{opposingLabel} takes the shot</p>
+          <p className="eyebrow text-[12px]">{opposingLabel} takes the shot</p>
           <PlayerGrid
             roster={opposingRoster}
             selectedId={shotTakerId}
             onPick={(id) => setShotTakerId(id)}
           />
-          <p className="eyebrow text-[10px]">Result</p>
+          <p className="eyebrow text-[12px]">Result</p>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -1862,13 +1868,13 @@ function FinalizeSheet({
             </span>
             <span className="digit text-[32px] leading-none mt-1">{awayScore}</span>
             {decided === "shootout" && (
-              <span className="eyebrow text-[10px] text-ink-faint mt-1">
+              <span className="eyebrow text-[12px] text-ink-faint mt-1">
                 SO {game.shootoutAwayGoals}
               </span>
             )}
           </div>
           <div className="flex flex-col items-center">
-            <span className="eyebrow text-[10px] text-ink-faint">{decidedLabel}</span>
+            <span className="eyebrow text-[12px] text-ink-faint">{decidedLabel}</span>
           </div>
           <div className="flex flex-col items-end min-w-0">
             <span
@@ -1879,7 +1885,7 @@ function FinalizeSheet({
             </span>
             <span className="digit text-[32px] leading-none mt-1">{homeScore}</span>
             {decided === "shootout" && (
-              <span className="eyebrow text-[10px] text-ink-faint mt-1">
+              <span className="eyebrow text-[12px] text-ink-faint mt-1">
                 SO {game.shootoutHomeGoals}
               </span>
             )}
@@ -1917,9 +1923,9 @@ function FieldRow({
       onClick={onTap}
       className="w-full min-h-[48px] px-3 py-2 flex items-center gap-3 text-left rounded-[2px] border border-rule hover:border-rule-strong hover:text-ink"
     >
-      <span className="eyebrow text-[10px] text-ink-faint w-20 shrink-0">{label}</span>
+      <span className="eyebrow text-[12px] text-ink-faint w-20 shrink-0">{label}</span>
       <span className="text-[14px] text-ink flex-1 truncate">{value}</span>
-      <span className="eyebrow text-[10px] text-ink-faint shrink-0" aria-hidden>▸</span>
+      <span className="eyebrow text-[12px] text-ink-faint shrink-0" aria-hidden>▸</span>
     </button>
   );
 }
@@ -2019,7 +2025,7 @@ function EditEventSheet({
     return (
       <Sheet title={title} onCancel={onCancel}>
         <StepBack onBack={() => setField(null)} label="Back" />
-        <p className="eyebrow text-[10px]">{isGoal ? "Scorer" : "Offender"}</p>
+        <p className="eyebrow text-[12px]">{isGoal ? "Scorer" : "Offender"}</p>
         <PlayerGrid
           roster={eventTeamRoster}
           selectedId={scorerId}
@@ -2036,7 +2042,7 @@ function EditEventSheet({
     return (
       <Sheet title={title} onCancel={onCancel}>
         <StepBack onBack={() => setField(null)} label="Back" />
-        <p className="eyebrow text-[10px]">{isA1 ? "Assist 1" : "Assist 2"}</p>
+        <p className="eyebrow text-[12px]">{isA1 ? "Assist 1" : "Assist 2"}</p>
         <PlayerGrid
           roster={eventTeamRoster.filter(
             (p) => p.id !== scorerId && p.id !== (isA1 ? a2 : a1),
@@ -2058,7 +2064,7 @@ function EditEventSheet({
     return (
       <Sheet title={title} onCancel={onCancel}>
         <StepBack onBack={() => setField(null)} label="Back" />
-        <p className="eyebrow text-[10px]">Shot taker</p>
+        <p className="eyebrow text-[12px]">Shot taker</p>
         <PlayerGrid
           roster={opposingRoster}
           selectedId={shotTakerId}
@@ -2074,7 +2080,7 @@ function EditEventSheet({
     return (
       <Sheet title={title} onCancel={onCancel}>
         <StepBack onBack={() => setField(null)} label="Back" />
-        <p className="eyebrow text-[10px]">Penalty</p>
+        <p className="eyebrow text-[12px]">Penalty</p>
         <div className="grid grid-cols-2 gap-2">
           {PENALTY_TYPES.map((t) => (
             <button
@@ -2102,7 +2108,7 @@ function EditEventSheet({
     return (
       <Sheet title={title} onCancel={onCancel}>
         <StepBack onBack={() => setField(null)} label="Back" />
-        <p className="eyebrow text-[10px]">Period</p>
+        <p className="eyebrow text-[12px]">Period</p>
         <div className="grid grid-cols-3 gap-2">
           {Array.from({ length: game.period }, (_, i) => i + 1).map((p) => (
             <button
@@ -2130,7 +2136,7 @@ function EditEventSheet({
     return (
       <Sheet title={title} onCancel={onCancel}>
         <StepBack onBack={() => setField(null)} label="Back" />
-        <p className="eyebrow text-[10px]">Time (MM:SS)</p>
+        <p className="eyebrow text-[12px]">Time (MM:SS)</p>
         <input
           type="text"
           autoFocus
@@ -2139,7 +2145,7 @@ function EditEventSheet({
           onChange={(e) => setClockText(maskClockInput(e.target.value))}
           className="w-full min-h-[44px] bg-board-2 border border-rule-strong rounded-[2px] px-2 text-[16px] text-ink tabular-nums"
         />
-        {localError && <p className="text-goal text-[12px]">{localError}</p>}
+        {localError && <p className="text-loss text-[12px]">{localError}</p>}
         <button
           type="button"
           onClick={() => {
@@ -2263,7 +2269,7 @@ function PlayerGrid({
 
   if (disabled) {
     return (
-      <p className="eyebrow text-[10px] text-ink-faint italic">
+      <p className="eyebrow text-[12px] text-ink-faint italic">
         Pick A1 first to enable A2.
       </p>
     );
@@ -2290,13 +2296,13 @@ function PlayerGrid({
             </span>
             <span className="text-[14px] leading-tight flex-1 min-w-0 line-clamp-2">{p.name}</span>
             <span
-              className={`eyebrow text-[9px] ${
+              className={`eyebrow text-[12px] ${
                 p.position === "goalie" ? "text-ice" : "text-ink-faint"
               }`}
             >
               {p.position === "forward" ? "FWD" : p.position === "defense" ? "DEF" : "G"}
             </span>
-            {p.isSub && <span className="eyebrow text-[9px] text-goal">SUB</span>}
+            {p.isSub && <span className="eyebrow text-[12px] text-ink">SUB</span>}
             {isSelected && (
               <svg aria-hidden viewBox="0 0 16 16" className="size-4 shrink-0 text-ice" fill="none">
                 <path d="M3 8.5l3 3 7-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -2309,7 +2315,7 @@ function PlayerGrid({
         <button
           type="button"
           onClick={() => onPick(selectedId)}
-          className="col-span-2 min-h-[40px] eyebrow text-[10px] text-ink-faint hover:text-ink"
+          className="col-span-2 min-h-[40px] eyebrow text-[12px] text-ink-faint hover:text-ink"
         >
           Clear selection
         </button>
@@ -2323,7 +2329,7 @@ function StepBack({ onBack, label }: { onBack: () => void; label: string }) {
     <button
       type="button"
       onClick={onBack}
-      className="eyebrow text-[10px] text-ink-dim hover:text-ink min-h-[36px]"
+      className="eyebrow text-[12px] text-ink-dim hover:text-ink min-h-[36px]"
     >
       ← {label}
     </button>
@@ -2349,9 +2355,9 @@ function Summary({
         onClick={onChange}
         className="panel-bare w-full min-h-[48px] p-2 px-3 text-[15px] flex items-center gap-2 text-left hover:border-rule-strong"
       >
-        <span className="eyebrow text-[11px] shrink-0">{label}</span>
+        <span className="eyebrow text-[12px] shrink-0">{label}</span>
         <span className="text-ink flex-1 truncate">{name}</span>
-        <span className="font-semibold text-[11px] tracking-[0.08em] uppercase text-ice shrink-0">
+        <span className="font-semibold text-[12px] tracking-[0.08em] uppercase text-ice shrink-0">
           Change
         </span>
       </button>
@@ -2359,14 +2365,14 @@ function Summary({
   }
   return (
     <div className="panel-bare p-2 px-3 text-[13px] flex items-center gap-2">
-      <span className="eyebrow text-[10px] shrink-0">{label}</span>
+      <span className="eyebrow text-[12px] shrink-0">{label}</span>
       <span className="text-ink flex-1 truncate">{name}</span>
       {onClear && (
         <button
           type="button"
           onClick={onClear}
           aria-label={`Clear ${label}`}
-          className="eyebrow text-[10px] text-ink-faint hover:text-ink min-h-[28px] px-1 shrink-0"
+          className="eyebrow text-[12px] text-ink-faint hover:text-ink min-h-[28px] px-1 shrink-0"
         >
           ✕
         </button>

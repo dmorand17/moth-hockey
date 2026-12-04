@@ -500,7 +500,7 @@ export default async function PlayerPage({
                 <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[14px]">
                   {captainHistory.map((row) => (
                     <li key={row.season_id} className="flex items-center gap-2">
-                      <span aria-hidden className="swatch h-2 w-2 rounded-full shrink-0" style={{ background: row.team_color }} />
+                      <span aria-hidden className="swatch w-1 h-4 rounded-[1px] shrink-0" style={{ background: row.team_color }} />
                       <Link href={`/teams/${row.team_slug}?season=${row.season_id}`} className="text-ink hover:text-ice transition-colors min-h-11 inline-flex items-center">
                         {row.team_name}
                       </Link>
@@ -542,7 +542,7 @@ export default async function PlayerPage({
                         <th scope="row" className="text-left pl-4 py-2 font-normal">
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             <span className="text-ink whitespace-nowrap">{r.season_name}</span>
-                            {r.isCurrent && <span className="chip chip-live">Current</span>}
+                            {r.isCurrent && <span className="chip">Current</span>}
                           </span>
                           {r.team && (
                             <span className="sm:hidden mt-0.5 flex">
@@ -575,7 +575,7 @@ export default async function PlayerPage({
                         <td
                           key={c.label}
                           className={`text-right px-2 py-2.5 tnum border-t border-rule-strong bg-board-3 ${
-                            c.dim ? "text-ink-faint hidden sm:table-cell" : c.key ? "font-bold text-goal" : "text-ink font-semibold"
+                            c.dim ? "text-ink-faint hidden sm:table-cell" : c.key ? "font-bold text-ink" : "text-ink font-semibold"
                           }`}
                         >
                           {c.get(totals) ?? "—"}

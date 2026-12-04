@@ -7,7 +7,7 @@ import {
   type StatsRecapLink,
 } from "@/components/StatsExplorer";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { getChampionTeamId, getRecapSeasons, getSeasons, selectedSeasonId } from "@/lib/queries";
+import { getRecapSeasons, getSeasons, selectedSeasonId } from "@/lib/queries";
 import { recapState, seasonSlug } from "@/lib/seasons";
 import { NoSeason } from "@/components/NoSeason";
 import type { Metadata } from "next";
@@ -51,19 +51,11 @@ export default async function StatsPage({ searchParams }: { searchParams: Search
   );
 
   // Link to the season recap (award winners live there now).
-  const [recapSeasons, finalWinnerId] = await Promise.all([getRecapSeasons(), getChampionTeamId(season.id)]);
+  const recapSeasons = await getRecapSeasons();
   const recapSeason = recapSeasons.find((x) => x.id === season.id);
   const state = recapSeason ? recapState(recapSeason, recapSeasons, new Date().toISOString().slice(0, 10)) : "upcoming";
-  const recapFor = (championTeamId: string | null): StatsRecapLink | null => {
-    if (state === "upcoming") return null;
-    const champ = teams.find((t) => t.id === championTeamId);
-    return {
-      href: `/seasons/${seasonSlug(season.name)}/recap`,
-      seasonName: season.name,
-      champion: champ ? { name: champ.name, color: champ.color } : null,
-      inProgress: state === "in-progress",
-    };
-  };
+  const recap: StatsRecapLink | null =
+    state === "upcoming" ? null : { href: `/seasons/${seasonSlug(season.name)}/recap` };
 
   // ---- Past season: pre-aggregated totals (imported, or saved by finalize). ----
   if (!season.is_current) {
@@ -132,7 +124,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Search
         <StatsExplorer
           seasonName={season.name}
           teams={teams}
-          recap={recapFor(finalWinnerId ?? [...championTeamIds][0] ?? null)}
+          recap={recap}
           precomputed={{ skaters, goalies }}
         />
       </div>
@@ -224,7 +216,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Search
       <StatsExplorer
         seasonName={season.name}
         teams={teams}
-        recap={recapFor(finalWinnerId)}
+        recap={recap}
         games={games}
         roster={roster}
         appearances={appearances}

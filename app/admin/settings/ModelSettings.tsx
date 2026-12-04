@@ -127,7 +127,7 @@ export function ModelSettings({
       <div className="flex flex-wrap gap-3">
         <SubmitButton
           disabled={pending}
-          className="min-h-11 px-5 bg-goal hover:bg-goal-glow text-board font-semibold tracking-[0.06em] text-[15px] rounded transition-colors disabled:opacity-50"
+          className="min-h-11 px-5 bg-ice hover:brightness-110 text-board font-bold tracking-[0.06em] text-[15px] rounded-md transition disabled:opacity-50"
         >
           SAVE
         </SubmitButton>
@@ -168,7 +168,7 @@ function TestRow({
         {busy ? "TESTING…" : label.toUpperCase()}
       </button>
       {result && !result.ok && (
-        <span role="alert" className="text-[13px] text-goal break-words">
+        <span role="alert" className="text-[13px] text-loss break-words">
           {result.error}
         </span>
       )}

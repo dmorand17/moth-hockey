@@ -13,14 +13,14 @@ def test_instructions_branch_on_whether_the_user_is_linked_to_a_player():
 
 
 def test_greeting_is_one_short_line_with_the_first_name():
-    assert greeting("Doug Morand") == "Hey Doug, Virtual Milkman here. What can I do for you?"
-    assert greeting(None) == "Hey, Virtual Milkman here. What can I do for you?"
+    assert greeting("Doug Morand") == "Hey Doug, the Milkman here. What can I do for you?"
+    assert greeting(None) == "Hey, the Milkman here. What can I do for you?"
 
 
 def test_prompt_uses_the_persona_name():
     p = build_instructions("Doug Morand", NOW, "Milk Duds")
     assert "You are Milk Duds" in p and "it is Milk Duds" in p
-    assert "You are Virtual Milkman" in build_instructions("Doug Morand", NOW)
+    assert "You are the Milkman" in build_instructions("Doug Morand", NOW)
 
 
 def test_prompt_allows_only_the_next_game_a_readback_and_a_yes():

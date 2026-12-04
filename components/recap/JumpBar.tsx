@@ -39,7 +39,7 @@ export function JumpBar({ links }: { links: { id: string; label: string }[] }) {
                   aria-current={current ? "true" : undefined}
                   // The last section can't scroll to the top, so mark the tap directly.
                   onClick={() => setActive(l.id)}
-                  className={`inline-flex items-center min-h-[44px] px-3.5 rounded-full border text-[14px] font-semibold whitespace-nowrap transition-colors ${
+                  className={`inline-flex items-center min-h-[44px] px-3.5 rounded-md border text-[14px] font-semibold whitespace-nowrap transition-colors ${
                     current ? "bg-ice text-board border-ice" : "border-rule-strong text-ink-dim hover:text-ink hover:bg-board-3"
                   }`}
                 >

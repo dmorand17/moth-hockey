@@ -14,7 +14,8 @@ const serverHash = () => "";
 
 // WAI-ARIA tabs (automatic activation). The active tab lives in the URL hash
 // (#box-score) so links and refresh keep it; every panel is server-rendered
-// and inactive ones are only hidden, so content stays crawlable.
+// and inactive ones are only hidden, so content stays crawlable. With no hash
+// the first tab is active.
 export function GameTabs({ tabs, label }: { tabs: GameTab[]; label: string }) {
   const hash = useSyncExternalStore(subscribe, readHash, serverHash);
   const active = tabs.some((t) => t.id === hash) ? hash : tabs[0].id;
@@ -63,7 +64,7 @@ export function GameTabs({ tabs, label }: { tabs: GameTab[]; label: string }) {
                 onKeyDown={(e) => onKeyDown(e, i)}
                 className={`relative flex-1 sm:flex-none shrink-0 min-h-[48px] px-2 sm:px-4 text-[15px] font-semibold whitespace-nowrap transition-colors ${
                   selected
-                    ? "text-ink after:absolute after:inset-x-3 after:bottom-0 after:h-[2px] after:bg-goal"
+                    ? "text-ink after:absolute after:inset-x-3 after:bottom-0 after:h-[2px] after:bg-ice"
                     : "text-ink-dim hover:text-ink"
                 }`}
               >

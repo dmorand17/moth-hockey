@@ -42,7 +42,7 @@ export function PriceEditor({ prices }: { prices: PriceRowView[] }) {
                 <td className="pr-5 text-right">
                   <ActionForm action={deletePrice} successToast="Price deleted">
                     <input type="hidden" name="id" value={p.id} />
-                    <SubmitButton className="text-[12px] text-ink-faint hover:text-goal" pendingLabel="…">
+                    <SubmitButton className="text-[12px] text-ink-faint hover:text-loss" pendingLabel="…">
                       Delete
                     </SubmitButton>
                   </ActionForm>
@@ -84,7 +84,7 @@ export function PriceEditor({ prices }: { prices: PriceRowView[] }) {
           Add / update price
         </SubmitButton>
       </ActionForm>
-      <p className="text-ink-faint text-[11px]">
+      <p className="text-ink-faint text-[12px]">
         Per-unit prices: tokens and characters are per single token/character (divide the per-1M rate by 1,000,000), audio
         seconds are per second (divide the per-minute rate by 60). Saving the same model, unit and date updates that row.
         Changes only affect usage recorded afterwards; stored estimates are not rewritten.

@@ -120,8 +120,8 @@ export default async function FinalizeSeasonPage({ params }: { params: Promise<{
       </div>
 
       {blockers.length > 0 && (
-        <div className="panel-bare rounded-lg p-4 border border-goal/40">
-          <div className="eyebrow text-goal mb-2">Not ready to finalize</div>
+        <div className="panel-bare rounded-lg p-4 border border-loss/40">
+          <div className="eyebrow text-loss mb-2">Not ready to finalize</div>
           <ul className="list-disc pl-5 text-[13px] text-ink-dim space-y-1">
             {blockers.map((b) => (
               <li key={b}>{b}</li>
@@ -142,7 +142,7 @@ export default async function FinalizeSeasonPage({ params }: { params: Promise<{
 
           <div>
             <div className="eyebrow">{AWARD_LABELS.champion}</div>
-            <p className="text-ink-faint text-[11px]">{AWARD_RULES.champion}</p>
+            <p className="text-ink-faint text-[12px]">{AWARD_RULES.champion}</p>
             <div className="mt-2 text-[13px] text-ink-dim">
               {champTeam ? (
                 <div className="flex flex-wrap items-center gap-2">
@@ -161,7 +161,7 @@ export default async function FinalizeSeasonPage({ params }: { params: Promise<{
             return (
               <div key={type}>
                 <div className="eyebrow">{AWARD_LABELS[type]}</div>
-                <p className="text-ink-faint text-[11px]">{AWARD_RULES[type]}</p>
+                <p className="text-ink-faint text-[12px]">{AWARD_RULES[type]}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {picks.map((pick, i) => (
                     <select key={`${type}-${i}`} name={`award_${type}`} defaultValue={pick} className={selectCls}>
@@ -182,7 +182,7 @@ export default async function FinalizeSeasonPage({ params }: { params: Promise<{
         <section className="panel p-4 sm:p-5">
           <details className="group">
             <summary className="flex items-center gap-2 cursor-pointer list-none select-none min-h-9">
-              <span className="text-ink-faint text-[10px] transition-transform duration-150 group-open:rotate-90 inline-block">
+              <span className="text-ink-faint text-[12px] transition-transform duration-150 group-open:rotate-90 inline-block">
                 ▶
               </span>
               <h2 className="font-display text-xl tracking-[0.04em] text-ink">SEASON TOTALS</h2>

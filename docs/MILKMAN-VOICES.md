@@ -2,7 +2,7 @@
 
 Voices worth trying for the Milkman on a sports site, from LiveKit Inference's
 [suggested voices](https://docs.livekit.io/agents/models/tts/) (checked December 2026). Set the TTS model and
-voice on **`/admin/ai`**. Each ID below is `model:voice`: the part before the colon is the TTS model, the part
+voice on **`/admin/settings`**. Each ID below is `model:voice`: the part before the colon is the TTS model, the part
 after it is the voice.
 
 The Milkman runs in [expressive mode](https://docs.livekit.io/agents/models/tts/expressive/): the agent adds

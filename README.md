@@ -348,6 +348,7 @@ Project docs live in [`docs/`](docs/README.md):
 - [SUPABASE.md](docs/SUPABASE.md) — Supabase CLI reference: local stack, migrations, pushing to cloud.
 - [RELEASING.md](docs/RELEASING.md) — branch model, migration pushes, and release tagging.
 - [OPERATIONS.md](docs/OPERATIONS.md) — ops runbook: refresh staging seed data, load a season.
+- [COSTS.md](docs/COSTS.md) — admin cost tracker for LiveKit/AI usage.
 - [EMAIL.md](docs/EMAIL.md) — auth email / custom SMTP setup.
 - [initial-build/PLAN.md](docs/initial-build/PLAN.md) — the master build plan and living source of truth.
 - [adr/](docs/adr/README.md) — Architecture Decision Records.

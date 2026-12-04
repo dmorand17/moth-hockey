@@ -41,6 +41,7 @@ function deps(result: ActionResult = { ok: true }) {
     undoEvent: async (input) => (calls.push({ name: "undoEvent", input }), result),
     setRunning: (r) => running.push(r),
     applyClock: (s) => clocks.push(s),
+    openLineup: () => calls.push({ name: "openLineup", input: null }),
   };
   return { d, calls, running, clocks };
 }
@@ -259,5 +260,14 @@ describe("get_game_state", () => {
     const data = (res as { data: { clock: string; home: { roster: unknown[] } } }).data;
     expect(data.clock).toBe("8:41");
     expect(data.home.roster).toHaveLength(4);
+  });
+});
+
+describe("open_lineup", () => {
+  test("opens the lineup editor and writes nothing", async () => {
+    const { d, calls } = deps();
+    const res = await runVoiceTool("open_lineup", {}, ctx(), d);
+    expect(calls).toEqual([{ name: "openLineup", input: null }]);
+    expect(res).toEqual({ ok: true, say: "Lineup is open." });
   });
 });

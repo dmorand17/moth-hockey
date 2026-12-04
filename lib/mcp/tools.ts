@@ -172,7 +172,7 @@ export async function runMcpTool(name: McpToolName, args: Args, backend: Scoring
   const picked = await pickGame(backend, args.game_id);
   if (!picked.ok) return picked.result;
   const ctx = picked.ctx;
-  const deps = { ...backend, setRunning: noRunning, applyClock: noRunning };
+  const deps = { ...backend, setRunning: noRunning, applyClock: noRunning, openLineup: () => {} };
 
   switch (name) {
     case "get_game_state":

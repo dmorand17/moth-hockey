@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -18,6 +19,7 @@ import {
 import { PENALTY_TYPES, type PenaltyType } from "@/app/score/[gameId]/penalty-types";
 import { formatClock, formatPeriod, maskClockInput } from "@/lib/format";
 import { VoiceControl } from "@/components/VoiceControl";
+import { RosterCheckIn } from "@/components/RosterCheckIn";
 import type { ActionResult } from "@/lib/action-result";
 import type { VoiceContext, VoiceDeps } from "@/lib/voice/commands";
 
@@ -71,6 +73,16 @@ type Game = {
   shootoutAwayGoals: number;
 };
 
+/** Data for the in-page lineup editor (same shape as /score/[gameId]/roster). */
+export type LineupEditor = {
+  homeRoster: { id: string; name: string; position: Position }[];
+  awayRoster: { id: string; name: string; position: Position }[];
+  addableSubs: { id: string; name: string }[];
+  initiallyChecked: string[];
+  lockedPlayerIds: string[];
+  initialSubs: { side: "home" | "away"; id: string; name: string; position: Position }[];
+};
+
 type Props = {
   game: Game;
   homeRoster: RosterPlayer[];
@@ -78,9 +90,10 @@ type Props = {
   events: EventRow[];
   /** Show push-to-talk voice scorekeeping (NEXT_PUBLIC_VOICE_SCOREKEEPER=1). */
   voiceEnabled?: boolean;
+  lineupEditor?: LineupEditor;
 };
 
-export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled = false }: Props) {
+export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled = false, lineupEditor }: Props) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
@@ -94,6 +107,7 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
     | { kind: "clock" }
     | { kind: "eventMenu"; event: EventRow }
     | { kind: "editEvent"; event: EventRow }
+    | { kind: "lineup" }
   >(null);
 
   // Local clock that ticks while running. Source of truth for display only;
@@ -268,6 +282,7 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
       undoEvent: (input) => act(() => undoEvent(input)),
       setRunning,
       applyClock: (s) => applyClockRef.current(s),
+      openLineup: () => setSheet({ kind: "lineup" }),
     };
   }, [router]);
 
@@ -307,6 +322,20 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
 
   return (
     <div className="space-y-3 pb-3">
+      <div className="flex items-center justify-between gap-3 -mt-1">
+        <Link href="/score" className="eyebrow text-[10px] text-ink-faint hover:text-ink min-h-[36px] flex items-center">
+          ← Games
+        </Link>
+        {lineupEditor && (
+          <button
+            type="button"
+            onClick={() => setSheet({ kind: "lineup" })}
+            className="eyebrow text-[10px] text-ink-faint hover:text-ice min-h-[36px] flex items-center"
+          >
+            Edit lineup →
+          </button>
+        )}
+      </div>
       {/* Sticky scoreboard */}
       <ScoreBar
         game={game}
@@ -436,13 +465,15 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
       )}
 
       {voiceEnabled && (
-        <VoiceControl
-          gameId={game.id}
-          getContext={getVoiceContext}
-          deps={voiceDeps}
-          onTalkStart={onVoiceTalkStart}
-          disabled={pending}
-        />
+        <div className={sheet?.kind === "lineup" ? "fixed inset-x-0 bottom-0 z-40 mx-auto max-w-6xl px-4 pb-[max(12px,env(safe-area-inset-bottom))] bg-board/95" : undefined}>
+          <VoiceControl
+            gameId={game.id}
+            getContext={getVoiceContext}
+            deps={voiceDeps}
+            onTalkStart={onVoiceTalkStart}
+            disabled={pending}
+          />
+        </div>
       )}
 
       {/* Events log */}
@@ -453,6 +484,20 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
         onSelect={(event) => setSheet({ kind: "eventMenu", event })}
         disabled={pending}
       />
+
+      {sheet?.kind === "lineup" && lineupEditor && (
+        <LineupSheet
+          gameId={game.id}
+          homeTeam={game.homeTeam}
+          awayTeam={game.awayTeam}
+          editor={lineupEditor}
+          onClose={() => setSheet(null)}
+          onSaved={() => {
+            setSheet(null);
+            router.refresh();
+          }}
+        />
+      )}
 
       {sheet?.kind === "goal" && (
         <GoalSheet
@@ -1047,10 +1092,12 @@ function ClockSheet({
 function Sheet({
   title,
   onCancel,
+  cancelLabel = "Cancel",
   children,
 }: {
   title: string;
   onCancel: () => void;
+  cancelLabel?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -1063,12 +1110,51 @@ function Sheet({
             onClick={onCancel}
             className="eyebrow text-[10px] text-ink-dim hover:text-ink min-h-[40px] px-3"
           >
-            Cancel
+            {cancelLabel}
           </button>
         </header>
         <div className="overflow-y-auto p-3 space-y-3">{children}</div>
       </div>
     </div>
+  );
+}
+
+function LineupSheet({
+  gameId,
+  homeTeam,
+  awayTeam,
+  editor,
+  onClose,
+  onSaved,
+}: {
+  gameId: string;
+  homeTeam: Team;
+  awayTeam: Team;
+  editor: LineupEditor;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  return (
+    <Sheet title="Edit Lineup" onCancel={onClose} cancelLabel="Back to scoring">
+      <p className="eyebrow text-[11px] text-ink-faint -mt-1">
+        Live game · clock keeps running. Check players in or out, add a sub, or create a new sub, then save.
+      </p>
+      <RosterCheckIn
+        gameId={gameId}
+        homeTeam={homeTeam}
+        awayTeam={awayTeam}
+        homeRoster={editor.homeRoster}
+        awayRoster={editor.awayRoster}
+        addableSubs={editor.addableSubs}
+        mode="update"
+        initiallyChecked={editor.initiallyChecked}
+        lockedPlayerIds={editor.lockedPlayerIds}
+        initialSubs={editor.initialSubs}
+        onSuccess={onSaved}
+      />
+      {/* Room for the pinned hold-to-talk bar while the sheet is open. */}
+      <div className="h-24" aria-hidden />
+    </Sheet>
   );
 }
 

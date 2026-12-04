@@ -28,17 +28,18 @@ export function buildInstructions(state: GameState | null): string {
     - Pass player and team references exactly as spoken. Never invent or guess an id,
       a player, or a team. The app matches names and numbers.
     - After a successful write (goal, penalty, period, clock, undo) the runtime already
-      speaks one word (Logged, Started, Stopped, Done, or Undone). Do not add a read-back
+      speaks one word (Logged, Started, Stopped, Done, Undone, or Opened). Do not add a read-back
       or a second sentence. The scorekeeper screen shows the details.
     - If a tool result has "ask", speak exactly that question. Nothing was recorded. Use
       the next answer to call the same tool again with all the details.
     - If a tool result has "error", say it in one short sentence.
     - For questions such as the score, call get_game_state and answer in one short sentence.
+    - For "set lineup", "open lineup", or "lineup", call open_lineup. That only opens the editor; you do not change the lineup yourself.
     - Speak plain text only. No lists or markdown.
-    - If the request is not a scorekeeping command, say "Say a goal, penalty, or clock command."
+    - If the request is not a scorekeeping command, say "Say a goal, penalty, clock, or lineup command."
     - Examples: "Goal Blue twelve, assists seven and twenty-two". "Penalty Yellow nine,
       tripping, Avenia shot, saved". "Start the period". "Stop the clock". "Set the clock to ten oh two". "End of period".
-      "Undo that".
+      "Undo that". "Set lineup" or "open lineup".
 
     ${game}
   `;

@@ -101,8 +101,14 @@ button (or hold Space on a keyboard), say one event, and release. The agent reco
 
 Things you can say: "Goal Blue twelve, assists seven and twenty-two", "Penalty Yellow nine, tripping,
 Avenia shot, saved", "Start the period", "Stop the clock", "Resume the clock", "End of period",
-"Undo that". If a name or number matches more than one player, the agent asks which one, and nothing
-is written until you answer.
+"Undo that", "Set lineup" (or "open lineup"). If a name or number matches more than one player, the
+agent asks which one, and nothing is written until you answer.
+
+"Set lineup" opens the lineup editor as a panel on the live scoring page so the clock and the
+push-to-talk session stay up. You can check players in or out, add a sub, or create a new sub there,
+then save or tap Back to scoring. The agent only opens the screen; it does not change the lineup
+itself. The same panel is also behind the Edit lineup control. `/score/[gameId]/roster` remains
+available as a full page (for example when editing a final game).
 
 How it fits together:
 
@@ -125,8 +131,8 @@ How it fits together:
 - A short synthesized chirp plays when the mic opens, and a softer lower one when it closes
   (Web Audio, not a trademarked sample). A Chirp on/off control is saved in `localStorage`.
   The chirp plays while the published mic is muted, with a short delay before unmute.
-- After a successful write the agent speaks one word (Logged, Started, Stopped, Done, or
-  Undone). Questions and errors are spoken in full. The on-screen caption and event list
+- After a successful write the agent speaks one word (Logged, Started, Stopped, Done,
+  Undone, or Opened). Questions and errors are spoken in full. The on-screen caption and event list
   still show the details.
 
 ### Setup
@@ -151,7 +157,7 @@ built with [`mcp-handler`](https://github.com/vercel/mcp-handler)). An AI client
 Cursor can use it to score a live game.
 
 Tools: `list_games`, `select_game`, `get_game_state`, `record_goal`, `record_penalty`,
-`start_period`, `advance_period`, `pause_clock`, `resume_clock`, `undo_last_event`.
+`start_period`, `advance_period`, `pause_clock`, `resume_clock`, `set_clock`, `undo_last_event`, `open_lineup`.
 
 - Players are matched by number or name with the same code as voice (`lib/voice/resolve.ts`), and
   ambiguous matches come back as a question instead of a write.

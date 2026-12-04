@@ -73,6 +73,8 @@ export type VoiceDeps = {
   setRunning: (running: boolean) => void;
   /** Sets the scorekeeper's clock without changing whether it runs. */
   applyClock: (clockSeconds: number) => void;
+  /** Open the lineup editor in this tab. Does not write data. */
+  openLineup: () => void;
 };
 
 const PERIOD_WORDS = ["", "first period", "second period", "third period", "overtime", "shootout"];
@@ -351,6 +353,10 @@ export async function runVoiceTool(
       const res = await deps.undoEvent({ gameId: ctx.gameId, eventId: last.id });
       return res.ok ? { ok: true, say: `Removed ${describeEvent(ctx, last)}.` } : fail(res);
     }
+
+    case "open_lineup":
+      deps.openLineup();
+      return { ok: true, say: "Lineup is open." };
   }
 }
 

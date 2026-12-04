@@ -30,6 +30,9 @@ type Props = {
   lockedPlayerIds?: string[];
   // After-success redirect (e.g. back to /score/[gameId]). Defaults to refresh.
   redirectTo?: string;
+  // Called after a successful save. When set, skip the redirect so a parent
+  // panel can close itself (it should refresh if the lineup should reload).
+  onSuccess?: () => void;
   // Subs a captain/admin lined up before the game (game_subs). They start
   // added and checked; the scorekeeper can still uncheck them.
   initialSubs?: { side: "home" | "away"; id: string; name: string; position: Position }[];
@@ -48,6 +51,7 @@ export function RosterCheckIn({
   initiallyChecked,
   lockedPlayerIds,
   redirectTo,
+  onSuccess,
   initialSubs = [],
 }: Props) {
   const locked = useMemo(() => new Set(lockedPlayerIds ?? []), [lockedPlayerIds]);
@@ -174,7 +178,9 @@ export function RosterCheckIn({
         return;
       }
       toast.success(res.message ?? "Saved");
-      if (redirectTo) {
+      if (onSuccess) {
+        onSuccess();
+      } else if (redirectTo) {
         router.push(redirectTo);
       } else {
         router.refresh();

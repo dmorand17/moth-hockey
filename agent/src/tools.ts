@@ -25,6 +25,7 @@ export const WRITE_ACK: Record<string, string> = {
   set_clock: 'Done.',
   advance_period: 'Done.',
   undo_last_event: 'Undone.',
+  open_lineup: 'Opened.',
 };
 
 type ToolJson = { ok?: boolean; say?: string; ask?: string; error?: string };
@@ -150,6 +151,13 @@ export function createTools(call: ToolCaller) {
         'Delete the most recent goal or penalty, for "undo", "scratch that", or "delete that". Adjusts the score.',
       parameters: noArgs,
       execute: exec(call, 'undo_last_event', WRITE_ACK.undo_last_event),
+    }),
+    llm.tool({
+      name: 'open_lineup',
+      description:
+        'Open the lineup editor on the scorekeeper screen so they can check players in or out, add a sub, or create a new sub. Does not change any data itself. Use for "set lineup", "open lineup", or "lineup".',
+      parameters: noArgs,
+      execute: exec(call, 'open_lineup', WRITE_ACK.open_lineup),
     }),
   ];
 }

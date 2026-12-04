@@ -158,6 +158,12 @@ async function LiveView({ game }: { game: GameRow }) {
   type AppRow = {
     team_id: string;
     is_sub: boolean;
+    position: Position | null;
+    player: { id: string; first_name: string; last_name: string };
+  };
+  type SeasonRow = {
+    team_id: string;
+    position: Position;
     player: { id: string; first_name: string; last_name: string };
   };
   type EventRow = {
@@ -179,10 +185,12 @@ async function LiveView({ game }: { game: GameRow }) {
     { data: apps, error: appsErr },
     { data: tps, error: tpsErr },
     { data: evRaw, error: evErr },
+    { data: seasonRaw, error: seasonErr },
+    { data: allPlayers, error: allErr },
   ] = await Promise.all([
     supabase
       .from("game_appearances")
-      .select("team_id, is_sub, player:player_id(id, first_name, last_name)")
+      .select("team_id, is_sub, position, player:player_id(id, first_name, last_name)")
       .eq("game_id", game.id),
     supabase
       .from("team_players")
@@ -202,10 +210,18 @@ async function LiveView({ game }: { game: GameRow }) {
       .order("period", { ascending: false })
       .order("clock_seconds", { ascending: true })
       .order("created_at", { ascending: false }),
+    supabase
+      .from("team_players")
+      .select("team_id, position, player:player_id(id, first_name, last_name)")
+      .eq("season_id", game.season_id)
+      .in("team_id", [game.home_team_id, game.away_team_id]),
+    supabase.from("players").select("id, first_name, last_name").order("last_name"),
   ]);
   if (appsErr) throw appsErr;
   if (tpsErr) throw tpsErr;
   if (evErr) throw evErr;
+  if (seasonErr) throw seasonErr;
+  if (allErr) throw allErr;
 
   const aRows = (apps ?? []) as unknown as AppRow[];
   const evRows = (evRaw ?? []) as unknown as EventRow[];
@@ -233,6 +249,70 @@ async function LiveView({ game }: { game: GameRow }) {
   const homeRoster = buildRoster(game.home_team_id);
   const awayRoster = buildRoster(game.away_team_id);
 
+  const sRows = (seasonRaw ?? []) as unknown as SeasonRow[];
+  const initiallyChecked = aRows.map((a) => a.player.id);
+  const lockedPlayerIds = [
+    ...new Set(
+      evRows.flatMap((e) =>
+        [e.scorer?.id, e.assist1?.id, e.assist2?.id, e.shooter?.id].filter((id): id is string => !!id),
+      ),
+    ),
+  ];
+  const subPlayerIds = aRows.filter((a) => a.is_sub).map((a) => a.player.id);
+  const subRosterPositions = new Map<string, Position>();
+  if (subPlayerIds.length > 0) {
+    const { data: subTp, error: subTpErr } = await supabase
+      .from("team_players")
+      .select("player_id, position")
+      .eq("season_id", game.season_id)
+      .in("player_id", subPlayerIds);
+    if (subTpErr) throw subTpErr;
+    for (const row of (subTp ?? []) as { player_id: string; position: Position }[]) {
+      subRosterPositions.set(row.player_id, row.position);
+    }
+  }
+  const buildLineupTeam = (teamId: string) => {
+    const seasonRoster = sRows
+      .filter((r) => r.team_id === teamId)
+      .map((r) => {
+        const app = aRows.find((a) => a.player.id === r.player.id);
+        return {
+          id: r.player.id,
+          name: `${r.player.first_name} ${r.player.last_name}`,
+          position: (app?.position ?? r.position) as Position,
+        };
+      });
+    const seasonIds = new Set(seasonRoster.map((p) => p.id));
+    const initialSubs = aRows
+      .filter((a) => a.team_id === teamId && a.is_sub && !seasonIds.has(a.player.id))
+      .map((a) => ({
+        side: (teamId === game.home_team_id ? "home" : "away") as "home" | "away",
+        id: a.player.id,
+        name: `${a.player.first_name} ${a.player.last_name}`,
+        position: (a.position ?? subRosterPositions.get(a.player.id) ?? "forward") as Position,
+      }));
+    return { seasonRoster, initialSubs };
+  };
+  const homeLineup = buildLineupTeam(game.home_team_id);
+  const awayLineup = buildLineupTeam(game.away_team_id);
+  const inLineup = new Set([
+    ...homeLineup.seasonRoster.map((p) => p.id),
+    ...awayLineup.seasonRoster.map((p) => p.id),
+    ...homeLineup.initialSubs.map((s) => s.id),
+    ...awayLineup.initialSubs.map((s) => s.id),
+  ]);
+  const addableSubs = (allPlayers ?? [])
+    .filter((p) => !inLineup.has(p.id))
+    .map((p) => ({ id: p.id, name: `${p.first_name} ${p.last_name}` }));
+  const lineupEditor = {
+    homeRoster: homeLineup.seasonRoster,
+    awayRoster: awayLineup.seasonRoster,
+    addableSubs,
+    initiallyChecked,
+    lockedPlayerIds,
+    initialSubs: [...homeLineup.initialSubs, ...awayLineup.initialSubs],
+  };
+
   const events = evRows.map((e) => ({
     id: e.id,
     type: e.type,
@@ -255,17 +335,6 @@ async function LiveView({ game }: { game: GameRow }) {
   return (
     <div className="space-y-2">
       <HideChrome />
-      <div className="flex items-center justify-between gap-3 -mt-1">
-        <Link href="/score" className="eyebrow text-[10px] text-ink-faint hover:text-ink min-h-[36px] flex items-center">
-          ← Games
-        </Link>
-        <Link
-          href={`/score/${game.id}/roster`}
-          className="eyebrow text-[10px] text-ink-faint hover:text-ice min-h-[36px] flex items-center"
-        >
-          Edit lineup →
-        </Link>
-      </div>
       <InstallHint />
       <LiveScoring
         game={{
@@ -283,6 +352,7 @@ async function LiveView({ game }: { game: GameRow }) {
         awayRoster={awayRoster}
         events={events}
         voiceEnabled={voiceFlagOn()}
+        lineupEditor={lineupEditor}
       />
     </div>
   );

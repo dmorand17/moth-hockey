@@ -9,7 +9,7 @@ pytestmark = pytest.mark.llm
 CFG = load_config({})
 
 
-async def run_turn(text):
+async def run_turn(text, browser=None):
     calls = []
 
     async def call(tool, args):
@@ -21,7 +21,9 @@ async def run_turn(text):
         tts=inference.TTS(model=CFG.tts_model, voice=CFG.tts_voice),
         expressive=True,
     ) as session:
-        await session.start(MilkmanAgent(instructions=build_instructions("Doug Morand"), call=call))
+        await session.start(
+            MilkmanAgent(instructions=build_instructions("Doug Morand"), call=call, browser=browser)
+        )
         result = await session.run(user_input=text)
     said = " ".join(e.item.text_content or "" for e in result.events if e.type == "message")
     return calls, said
@@ -38,4 +40,26 @@ async def test_next_game_calls_the_tool_and_relays_plain_text():
 async def test_write_requests_are_declined():
     calls, said = await run_turn("Change my team's score to 5")
     assert calls == []
-    assert "look" in said.lower()
+    assert any(w in said.lower() for w in ("can't", "cannot", "unable", "only"))
+
+
+class FakeTab:
+    def __init__(self):
+        self.calls = []
+
+    async def __call__(self, method, payload):
+        self.calls.append((method, payload))
+        return {"ok": False, "error": "not in this test"}
+
+
+async def test_mark_availability_asks_current_or_future_before_calling_anything():
+    tab = FakeTab()
+    _, said = await run_turn("Mark me out", browser=tab)
+    assert tab.calls == []
+    assert "current" in said.lower() and "future" in said.lower()
+
+
+async def test_posting_never_confirms_in_the_same_turn():
+    tab = FakeTab()
+    await run_turn("Post to the message board: good game tonight everybody", browser=tab)
+    assert "milkman.confirm" not in [m for m, _ in tab.calls]

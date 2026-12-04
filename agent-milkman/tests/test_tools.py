@@ -64,7 +64,10 @@ def test_tool_names_match_the_apps_tool_names():
     names = sorted(re.findall(r'"([a-z_]+)"', block))
     assert sorted(TOOL_DEFS) == names
     agent = MilkmanAgent(instructions="", call=None)
-    assert sorted(t.info.name for t in agent.tools) == names
+    # The lookups match the app's read-only tools; the rest act through the browser tab (rpc.py).
+    assert sorted(t.info.name for t in agent.tools) == sorted(
+        [*names, "show_page", "mark_availability", "post_to_board", "confirm_action", "cancel_action"]
+    )
 
 
 def test_schemas_keep_the_typescript_limits():

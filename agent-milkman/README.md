@@ -1,13 +1,13 @@
 # The Milkman agent
 
-Read-only voice Q&A agent for the MOTH site, built with
+Voice agent for the MOTH site (league Q&A, plus mark-out and board posts via the open tab), built with
 [LiveKit Agents for Python](https://docs.livekit.io/agents/) (uv project, Python 3.13). Separate project, outside the
 Next.js build. Full design, cost controls and deploy steps: [`docs/MILKMAN.md`](../docs/MILKMAN.md).
 
 The app's `/api/milkman/token` route (signed-in users only) dispatches this agent by name (`milkman`)
 into a fresh room. The agent greets, listens with speech-to-text turn detection, and answers with tools
 (`src/milkman/tools.py`) that call the app's read-only `/api/milkman/tools/<name>` routes with a signed pass from
-the dispatch metadata. It has no database key and no app secrets. It leaves after 60 s idle or 4 min total.
+the dispatch metadata. It has no database key and no app secrets. It leaves after 60 s idle or 4 min total. It can also ask the person's open tab, over LiveKit RPC (`src/milkman/rpc.py`), to open a page or to prepare a write (mark out, post to the board) that the tab runs as the signed-in user after a spoken yes heard by speech-to-text (`ConfirmGate`). It never writes itself.
 
 ## Configuration
 
@@ -22,6 +22,7 @@ the dispatch metadata. It has no database key and no app secrets. It leaves afte
 | `MILKMAN_MAX_SECONDS` | `240` | Hard cap per session. |
 | `MILKMAN_TOOL_TIMEOUT_MS` | `8000` | Timeout for each data-route call. |
 | `USAGE_INGEST_URL` / `USAGE_INGEST_TOKEN` | | Cost tracker ([`docs/COSTS.md`](../docs/COSTS.md)). Usage is reported only when both are set. |
+| `MILKMAN_PERSONA_NAME` | `Junior Milkman` | What the assistant calls itself in the greeting and prompt. Ideas: Half & Half, Milk Duds, Skim, Cream of the Crop. |
 
 ## Local development
 

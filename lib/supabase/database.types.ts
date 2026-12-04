@@ -590,6 +590,40 @@ export type Database = {
           },
         ]
       }
+      milkman_settings: {
+        Row: {
+          id: number
+          llm_model: string | null
+          stt_language: string | null
+          stt_model: string | null
+          tts_model: string | null
+          tts_voice: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: number
+          llm_model?: string | null
+          stt_language?: string | null
+          stt_model?: string | null
+          tts_model?: string | null
+          tts_voice?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: number
+          llm_model?: string | null
+          stt_language?: string | null
+          stt_model?: string | null
+          tts_model?: string | null
+          tts_voice?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       player_awards: {
         Row: {
           award_type: string

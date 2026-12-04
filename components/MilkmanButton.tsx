@@ -9,7 +9,8 @@
 //       https://docs.livekit.io/reference/components/react/component/barvisualizer/
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Room, RoomEvent } from "livekit-client";
+import { useRouter } from "next/navigation";
+import { Room, RoomEvent, type RpcInvocationData } from "livekit-client";
 import {
   BarVisualizer,
   RoomAudioRenderer,
@@ -18,6 +19,10 @@ import {
   useVoiceAssistant,
 } from "@livekit/components-react";
 import { MILKMAN_IDLE_MS, MILKMAN_MAX_MS } from "@/lib/milkman/config";
+import { createMilkmanRpc } from "@/lib/milkman/rpc-handlers";
+import { listMyUpcomingGames, preflightBoardPost } from "@/app/milkman-actions";
+import { setAvailability } from "@/app/account/actions";
+import { createPost } from "@/app/post-actions";
 import "./milkman.css";
 
 type Status = "idle" | "connecting" | "live" | "error";
@@ -26,6 +31,8 @@ export function MilkmanButton() {
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
   const [room, setRoom] = useState<Room | null>(null);
+  const [pendingLabel, setPendingLabel] = useState<string | null>(null);
+  const router = useRouter();
   const roomRef = useRef<Room | null>(null);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const capTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -41,6 +48,7 @@ export function MilkmanButton() {
     const current = roomRef.current;
     roomRef.current = null;
     setRoom(null);
+    setPendingLabel(null);
     setStatus("idle");
     if (current) await current.disconnect();
   }, []);
@@ -74,6 +82,26 @@ export function MilkmanButton() {
         if (speakers.length > 0) bumpIdle();
       });
 
+      // The agent asks this tab to open pages and, after a spoken yes, to run the
+      // person's own actions (mark in or out, post). Only the agent may call these.
+      const rpc = createMilkmanRpc({
+        navigate: (path) => router.push(path),
+        refresh: () => router.refresh(),
+        listGames: listMyUpcomingGames,
+        preflightPost: preflightBoardPost,
+        setAvailability: (gameId, status) => setAvailability({ gameId, status }),
+        post: (text) => createPost({ body: text, gameId: null }),
+        onPending: setPendingLabel,
+      });
+      for (const method of rpc.methods) {
+        next.registerRpcMethod(method, async (data: RpcInvocationData) => {
+          const caller = next.remoteParticipants.get(data.callerIdentity);
+          if (!caller?.isAgent) return JSON.stringify({ ok: false, error: "Not allowed." });
+          bumpIdle();
+          return JSON.stringify(await rpc.handle(method, data.payload));
+        });
+      }
+
       await next.connect(body.serverUrl, body.token);
       await next.startAudio();
       await next.localParticipant.setMicrophoneEnabled(true);
@@ -87,7 +115,7 @@ export function MilkmanButton() {
       setError(e instanceof Error ? e.message : "Couldn't start the Milkman.");
       setStatus("error");
     }
-  }, [bumpIdle, leave]);
+  }, [bumpIdle, leave, router]);
 
   useEffect(() => () => void leave(), [leave]);
 
@@ -96,7 +124,7 @@ export function MilkmanButton() {
       {room && status === "live" ? (
         <RoomContext.Provider value={room}>
           <RoomAudioRenderer />
-          <MilkmanPanel onLeave={() => void leave()} />
+          <MilkmanPanel onLeave={() => void leave()} pending={pendingLabel} />
         </RoomContext.Provider>
       ) : (
         <div className="flex flex-col items-end gap-2">
@@ -124,7 +152,7 @@ export function MilkmanButton() {
   );
 }
 
-function MilkmanPanel({ onLeave }: { onLeave: () => void }) {
+function MilkmanPanel({ onLeave, pending }: { onLeave: () => void; pending: string | null }) {
   const { state, audioTrack, agentTranscriptions } = useVoiceAssistant();
   const caption = agentTranscriptions[agentTranscriptions.length - 1]?.text?.trim() ?? "";
   const label =
@@ -151,9 +179,14 @@ function MilkmanPanel({ onLeave }: { onLeave: () => void }) {
       <div className="flex items-center gap-3">
         <BarVisualizer state={state} trackRef={audioTrack} barCount={5} options={{ minHeight: 15, maxHeight: 100 }} className="milkman-meter shrink-0" aria-hidden />
         <p aria-live="polite" className="text-[14px] text-ink min-h-[40px] flex-1">
-          {caption || <span className="text-ink-faint">Try “when is my next game?”</span>}
+          {caption || <span className="text-ink-faint">Try “check the standings” or “mark me out”</span>}
         </p>
       </div>
+      {pending && (
+        <p role="status" className="text-[12px] text-ice border-t border-rule pt-2 break-words">
+          Waiting for your “yes”: {pending}
+        </p>
+      )}
     </div>
   );
 }

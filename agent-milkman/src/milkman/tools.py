@@ -1,9 +1,11 @@
 """The Milkman's function tools.
 
-Each one is a read-only call to the app's /api/milkman/tools/<name> route,
+The lookups are read-only calls to the app's /api/milkman/tools/<name> route,
 authenticated with the signed pass from the dispatch metadata. The agent holds
 no database key or app secret. The tool names and fields must match TOOL_NAMES /
-ToolArgs in lib/milkman/tools.ts.
+ToolArgs in lib/milkman/tools.ts. A second group (show_page, mark_availability,
+post_to_board, confirm_action, cancel_action) asks the person's open browser tab
+to act over RPC (see rpc.py); the agent itself never writes.
 """
 
 import logging
@@ -13,6 +15,8 @@ from typing import Annotated, Any, Literal, Protocol
 import httpx
 from livekit.agents import Agent, RunContext, function_tool
 from pydantic import Field
+
+from . import rpc
 
 logger = logging.getLogger("milkman")
 
@@ -86,9 +90,18 @@ Season = Annotated[
 
 
 class MilkmanAgent(Agent):
-    def __init__(self, *, instructions: str, call: ToolCaller | None) -> None:
+    def __init__(
+        self,
+        *,
+        instructions: str,
+        call: ToolCaller | None,
+        browser: rpc.BrowserCall | None = None,
+        gate: rpc.ConfirmGate | None = None,
+    ) -> None:
         super().__init__(instructions=instructions)
         self._call = call
+        self._browser = browser
+        self._gate = gate or rpc.ConfirmGate()
 
     async def _run(self, tool: str, **args: Any) -> str:
         # Drop nulls so the route sees only what was said.
@@ -154,3 +167,76 @@ class MilkmanAgent(Agent):
     async def current_season(self, ctx: RunContext) -> str:
         """The name of the current season."""
         return await self._run("current_season")
+
+    # Tools that act through the person's open browser tab (see rpc.py).
+
+    def _tab(self) -> rpc.BrowserCall:
+        if self._browser is not None:
+            return self._browser
+
+        async def unavailable(method: str, payload: dict[str, Any]) -> dict[str, Any]:
+            return rpc.UNREACHABLE
+
+        return unavailable
+
+    @function_tool(name="show_page")
+    async def show_page(
+        self, ctx: RunContext, page: Literal["standings", "schedule", "stats", "board"]
+    ) -> str:
+        """Open a page in the person's browser tab. Use it when they ask to check, see, show, pull up, or
+        open the standings, the schedule, stats, or the message board."""
+        return await rpc.show_page(self._tab(), page)
+
+    @function_tool(name="mark_availability")
+    async def mark_availability(
+        self,
+        ctx: RunContext,
+        status: Annotated[Literal["in", "out"], Field(description='"in" or "out", as they said it.')],
+        game: Annotated[
+            Literal["current", "future"],
+            Field(
+                description=(
+                    '"current" is the next game on their Account page (the IN/OUT toggle game). '
+                    '"future" is any later game.'
+                )
+            ),
+        ],
+        when: Annotated[
+            str | None,
+            Field(
+                description='For a future game, as spoken: "next week", "December 17", "Thursday", '
+                '"the Giants game". Null if they did not say.'
+            ),
+        ],
+    ) -> str:
+        """Start marking the signed-in person in or out of a game. Only call it after you know whether they
+        want in or out, and whether they mean the current game (the next game on their Account page) or a
+        future game. It does NOT change anything yet: it returns a read-back to confirm."""
+        return await rpc.mark_availability(self._tab(), self._gate, status, game, when)
+
+    @function_tool(name="post_to_board")
+    async def post_to_board(
+        self,
+        ctx: RunContext,
+        message: Annotated[
+            str,
+            Field(
+                description="The message, exactly as the person dictated it, with only punctuation tidied."
+            ),
+        ],
+    ) -> str:
+        """Start posting a message to the league message board as the signed-in person. Pass their words as
+        dictated. It does NOT post yet: it returns the message to read back and confirm."""
+        return await rpc.post_to_board(self._tab(), self._gate, message)
+
+    @function_tool(name="confirm_action")
+    async def confirm_action(self, ctx: RunContext) -> str:
+        """Run the mark-in/out or board post that was just read back. Call it ONLY right after the person
+        clearly said yes to that read-back, and never in the same turn as mark_availability or
+        post_to_board."""
+        return await rpc.confirm_action(self._tab(), self._gate)
+
+    @function_tool(name="cancel_action")
+    async def cancel_action(self, ctx: RunContext) -> str:
+        """Drop the pending mark-out or board post when the person says no, cancel, or never mind."""
+        return await rpc.cancel_action(self._tab(), self._gate)

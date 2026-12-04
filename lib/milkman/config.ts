@@ -58,4 +58,12 @@ export type MilkmanMetadata = {
   playerName: string | null;
   toolPass: string;
   toolsUrl: string;
+  /** Allowlisted models for this session (env defaults if unset in admin). */
+  models: {
+    stt: string;
+    sttLanguage: string;
+    llm: string;
+    tts: string;
+    ttsVoice: string;
+  };
 };

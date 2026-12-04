@@ -439,7 +439,7 @@ async function markIn(ctx: VoiceContext, args: Record<string, unknown>, deps: Vo
   return { ok: false, ask: `${titleCase(ref)} isn't on ${where} roster. Add them as a sub?` };
 }
 
-const POSITION_WORDS: Record<string, LineupPosition> = {
+export const POSITION_WORDS: Record<string, LineupPosition> = {
   forward: "forward",
   defense: "defense",
   defence: "defense",
@@ -448,9 +448,9 @@ const POSITION_WORDS: Record<string, LineupPosition> = {
   goal: "goalie",
   goaltender: "goalie",
 };
-const IN_POSITION: Record<LineupPosition, string> = { forward: "at forward", defense: "on defense", goalie: "in goal" };
+export const IN_POSITION: Record<LineupPosition, string> = { forward: "at forward", defense: "on defense", goalie: "in goal" };
 
-const titleCase = (s: string) =>
+export const titleCase = (s: string) =>
   s
     .trim()
     .split(/\s+/)

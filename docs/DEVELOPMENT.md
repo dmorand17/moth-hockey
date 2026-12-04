@@ -1,136 +1,174 @@
 # Development
 
-Day-to-day workflow for working in this repo. For *running and signing in*
-locally, see [`LOCAL-TESTING.md`](./LOCAL-TESTING.md); for the release process
-(branch model, staging → main, tagging), see [`RELEASING.md`](./RELEASING.md);
-for the initial Vercel + Supabase setup, see
-[`initial-build/DEPLOY.md`](./initial-build/DEPLOY.md).
+How to work in this repo day to day: commands, the database loop, and the conventions to follow. Read it before your first change.
+
+Related docs:
+
+- [`LOCAL-TESTING.md`](./LOCAL-TESTING.md): run the app locally and sign in as a test user.
+- [`SUPABASE.md`](./SUPABASE.md): Supabase CLI reference and pushing migrations to the cloud.
+- [`RELEASING.md`](./RELEASING.md): the branch model, staging → main, and release tags.
+- [`initial-build/DEPLOY.md`](./initial-build/DEPLOY.md): first-time Vercel and Supabase setup.
 
 ## Prerequisites
 
-- [bun](https://bun.sh) — package manager + runtime
-- Supabase CLI — commands below use `bunx supabase` (fetches the CLI on demand);
-  `brew install supabase/tap/supabase` also works
-- Docker running (the local Supabase stack runs in containers)
+- [bun](https://bun.sh): package manager and runtime. Use `bun add` / `bun install`, never npm or yarn.
+- [just](https://github.com/casey/just): runs the recipes in the [`justfile`](../justfile).
+- Supabase CLI: the recipes run it with `bunx supabase`, which fetches it on demand. `brew install supabase/tap/supabase` also works.
+- Docker, running. The local Supabase stack runs in containers.
 
-## App commands
+## Set up a fresh clone
+
+1. Install dependencies.
+
+   ```bash
+   just install
+   ```
+
+2. Start the local database.
+
+   ```bash
+   just db-start
+   ```
+
+3. Create your env file and fill in the "App" section. `just db-status` prints the local URL, publishable key and secret key.
+
+   ```bash
+   cp .env.example .env.local
+   ```
+
+4. Start the dev server at http://127.0.0.1:3001.
+
+   ```bash
+   just dev
+   ```
+
+To sign in, follow [`LOCAL-TESTING.md`](./LOCAL-TESTING.md).
+
+## Everyday commands
+
+Run `just` to list every recipe.
+
+| Task | Command | Runs |
+| --- | --- | --- |
+| Dev server on :3001 | `just dev` | `bun dev` |
+| Dev server reachable from your phone on Wi-Fi | `just dev-lan` | `scripts/dev-lan.sh` |
+| Lint and unit tests | `just check` | `bun run lint` + `bun run test` |
+| Unit tests only | `just test` | `bun test lib` |
+| Production build | `just build` | `bun run build` |
+| Serve the production build | `just start` | `bun start` |
+| Start / stop the local database | `just db-start` / `just db-stop` | `bunx supabase start` / `stop` |
+| Print local URLs, ports and keys | `just db-status` | `bunx supabase status` |
+| Reapply migrations and reseed | `just db-reset` | `bunx supabase db reset` |
+| Regenerate DB types | `just db-types` | see [Regenerate the DB types](#regenerate-the-db-types) |
+| Reseed the current season with sample data | `just seed-sample 4` | `scripts/local/seed-sample.sh` |
+| Push migrations to staging or prod | `just db-push staging` | `scripts/supabase-push.sh` |
+| Add a Vercel env var | `just vercel-env NAME staging` | see [Add a Vercel env var](#add-a-vercel-env-var) |
+
+Unit tests cover only the pure, database-free modules in `lib/`. Check UI and database behavior in the browser against the local stack.
+
+The voice agents have their own recipes (`dev-scorekeeper`, `test-milkman`, and so on). See [`MILKMAN.md`](./MILKMAN.md) and `agent/README.md`.
+
+`package.json` lists `sharp` and `unrs-resolver` under both `trustedDependencies` and `ignoreScripts`. Keep that arrangement when you change dependencies.
+
+## Local database
+
+The local stack runs Postgres, Auth, Studio and Mailpit.
+
+| Service | Address |
+| --- | --- |
+| API | http://127.0.0.1:54321 |
+| Postgres | `postgresql://postgres:postgres@127.0.0.1:54322/postgres` |
+| Studio (database UI) | http://127.0.0.1:54323 |
+| Mailpit (catches outgoing email) | http://127.0.0.1:54324 |
+
+### Reset the local database
 
 ```bash
-bun install
-bun dev          # Next.js dev server → http://127.0.0.1:3001
-bun run build    # production build
-bun start        # serve the production build
-bun run lint     # ESLint (flat config, eslint.config.mjs)
-bun run test     # bun test over lib/ (pure modules)
-bun run dev:lan  # dev server reachable from other devices on your Wi-Fi (scripts/dev-lan.sh)
+just db-reset
 ```
 
-The [`justfile`](../justfile) wraps these and the Supabase commands below
-(`just dev`, `just check`, `just db-reset`, `just seed-sample 4`, …) — run `just` to list them.
+This reruns every migration, then `supabase/seed.sql`. You lose any local data.
 
-`package.json` lists `sharp` and `unrs-resolver` under `trustedDependencies` /
-`ignoreScripts` — preserve that when changing dependencies. Use `bun add` /
-`bun install`, not npm/yarn.
+### Seed data
 
-## Local Supabase
+`supabase/seed.sql` runs on every reset. It creates a season, teams, players, games, and three dev users: `admin@moth.test`, `scorekeeper@moth.test` and `player@moth.test`. See [`LOCAL-TESTING.md`](./LOCAL-TESTING.md) for details.
+
+To replace the current season with a generated one:
 
 ```bash
-bunx supabase start   # boot Postgres/Auth/Studio/Mailpit (first run pulls images)
-bunx supabase status  # print URLs, ports, and keys
-bunx supabase stop    # shut the stack down
+just seed-sample 4             # 4 teams, no byes
+just seed-sample 5             # 5 teams, with byes
+just seed-sample 5 --complete  # every week and the playoffs already played
 ```
 
-Studio (DB UI) is at `:54323`, Mailpit (catches outgoing email) at `:54324`.
-Connection string for `psql`: `postgresql://postgres:postgres@127.0.0.1:54322/postgres`.
+## Add a migration
 
-## Migrations workflow
+Migrations live in `supabase/migrations/` as `NNNN_name.sql`. They run in number order.
 
-Migrations live in `supabase/migrations/` as `NNNN_name.sql`, applied in order.
+1. Create the next-numbered file by hand, for example `supabase/migrations/0037_add_something.sql`. (`just db-migration add_something` also works, but it makes a timestamped file; rename it to the next number.)
+2. Write plain SQL.
+3. Apply it locally.
 
-**Create a migration** — add the next-numbered file, write plain SQL:
+   ```bash
+   just db-reset
+   ```
 
-```bash
-# either let the CLI scaffold a timestamped file:
-bunx supabase migration new add_something
-# or follow the existing 000N_name.sql convention by hand
-```
+4. Regenerate the types and commit them with the migration.
 
-**Apply locally** — the simplest loop is a full reset (re-runs every migration,
-then `seed.sql`):
+   ```bash
+   just db-types
+   ```
 
-```bash
-bunx supabase db reset
-```
+5. Add a row for the migration to [`DATABASE.md`](./DATABASE.md), and update its table, RLS and function sections.
+6. Before the code that needs it merges, push the migration to the cloud project. See [`SUPABASE.md`](./SUPABASE.md#pushing-migrations-to-a-cloud-project).
 
-**Capture changes made in Studio** into a migration file:
+If you changed the schema in Studio instead, capture it as a migration file:
 
 ```bash
 bunx supabase db diff -f my_change
 ```
 
-**Push to a linked cloud project:** `bunx supabase db push` (see DEPLOY.md).
+**Enum gotcha.** Postgres won't let you use a new enum value in the same transaction that adds it. Put `alter type … add value` in its own migration, before any migration that uses the value (see `0003_user_role_enum.sql`). Creating a brand-new enum type and using it in the same migration is fine (see `0009`).
 
-> **Enum gotcha:** Postgres rejects using a new enum value in the same
-> transaction that adds it. Put `alter type … add value` in its own migration
-> *before* any migration that references the new value — see
-> `0003_user_role_enum.sql`.
+## Regenerate the DB types
 
-## Branches & deploys
-
-This repo uses a `feature → staging → main` model. Always cut branches off
-`staging`, not `main`. See [`RELEASING.md`](./RELEASING.md) for the full
-workflow: feature PRs, the staging → main promotion, migration pushes, and
-release tagging.
-
-`NEXT_PUBLIC_*` vars are baked in at build time, so each branch builds with its
-own Supabase URL + publishable key scoped in Vercel. To add a var, run
-`just vercel-env NAME staging` (Preview, `staging` branch only) or
-`just vercel-env NAME prod` (Production). It prompts for the value and needs the
-[Vercel CLI](https://vercel.com/docs/cli) (`vercel`) installed and the repo linked once
-with `vercel link`. The third argument is the type: `secret` (the default; the value
-can't be read back later) or `config` (readable later, for flags and URLs), e.g.
-`just vercel-env NEXT_PUBLIC_MILKMAN prod config`. Add `--force` after the type to
-replace an existing value: `just vercel-env NAME prod secret --force`. A new value reaches a deployment on its next build. For the initial provisioning
-runbook (Supabase projects, Vercel env vars, auth/SMTP, custom domain), see
-[`initial-build/DEPLOY.md`](./initial-build/DEPLOY.md).
-
-## Seed data
-
-`supabase/seed.sql` runs automatically after `bunx supabase db reset`. It seeds a
-season/teams/players/games plus three deterministic dev users
-(`admin@moth.test`, `scorekeeper@moth.test`, `player@moth.test`) — details in
-[`LOCAL-TESTING.md`](./LOCAL-TESTING.md).
-
-## Generated types
-
-`lib/supabase/database.types.ts` is generated. Regenerate after schema changes:
+`lib/supabase/database.types.ts` is generated from the local schema. Regenerate it after every schema change:
 
 ```bash
-bunx supabase gen types typescript --local > lib/supabase/database.types.ts
+just db-types
 ```
 
-## Conventions
+The raw command is `bunx supabase gen types typescript --local > lib/supabase/database.types.ts`. Don't add `2>&1`: a stderr line ("Connecting to db…") would land in the file and break the types.
 
-- **Next.js 16 / React 19** — APIs differ from older versions. Consult
-  `node_modules/next/dist/docs/` before writing framework code. Middleware is
-  `proxy.ts` (not `middleware.ts`); page-level `themeColor` goes in the
-  `viewport` export, not `metadata`.
-- **Server-first** — pages are Server Components. Read via `lib/queries.ts`;
-  mutate via colocated `actions.ts` (`"use server"`) that call `requireRole(...)`
-  before writing. See [`ARCHITECTURE.md`](./ARCHITECTURE.md).
-- **Tailwind v4** — configured in `app/globals.css`; there is no
-  `tailwind.config.*`.
-- **RLS-aware** — every write needs an authenticated user with the right role;
-  the database enforces it even if a route guard is missed. See
-  [`DATABASE.md`](./DATABASE.md).
-- **Mobile-first** — design at 360–390px, tap targets ≥44px, no horizontal
-  scroll. Full rules in [`initial-build/PLAN.md`](./initial-build/PLAN.md) and the
-  punch list in [`initial-build/MOBILE-PLAN.md`](./initial-build/MOBILE-PLAN.md).
+## Add a Vercel env var
 
-## Bootstrapping the first admin
+`NEXT_PUBLIC_*` vars are baked in at build time. Each branch builds with its own Supabase URL and publishable key, set per environment in Vercel.
 
-Every signup gets `role = 'player'` via the `on_auth_user_created` trigger, so the
-first admin is promoted by hand (locally via `psql`, in cloud via the SQL editor):
+First, install the [Vercel CLI](https://vercel.com/docs/cli) and run `vercel link` once. Then:
+
+```bash
+just vercel-env NAME staging          # Preview environment, staging branch only
+just vercel-env NAME prod             # Production
+just vercel-env NEXT_PUBLIC_MILKMAN prod config
+just vercel-env NAME prod secret --force
+```
+
+It prompts for the value. The third argument is the type:
+
+| Type | Use for |
+| --- | --- |
+| `secret` (default) | Keys and tokens. The value can't be read back later. |
+| `config` | Flags and URLs. The value stays readable. |
+
+Add `--force` after the type to replace an existing value. A new value reaches a deployment on its next build. The full list of vars is in `.env.example`.
+
+## Branches and deploys
+
+Cut every branch off `staging`, not `main`. Feature PRs merge into `staging`; `staging` is promoted to `main` for a release. See [`RELEASING.md`](./RELEASING.md).
+
+## Make the first admin
+
+Every signup gets `role = 'player'` from the `on_auth_user_created` trigger. Promote the first admin by hand: locally with `psql`, in the cloud with the Supabase SQL editor.
 
 ```sql
 update public.user_roles
@@ -138,64 +176,67 @@ set role = 'admin'
 where user_id = (select id from auth.users where email = 'you@example.com');
 ```
 
-After that, role changes flow through `/admin/users`. (Locally, `admin@moth.test`
-is already seeded as admin.)
+After that, change roles on `/admin/users`. Locally, `admin@moth.test` is already an admin.
 
-## Box scores and locked availability (#122)
+## Conventions
 
-- Live and final games show a **box score** built from the scorekeeper's check-in (`game_appearances`) and the game's events (`lib/box-score.ts`, tested). Skaters: G · A · PTS · PEN · PS · PSG; goalies: GA · PSF · PSV · result.
-- **Starting a game locks in availability:** every rostered player becomes `in` if checked in and `out` if not, overriding earlier self-reports (`lib/lineup-availability.ts`, called from `startGame` and `updateRoster`). Subs get no availability row. Failures are logged as `[lineup-availability]` and never block a start or a lineup edit. Games played before this shipped were not backfilled.
-- **Availability is locked after puck drop:** `setAvailability` (player self-service) and `setPlayerAvailability` (captain) reject changes once the game is no longer `scheduled`. Admins may still correct availability on started or final games via `setPlayerAvailability`; the game page keeps the IN/OUT toggles for admins after finalize (#185). Subs stay scheduled-only.
-- **Per-game positions** (`0025`): `game_appearances.position` stores the position a player actually plays in that game. `startGame` and `updateRoster` write it from the check-in roster; `resolvePosition` (`lib/box-score.ts`) resolves the final display position (appearance → `game_subs` → `team_players` → `"forward"`). Older games (pre-`0025`) have `null` and fall back through the chain.
-- The game page splits Preview/Recap, Box score (with availability once started) and Play-by-play into tabs (`components/GameTabs.tsx`; the active tab lives in the URL hash).
+- **Next.js 16 and React 19.** Their APIs differ from older versions. Check `node_modules/next/dist/docs/` before writing framework code. Middleware is `proxy.ts`, not `middleware.ts`. Put page-level `themeColor` in the `viewport` export, not `metadata`.
+- **Server first.** Pages are Server Components that read through `lib/queries.ts`. Writes go through a colocated `actions.ts` (`"use server"`) that calls `requireRole(...)` first. See [`ARCHITECTURE.md`](./ARCHITECTURE.md).
+- **Tailwind v4.** It is configured in `app/globals.css`. There is no `tailwind.config.*`.
+- **RLS backs every write.** Row-level security (RLS) checks the user's role in the database, even if a route forgets to. See [`DATABASE.md`](./DATABASE.md).
+- **Mobile first.** Design at 360–390px wide, with tap targets of at least 44px and no horizontal scroll. Rules are in [`initial-build/PLAN.md`](./initial-build/PLAN.md); the punch list is in [`initial-build/MOBILE-PLAN.md`](./initial-build/MOBILE-PLAN.md).
 
-## AI write-ups (#19)
+## Feature notes
 
-Game previews and recaps, and the season recap report, are written by a model through OpenRouter.
+### Box scores and availability (#122)
 
-- **Model:** `WRITE_UP_MODEL` (default `deepseek/deepseek-v4.1-flash-1017`), falling back to
-  `WRITE_UP_FALLBACK_MODEL` (default `openai/gpt-6-luna`). Change either in
-  Vercel's env settings; no deploy needed.
-- **Season report model:** `RECAP_SUMMARY_MODEL` / `RECAP_SUMMARY_FALLBACK_MODEL`
-  override the models for the season recap report only (it's generated once a
-  season, so a stronger model such as `anthropic/claude-sonnet-5.5` costs cents).
-  Unset or empty falls back to the `WRITE_UP_*` models. The `ai.call` log's
-  `feature: "season-summary"` lines show which model answered.
-- **Reasoning:** every call sends `reasoning: { max_tokens: max_tokens / 4 }` and
-  `provider: { require_parameters: true }`. Reasoning tokens count against `max_tokens`
-  and the timeout; a provider that ignored the cap once spent the whole 6,000-token
-  budget reasoning (`finish_reason=length`, no text) and forced the fallback.
-  `require_parameters` keeps OpenRouter on providers that honour the cap; if none do,
-  the call fails fast and the fallback runs.
-- **Logs (Vercel → Logs; search an event name or any value):** one JSON line per event.
-  - `ai.call` — every OpenRouter call: `feature` (`write-up` with `kind`/`game`, or
-    `season-summary` with `season`), `role` (primary/fallback), `requested` vs. the
-    `model` that answered, `provider`, OpenRouter generation `id` (look it up in the
-    OpenRouter activity page), `ms`, `finish` reason, `promptTokens`/`completionTokens`/
-    `reasoningTokens`, `costUsd`, `promptChars`/`outputChars`, `maxTokens`/`reasoningBudget`/`timeoutMs`;
-    on failure `ok:false` with the `error` and HTTP `status` (warning level).
-  - `ai.fallback` — the primary failed and the fallback is being tried (`from`, `to`, `reason`).
-  - `ai.write-up` — a write-up's outcome: `gameId`, `kind`, `status`
-    (created/exists/not_ready/failed), `detail`.
-  - `ai.summary` — a season report's outcome: `season`, `outcome`
-    (saved/rejected/error), `model`, `words`, `sections`, `unknownNumbers`, or the `reason`/`error`.
+- **Box score.** Live and final games show a box score built from the scorekeeper's check-in (`game_appearances`) and the game's events. The logic is in `lib/box-score.ts`. Skaters show G, A, PTS, PEN, PS, PSG. Goalies show GA, PSF, PSV and the result.
+- **Starting a game locks in availability.** `startGame` and `updateRoster` call `lib/lineup-availability.ts`. Every rostered player becomes `in` if checked in and `out` if not, overriding what they reported. Subs get no availability row. Failures log as `[lineup-availability]` and never block a start or a lineup edit. Games played before this shipped were not backfilled.
+- **Availability is locked after puck drop.** `setAvailability` (player, `app/account/actions.ts`) and `setPlayerAvailability` (captain, `app/games/[id]/actions.ts`) reject changes once the game is not `scheduled`. Admins can still correct availability on started or final games through `setPlayerAvailability`; the game page keeps the IN/OUT toggles for admins after a game is final (#185). Subs can only change while the game is scheduled.
+- **Per-game positions** (`0025`). `game_appearances.position` stores the position a player plays in that game. `startGame` and `updateRoster` write it from the check-in. `resolvePosition` in `lib/box-score.ts` picks the display position in this order: appearance, then `game_subs`, then `team_players`, then `"forward"`. Games before `0025` have `null` and fall through the chain.
+- **Game page tabs.** Preview/Recap, Box score (with availability once started) and Play-by-play are tabs in `components/GameTabs.tsx`. The URL hash holds the active tab.
 
-  Prompts and outputs are never logged, only their sizes.
-- **When:** a Vercel Cron job (`vercel.json`, daily 18:00 UTC) calls
-  `/api/cron/write-ups` for previews of games in the next 36h and recaps missing
-  from the last 7 days. Finalizing a game also writes its recap in the background.
-- **Run it locally:**
-  `curl -H "Authorization: Bearer $CRON_SECRET" http://127.0.0.1:3001/api/cron/write-ups`
-- **Env:** `OPENROUTER_API_KEY`, `SUPABASE_SECRET_KEY` (server-only), `CRON_SECRET`,
-  plus the two model vars. See `.env.example`.
-- **OpenRouter guardrails:** the workspace must allow the DeepSeek and OpenAI
-  providers (plus any provider of a model set in Vercel). With Zero Data Retention on, at least one ZDR-compliant endpoint per
-  model must stay allowed.
-- **Tests:** `bun run test` runs the pure-module tests in `lib/`.
-- **Generate (admin):** a game with no write-up shows admins a "Generate preview" (scheduled) or "Generate recap" (final) button — useful for finals outside the cron's 7-day window. It never replaces an existing write-up.
-- **Regenerate (admin):** generates the new text first and only replaces the current
-  write-up if that succeeds; on failure the current write-up is kept.
-- **Season context:** Inputs include each team's standings place, top-3 season points leaders with league ranks, the expected goalie's season record, head-to-head this season, and (recaps) every scorer's season totals after the game.
-- **AI input stored:** each write-up stores the exact model input (`input`); admins
-  can open "View AI input" on the card to inspect it.
-- **Generation log line format:** see **Logs** above (`ai.write-up`, plus one `ai.call` per model call).
+### AI write-ups (#19)
+
+A model writes game previews, game recaps and the season recap report through OpenRouter. The client is `lib/write-ups/openrouter.ts`.
+
+**When they run**
+
+- A Vercel cron job (`vercel.json`, daily at 18:00 UTC) calls `/api/cron/write-ups`. It writes previews for games in the next 36 hours and missing recaps from the last 7 days.
+- Finalizing a game also writes its recap in the background.
+- Admins see "Generate preview" (scheduled game) or "Generate recap" (final game) on a game with no write-up. Use it for finals outside the 7-day window. It never replaces an existing write-up.
+- "Regenerate" (admin) writes the new text first. It replaces the current write-up only if that succeeds.
+
+To run the cron locally:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" http://127.0.0.1:3001/api/cron/write-ups
+```
+
+**Env vars** (see `.env.example`)
+
+| Variable | Purpose |
+| --- | --- |
+| `OPENROUTER_API_KEY` | OpenRouter key |
+| `WRITE_UP_MODEL` | Primary model. Default `deepseek/deepseek-v4.1-flash-1017`. |
+| `WRITE_UP_FALLBACK_MODEL` | Used when the primary fails. Default `openai/gpt-6-luna`. |
+| `RECAP_SUMMARY_MODEL` / `RECAP_SUMMARY_FALLBACK_MODEL` | Season recap report only, for example `anthropic/claude-sonnet-5.5`. It runs once a season, so a stronger model costs cents. Empty means use the `WRITE_UP_*` models. |
+| `SUPABASE_SECRET_KEY` | Server-only service-role key; the cron writes with it. |
+| `CRON_SECRET` | Bearer token Vercel sends to the cron route. |
+
+Change a model in Vercel's env settings; it takes effect on the next build.
+
+**OpenRouter setup.** The workspace must allow the DeepSeek and OpenAI providers, plus the provider of any model you set in Vercel. With Zero Data Retention on, keep at least one ZDR-compliant endpoint allowed per model.
+
+**Reasoning cap.** Every call sends `reasoning: { max_tokens: max_tokens / 4 }` and `provider: { require_parameters: true }`. Reasoning tokens count against `max_tokens` and the timeout. Once, a provider ignored the cap, spent the whole 6,000-token budget reasoning (`finish_reason=length`, no text), and forced the fallback. `require_parameters` keeps OpenRouter on providers that honor the cap. If none do, the call fails fast and the fallback runs.
+
+**What's stored.** Inputs include each team's standings place, its top 3 season points leaders with league ranks, the expected goalie's season record, this season's head-to-head, and (for recaps) every scorer's season totals after the game. Each write-up saves the exact model input in `input`; admins can open "View AI input" on the card.
+
+**Logs.** Each event is one JSON line in Vercel → Logs. Search by event name or any value. Prompts and outputs are never logged, only their sizes.
+
+| Event | When | Fields |
+| --- | --- | --- |
+| `ai.call` | Every OpenRouter call | `feature` (`write-up` with `kind`/`game`, or `season-summary` with `season`), `role` (primary/fallback), `requested` and the answering `model`, `provider`, generation `id` (look it up on OpenRouter's activity page), `ms`, `finish`, `promptTokens`/`completionTokens`/`reasoningTokens`, `costUsd`, `promptChars`/`outputChars`, `maxTokens`/`reasoningBudget`/`timeoutMs`. On failure: `ok:false`, `error` and HTTP `status`, at warning level. |
+| `ai.fallback` | The primary failed and the fallback runs | `from`, `to`, `reason` |
+| `ai.write-up` | A write-up finished | `gameId`, `kind`, `status` (created/exists/not_ready/failed), `detail` |
+| `ai.summary` | A season report finished | `season`, `outcome` (saved/rejected/error), `model`, `words`, `sections`, `unknownNumbers`, or `reason`/`error` |

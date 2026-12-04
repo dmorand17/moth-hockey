@@ -1,151 +1,150 @@
 # Releasing M.O.T.H Hockey
 
-Day-to-day release process: how features get from a branch into production,
-how migrations are applied, and how releases are tagged.
+This guide covers how a change gets from a branch to production: branching, migrations, shipping staging to prod, and tagging a release. Read it before you open a PR or cut a release.
 
-For the *initial* Vercel + Supabase setup, see
-[`initial-build/DEPLOY.md`](./initial-build/DEPLOY.md).
+For the first-time Vercel and Supabase setup, see [`initial-build/DEPLOY.md`](./initial-build/DEPLOY.md).
 
-## Branch model
+## How branches map to environments
 
-```
-feature/fix branch  →  staging  →  main (prod)
+```text
+feature or fix branch  →  staging  →  main
 ```
 
 | Branch | Vercel environment | Supabase project |
-|---|---|---|
-| `staging` | Preview (staging) | staging project |
-| `main` | Production | prod project |
+| --- | --- | --- |
+| `staging` | Preview (staging) | staging (`ecvktaljsvrecozmfayj`) |
+| `main` | Production | prod (`fpvqzzkauhifixnzppwh`) |
 
-- **Always branch off `staging`**, not `main`. Every feature and bug fix lives
-  on its own short-lived branch cut from `staging`.
-- Feature PRs target `staging`. Merging there triggers a staging Vercel deploy
-  and lets you QA against real-ish cloud data.
-- `main` is only ever updated via a `staging → main` promotion PR (see below).
-  Direct commits to `main` are not allowed.
+Rules:
 
-## Day-to-day: feature / fix workflow
+- Branch off `staging`, never `main`.
+- Feature and fix PRs target `staging`. Merging deploys staging.
+- `main` only changes through the "Staging to Prod" PR. Don't commit to `main` directly.
+- Vercel deploys code, but it doesn't run database migrations. You push those yourself.
 
-```bash
-# 1. Start from a fresh staging
-git checkout staging && git pull origin staging
+## Ship a feature or fix
 
-# 2. Cut a feature branch
-git checkout -b feat/my-thing      # or fix/my-bug
-
-# 3. Work, commit, push
-git add ...
-git commit -m "feat(scope): what and why"
-git push -u origin feat/my-thing
-
-# 4. Open a PR targeting staging
-gh pr create --base staging --title "feat(scope): ..." --body "..."
-
-# 5. Merge when approved — staging deploys automatically
-```
-
-### Migrations
-
-If your branch adds a Supabase migration:
-
-1. Write the migration file (`supabase/migrations/NNNN_name.sql`).
-2. Test it locally with `supabase migration up` (or `supabase db reset`).
-3. After the feature PR merges to `staging`, push the migration to the staging
-   Supabase project:
+1. Start from the latest `staging`:
 
    ```bash
-   ./scripts/supabase-push.sh staging --dry-run   # check what will apply
-   ./scripts/supabase-push.sh staging
+   git checkout staging && git pull origin staging
    ```
 
-4. Vercel does **not** run migrations — you must push them manually to each
-   environment.
-
-## Promoting staging to production
-
-When staging is stable and ready to ship, use the `/staging-to-prod` Claude
-skill (or run the script directly):
-
-```bash
-.claude/skills/staging-to-prod/scripts/create-pr.sh
-```
-
-This creates a `staging → main` PR titled **"Staging to Prod"** with:
-- A list of every feature PR being promoted
-- A **Migrations to apply to prod** section (if any new migrations exist)
-- A post-merge checklist
-
-**Review and merge the PR on GitHub.** Claude does not merge it — that's your
-call.
-
-### Post-merge checklist
-
-After merging the `staging → main` PR:
-
-1. **Apply migrations to prod** (if the PR body lists any):
+2. Create a branch:
 
    ```bash
-   ./scripts/supabase-push.sh prod --dry-run
-   ./scripts/supabase-push.sh prod
+   git checkout -b feat/my-thing   # or fix/my-bug
    ```
 
-   Verify in the Supabase dashboard that the migration shows as applied.
+3. Commit and push:
 
-2. **Confirm the Vercel production deploy** succeeded (check the Vercel
-   dashboard or wait for the GitHub status check).
+   ```bash
+   git add <files>
+   git commit -m "feat(scope): what and why"
+   git push -u origin feat/my-thing
+   ```
 
-3. **Spot-check the changed areas in prod.**
+4. Open a PR into `staging`:
 
-4. **Tag the release** — use the `/create-release` skill, or run directly:
+   ```bash
+   gh pr create --base staging --title "feat(scope): ..." --body "..."
+   ```
+
+5. If the branch adds a migration, push it to staging before you merge. See [Push a migration](#push-a-migration).
+6. Merge when approved. Staging deploys on its own.
+
+## Push a migration
+
+Migrations live in `supabase/migrations/` as `NNNN_name.sql`. Test yours locally first with `just db-reset`.
+
+Merging deploys the code, and new code that reads a missing table or column fails. So apply the migration to the target project before you merge. Migrations here only add things, so applying them early is safe.
+
+`just db-push` wraps `scripts/supabase-push.sh`. It reads credentials from `.env.staging` or `.env.production` (copy `.env.example` and fill in the "Scripts" section).
+
+```bash
+just db-push staging --dry-run   # list what will apply
+just db-push staging             # apply it
+```
+
+```bash
+just db-push prod --dry-run
+just db-push prod                # asks you to confirm
+```
+
+See [`SUPABASE.md`](./SUPABASE.md) for the token permissions and how to fix migration history errors.
+
+## Ship staging to prod
+
+1. Open the "Staging to Prod" PR. In Claude Code, run the `/staging-to-prod` skill. Or run the script:
+
+   ```bash
+   .claude/skills/staging-to-prod/scripts/create-pr.sh
+   ```
+
+   It creates a PR from `staging` to `main` titled `Staging to Prod`. The body lists the feature PRs, any new migrations, and a checklist. If nothing is waiting or a PR is already open, it says so and stops.
+
+2. If the PR lists migrations, push them to prod before you merge:
+
+   ```bash
+   just db-push prod --dry-run
+   just db-push prod
+   ```
+
+   Check the Supabase dashboard to confirm they applied. CI also flags new migrations on PRs into `main`.
+
+3. Review and merge the PR on GitHub. Merging is your call. Claude doesn't merge it.
+4. Confirm the Vercel production deploy succeeded, in the Vercel dashboard or the GitHub status check.
+5. Spot-check the changed areas in prod.
+6. If the release changed the voice agents, deploy them. They don't deploy with the app:
+
+   ```bash
+   just deploy-scorekeeper
+   just deploy-milkman
+   ```
+
+7. [Tag the release](#tag-a-release).
+
+## Tag a release
+
+Run this after the "Staging to Prod" PR is merged.
+
+1. In Claude Code, run the `/create-release` skill. Or run the script:
 
    ```bash
    .claude/skills/create-release/scripts/create-release.sh
    ```
 
-   The script prompts you to choose the release type:
+2. Pick the release type when it asks:
 
-   ```
-   What kind of release is this?
-     1) Patch  — bug fixes / minor tweaks     (v2.0.1)
-     2) Minor  — new features, no breaking changes  (v2.1.0)
-     3) Major  — significant new features or breaking changes  (v3.0.0)
-     4) Custom — I'll type the version myself
-   ```
+   | Choice | When | Example |
+   | --- | --- | --- |
+   | Patch | Bug fixes, small tweaks | `v3.11.0` → `v3.11.1` |
+   | Minor | New features, nothing breaks | `v3.11.0` → `v3.12.0` |
+   | Major | Big new features or breaking changes | `v3.11.0` → `v4.0.0` |
+   | Custom | You type the version | |
 
-   Pass an explicit version to skip the prompt:
+   To skip the question, pass the version:
+
    ```bash
-   .claude/skills/create-release/scripts/create-release.sh v2.1.0
+   .claude/skills/create-release/scripts/create-release.sh v3.12.0
    ```
 
-   The script creates an annotated git tag on `main` and a GitHub release with
-   the included-PR list as release notes. It refuses to run if `staging` hasn't
-   been merged into `main` yet.
+3. The script tags `main`, pushes the tag, and creates a GitHub release. The title is just the tag, such as `v3.11.0`. It stops if `staging` isn't merged into `main` yet, or if the tag already exists.
+4. Replace the generated notes with descriptive ones. The script only lists PR titles. Good notes say what changed for users, grouped by area, and end with the PR numbers. See `v3.11.0` for an example.
 
-## Versioning
+   ```bash
+   gh release edit v3.12.0 --notes-file notes.md
+   ```
 
-Releases use **semver** (`vMAJOR.MINOR.PATCH`). The release script offers the
-next patch, minor, or major version (or a custom one). Bump `MINOR` for significant new features, `MAJOR` for
-breaking changes.
-
-```
-v1.0.0  ← initial release
-v1.0.1  ← patch (bug fixes, minor features)
-v1.1.0  ← minor (notable new feature set)
-v2.0.0  ← major (breaking change / significant rework)
-```
-
-Pass the version as the first argument to override the suggestion:
-
-```bash
-.claude/skills/create-release/scripts/create-release.sh v1.1.0
-```
+Versions follow semver: `vMAJOR.MINOR.PATCH`.
 
 ## Quick reference
 
 | Task | Command |
-|---|---|
-| Cut a feature branch | `git checkout staging && git pull && git checkout -b feat/name` |
-| Push migrations to staging | `./scripts/supabase-push.sh staging` |
-| Create staging → main PR | `.claude/skills/staging-to-prod/scripts/create-pr.sh` |
-| Push migrations to prod | `./scripts/supabase-push.sh prod` |
-| Tag + create GitHub release | `.claude/skills/create-release/scripts/create-release.sh` |
+| --- | --- |
+| Start a branch | `git checkout staging && git pull && git checkout -b feat/name` |
+| Push migrations to staging | `just db-push staging` |
+| Open the Staging to Prod PR | `/staging-to-prod` or `.claude/skills/staging-to-prod/scripts/create-pr.sh` |
+| Push migrations to prod | `just db-push prod` |
+| Deploy the voice agents | `just deploy-scorekeeper`, `just deploy-milkman` |
+| Tag and publish a release | `/create-release` or `.claude/skills/create-release/scripts/create-release.sh` |

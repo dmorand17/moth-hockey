@@ -1,144 +1,106 @@
-# Supabase Commands
+# Supabase
 
-A practical command reference for M.O.T.H Hockey's Supabase work — local dev,
-migrations, linking to cloud projects, and pushing schema changes safely.
+Command reference for the Supabase side of the app: the local stack, migrations, and the staging and production projects. Read it before you push a migration or run anything against a cloud database.
 
-Uses **bun**, so run the CLI via `bunx supabase …` (or a global
-`brew install supabase/tap/supabase`). Related docs:
-[`DEVELOPMENT.md`](./DEVELOPMENT.md) (dev loop),
-[`LOCAL-TESTING.md`](./LOCAL-TESTING.md) (sign-in),
-[`initial-build/DEPLOY.md`](./initial-build/DEPLOY.md) (deploy runbook).
+The recipes run the CLI with `bunx supabase …`; `brew install supabase/tap/supabase` also works. The day-to-day migration loop is in [`DEVELOPMENT.md`](./DEVELOPMENT.md#add-a-migration). Signing in locally is in [`LOCAL-TESTING.md`](./LOCAL-TESTING.md). First-time setup is in [`initial-build/DEPLOY.md`](./initial-build/DEPLOY.md).
 
 ## Projects
 
-| Env | Git branch | Supabase project | Ref |
-|-----|-----------|------------------|-----|
+| Environment | Git branch | Supabase project | Ref |
+| --- | --- | --- | --- |
 | Production | `main` | `moth-hockey-prod` | `fpvqzzkauhifixnzppwh` |
 | Staging | `staging` | staging project | `ecvktaljsvrecozmfayj` |
 
-> Push migrations with `scripts/supabase-push.sh`, which links the right project
-> for you — see [Pushing migrations](#pushing-migrations-to-a-cloud-project). For
-> any other remote command (e.g. `db reset`), confirm which project you're linked
-> to first — see [Linking](#linking-to-a-cloud-project). Refs can also be
-> read from the dashboard URL: `app.supabase.com/project/<ref>`.
+You can also read a ref from the dashboard URL: `app.supabase.com/project/<ref>`.
 
 ## Local stack
 
-```bash
-bunx supabase start      # boot Postgres, Auth, Studio, Mailpit (Docker)
-bunx supabase status     # print URLs, ports, keys
-bunx supabase stop       # shut it down (keeps the data volume)
-bunx supabase stop --no-backup   # shut down AND wipe the local data volume
-```
+| Task | Command |
+| --- | --- |
+| Start Postgres, Auth, Studio and Mailpit (Docker) | `just db-start` |
+| Print URLs, ports and keys | `just db-status` |
+| Stop, keeping the data | `just db-stop` |
+| Stop and wipe the local data volume | `bunx supabase stop --no-backup` |
+| Reapply every migration, then `seed.sql` | `just db-reset` |
+| Regenerate `lib/supabase/database.types.ts` | `just db-types` |
 
-Local URLs (defaults): app `http://127.0.0.1:3001`, API `:54321`, Studio `:54323`,
-Mailpit `:54324`, Postgres `postgresql://postgres:postgres@127.0.0.1:54322/postgres`.
+Local addresses: app http://127.0.0.1:3001, API `:54321`, Postgres `postgresql://postgres:postgres@127.0.0.1:54322/postgres`, Studio `:54323`, Mailpit `:54324`.
 
-## Migrations
+## Migration commands
 
-Migrations live in `supabase/migrations/` as `NNNN_name.sql`, applied in order.
+Migrations live in `supabase/migrations/` as `NNNN_name.sql` and run in order. See [`DEVELOPMENT.md`](./DEVELOPMENT.md#add-a-migration) for the full steps and the enum gotcha.
 
-```bash
-# Create a new migration file (either style)
-bunx supabase migration new add_something      # timestamped file
-#   …or hand-create the next-numbered 00NN_name.sql to match the convention
-
-# Apply locally — full reset re-runs every migration, then seed.sql
-bunx supabase db reset
-
-# Capture schema changes you made in Studio into a migration file
-bunx supabase db diff -f my_change
-
-# List local vs remote applied state (needs a linked project)
-bunx supabase migration list --remote
-```
-
-> **Enum gotcha:** Postgres rejects using a *new value* of an existing enum in the
-> same transaction that adds it. Put `alter type … add value` in its own migration
-> before any migration that references it (see `0003_user_role_enum.sql`). Creating
-> a brand-new enum type and using it in the same migration is fine (see `0009`).
-
-After any schema change, regenerate the typed client:
-
-```bash
-bunx supabase gen types typescript --local > lib/supabase/database.types.ts
-```
-
-> Do **not** add `2>&1` — a stray stderr line ("Connecting to db…") lands in the
-> file and breaks the types. Commit the regenerated file with the migration.
-
-## Linking to a cloud project
-
-```bash
-bunx supabase projects list                     # shows projects; the linked one is marked
-bunx supabase link --project-ref <ref>          # link this repo to a project
-```
-
-Use the ref from the [Projects](#projects) table. Linking is per-machine and
-persists in `supabase/.temp/`. **Re-link before pushing** if you're unsure which
-project is active — it's easy to be linked to prod when you meant staging.
+| Task | Command |
+| --- | --- |
+| Create a migration (timestamped; rename to the next `NNNN`) | `just db-migration add_something` |
+| Turn schema changes made in Studio into a migration | `bunx supabase db diff -f my_change` |
+| Compare local and remote applied migrations (needs a linked project) | `bunx supabase migration list --remote` |
 
 ## Pushing migrations to a cloud project
 
-Use `scripts/supabase-push.sh`. It links the target's baked-in ref, checks the
-link took, then runs `db push --remote`, which applies any local migrations not
-yet recorded on that project, in order. Linking on every run means a push can't
-land on whichever project happened to be linked before.
+Use `just db-push` (it runs `scripts/supabase-push.sh`). Each run links the target project's built-in ref, checks the link worked, then runs `db push --remote`. That applies, in order, every local migration the project hasn't recorded yet. Because it links every time, a push can't land on whichever project you linked last.
 
-Copy `.env.example` to `.env.staging` / `.env.production` and fill in its
-"Scripts" section (`SUPABASE_ENV`, project ref, access token, DB password), then:
+1. Copy `.env.example` to `.env.staging` or `.env.production` and fill in its "Scripts" section:
+
+   | Variable | Purpose |
+   | --- | --- |
+   | `SUPABASE_ENV` | `staging` or `production`. The script refuses to run if it doesn't match the target. |
+   | `SUPABASE_PROJECT_REF` | Optional. Overrides the built-in ref. |
+   | `SUPABASE_ACCESS_TOKEN` | Supabase personal access token (permissions below). |
+   | `SUPABASE_DB_PASSWORD` | The project's database password. |
+
+2. See what would run.
+
+   ```bash
+   just db-push staging --dry-run
+   ```
+
+3. Apply it.
+
+   ```bash
+   just db-push staging
+   just db-push prod          # asks you to confirm; --yes skips that in CI
+   ```
+
+If `SUPABASE_ACCESS_TOKEN` or `SUPABASE_DB_PASSWORD` isn't exported, the script loads `.env.staging` or `.env.production` itself. It loads them inside the script only, so the secrets don't stay in your shell. CI can export the variables instead.
+
+**Token permissions.** The access token needs **Read** on Project Settings, API Keys, API Key Secrets and **Database Pooling Config**. Without the pooling permission, `link` can't set up the IPv4 pooler. The CLI then tries IPv6 and fails with `DbConfigIpv6Error` on most home networks. CLI v3 targets the local stack unless you pass `--remote`; the script passes it for you.
+
+**Never run `supabase/seed.sql` against a cloud database.** It holds local test fixtures, and its header grants privileges only the local stack needs. Cloud projects already have the right default privileges.
+
+## When to migrate
+
+Vercel deploys by branch. The `staging` branch builds a Preview against the staging project. `main` builds Production against the prod project. Merging deploys, so **migrate the target project before you merge**. New code that queries a missing table or column will error.
+
+Migrations here are additive and backward compatible, so applying them before the deploy is safe. CI (`.github/workflows/ci.yml`) adds a warning to `main` PRs that add migrations, as a reminder.
+
+## Link a cloud project by hand
+
+Only needed for remote commands other than a push, such as `db reset` or `migration repair`.
 
 ```bash
-./scripts/supabase-push.sh staging --dry-run   # list pending migrations
-./scripts/supabase-push.sh staging             # apply them
-./scripts/supabase-push.sh prod                # prompts to confirm (--yes to skip in CI)
+bunx supabase projects list                   # the linked project is marked
+bunx supabase link --project-ref <ref>        # use a ref from the Projects table
 ```
 
-If `SUPABASE_ACCESS_TOKEN` or `SUPABASE_DB_PASSWORD` isn't already exported, the
-script loads `.env.staging` / `.env.production` itself, inside the script only,
-so the secrets don't linger in your shell. CI can export the variables instead.
-It also reads `SUPABASE_PROJECT_REF` (optional) and cross-checks `SUPABASE_ENV`
-against the target to catch a wrong sourced file.
+The link is per machine and lives in `supabase/.temp/`. Check which project is linked before any remote command. It's easy to be linked to prod when you meant staging.
 
-The token needs **Read** on Project Settings, API Keys, API Key Secrets and
-**Database Pooling Config**. Without the pooling permission, `link` can't set up
-the IPv4 pooler; the CLI then tries IPv6 and fails with `DbConfigIpv6Error` on
-most home networks. CLI v3 targets the local stack unless you pass `--remote`,
-which the script does for you.
+## Fix "type … already exists" (drifted migration history)
 
-- **Do NOT run `supabase/seed.sql` against a cloud DB** — it's local test
-  fixtures (and its header block grants privileges only needed locally). Cloud
-  projects already have the right default privileges.
-- Cloud RLS is live: reads are open, writes require an authenticated user with
-  the right role (see [`DATABASE.md`](./DATABASE.md)).
+`db push` sometimes tries to rerun an old migration and fails, for example with `type "playoff_round" already exists`. That means the project's `supabase_migrations` table is behind its real schema.
 
-### Fixing "type … already exists" / drifted migration history
+1. In the Studio SQL editor, confirm every object the migration creates is fully present.
+2. Mark the migration applied without running it, then push the rest.
 
-If `db push` tries to re-run an old migration and errors (e.g. `type
-"playoff_round" already exists`), the remote's `supabase_migrations` table is
-behind the actual schema. **First verify the migration's objects are fully
-present** (Studio SQL editor), then mark it applied without re-running:
+   ```bash
+   bunx supabase migration repair --status applied <version>   # e.g. 0007
+   just db-push staging
+   ```
 
-```bash
-bunx supabase migration repair --status applied <version>   # e.g. 0007
-bunx supabase db push                                       # continues with the rest
-```
+If the migration is only partly applied, don't repair it. Finish it or drop the leftover objects first. When in doubt, inspect before you repair.
 
-If the migration is only *partially* applied, don't repair — finish or drop the
-leaked objects first. When in doubt, inspect before repairing.
+## Connect to a cloud database (psql, one-off seeds)
 
-## Deploy model (how DB + code relate)
+Dashboard → Project Settings → Database → Connection string → **Session pooler** (port 5432). Don't use the transaction pooler on 6543: multi-statement SQL needs the session pooler. Don't use the deprecated direct `db.<ref>.supabase.co` host.
 
-Deploys are branch-driven via Vercel: `staging` branch → Preview build against the
-**staging** project; `main` → Production build against the **prod** project.
-Merging to a branch deploys it, so **migrate the target project's DB _before_
-merging** — new code that queries a not-yet-created table/column will error in
-prod. Migrations here are additive/backward-compatible, so applying them ahead of
-the deploy is safe. CI (`.github/workflows/ci.yml`) flags new migrations on `main`
-PRs as a reminder.
-
-## Cloud connection string (for `psql`, one-off seeds)
-
-Dashboard → Project Settings → Database → Connection string → **Session pooler**
-(port 5432, not the transaction pooler on 6543 — multi-statement SQL needs the
-session pooler). Don't use the deprecated direct `db.<ref>.supabase.co` host.
+Cloud RLS is live. Public tables are readable by anyone; writes need a signed-in user with the right role. See [`DATABASE.md`](./DATABASE.md).

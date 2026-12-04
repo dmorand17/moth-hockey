@@ -12,8 +12,8 @@ from dataclasses import dataclass
 
 from dotenv import load_dotenv
 
-# Candidates: Junior Milkman, Half & Half, Milk Duds, Skim, Cream of the Crop.
-DEFAULT_PERSONA_NAME = "Junior Milkman"
+# Candidates: Virtual Milkman, Half & Half, Milk Duds, Skim, Cream of the Crop.
+DEFAULT_PERSONA_NAME = "Virtual Milkman"
 
 
 @dataclass(frozen=True)

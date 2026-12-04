@@ -23,6 +23,7 @@ from livekit.agents import (
     AgentSession,
     AgentStateChangedEvent,
     CloseEvent,
+    FunctionToolsExecutedEvent,
     JobContext,
     UserInputTranscribedEvent,
     UserStateChangedEvent,
@@ -33,6 +34,7 @@ from livekit.agents import (
 )
 
 from .config import load_config
+from .debuglog import LOG_TOPIC, tool_log_message
 from .instructions import build_instructions, greeting
 from .metadata import parse_metadata
 from .models import env_defaults, fallbacks, resolve_models
@@ -135,6 +137,20 @@ async def entrypoint(ctx: JobContext) -> None:
         if ev.is_final:
             gate.on_user_transcript(ev.transcript)
 
+    # The session log in the tab (admins see it): what each tool was called with and returned.
+    log_sends: set[asyncio.Task] = set()
+
+    @session.on("function_tools_executed")
+    def on_tools(ev: FunctionToolsExecutedEvent) -> None:
+        msg = tool_log_message([(c.name, c.arguments, o.output, o.is_error) for c, o in ev.zipped()])
+        task = asyncio.create_task(
+            ctx.room.local_participant.send_text(
+                msg, topic=LOG_TOPIC, destination_identities=[participant.identity]
+            )
+        )
+        log_sends.add(task)
+        task.add_done_callback(log_sends.discard)
+
     await session.start(
         # Admins and scorekeepers also get pre-game check-in.
         agent=(CheckInMilkmanAgent if meta.can_score else MilkmanAgent)(
@@ -195,7 +211,7 @@ async def entrypoint(ctx: JobContext) -> None:
     # Static greeting through TTS only: no LLM call. It is the same agent speech that
     # already bumps the idle clock above, so the idle window starts fresh when it
     # plays; the hard cap runs from session start regardless.
-    session.say(greeting(meta.player_name, config.persona_name))
+    session.say(greeting(meta.player_name))
 
 
 if __name__ == "__main__":

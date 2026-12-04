@@ -95,15 +95,8 @@ plainly and never claim it worked.
 {CHECK_IN if can_score else ""}"""
 
 
-def greeting(player_name: str | None, persona: str = DEFAULT_PERSONA_NAME) -> str:
-    """Spoken once at session start, straight through TTS (no LLM call). About ten seconds out loud:
-    who I am, what I can do, then hand it back. Members not linked to a player can't write, so the
-    greeting doesn't offer mark in/out or posting to them."""
+def greeting(player_name: str | None) -> str:
+    """Spoken once at session start, straight through TTS (no LLM call): one short line, then the
+    person leads. The panel in the tab lists what the Milkman can do."""
     first = player_name.split(" ")[0] if player_name else None
-    hi = f"{persona} here, delivering fresh hockey."
-    if first:
-        hi = f"Hey {first}, {hi}"
-    lookups = "Ask me standings, schedule, stats, or rosters"
-    if player_name:
-        return f"{hi} {lookups}, have me mark you in or out, or post to the board. What'll it be?"
-    return f"{hi} {lookups}. What'll it be?"
+    return f"Hey{f' {first}' if first else ''}, Virtual Milkman here. What can I do for you?"

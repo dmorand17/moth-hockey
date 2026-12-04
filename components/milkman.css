@@ -10,6 +10,41 @@
     bottom: 24px;
   }
 }
+/* Open panel: a bottom sheet above the mobile nav, full width; a card on desktop. */
+.milkman-panel {
+  max-height: min(78dvh, 640px);
+  animation: milkman-rise 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (max-width: 767px) {
+  .milkman-root.milkman-open {
+    left: 0;
+    right: 0;
+    bottom: var(--bottom-nav-h);
+  }
+  .milkman-open .milkman-panel {
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    border-radius: 12px 12px 0 0;
+  }
+}
+@media (min-width: 768px) {
+  .milkman-panel {
+    width: 360px;
+    border-radius: 12px;
+  }
+}
+@keyframes milkman-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .milkman-panel {
+    animation: none;
+  }
+}
 /* On the check-in screen, sit above the sticky START GAME button. */
 body:has([data-checkin-actions]) .milkman-root {
   bottom: calc(76px + 76px + env(safe-area-inset-bottom));

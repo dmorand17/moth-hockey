@@ -12,29 +12,15 @@ def test_instructions_branch_on_whether_the_user_is_linked_to_a_player():
     assert "Wednesday, December 2 at 10:00 AM Eastern time" in build_instructions(None, NOW)
 
 
-def test_greeting_uses_the_first_name_and_the_persona():
-    assert greeting("Doug Morand").startswith("Hey Doug, Junior Milkman here")
-    assert greeting("Doug Morand", "Skim").startswith("Hey Doug, Skim here")
-    assert greeting(None, "Half & Half").startswith("Half & Half here")
-
-
-def test_greeting_names_every_area_in_about_ten_seconds():
-    g = greeting("Doug Morand")
-    for word in ("standings", "schedule", "stats", "rosters", "mark you in or out", "board"):
-        assert word in g
-    # About 2.7 words a second of TTS: ten seconds is roughly 27 words.
-    assert len(g.split()) <= 30, len(g.split())
-
-
-def test_greeting_leaves_out_writes_for_unlinked_members():
-    g = greeting(None)
-    assert "mark you in or out" not in g and "board" not in g
+def test_greeting_is_one_short_line_with_the_first_name():
+    assert greeting("Doug Morand") == "Hey Doug, Virtual Milkman here. What can I do for you?"
+    assert greeting(None) == "Hey, Virtual Milkman here. What can I do for you?"
 
 
 def test_prompt_uses_the_persona_name():
     p = build_instructions("Doug Morand", NOW, "Milk Duds")
     assert "You are Milk Duds" in p and "it is Milk Duds" in p
-    assert "You are Junior Milkman" in build_instructions("Doug Morand", NOW)
+    assert "You are Virtual Milkman" in build_instructions("Doug Morand", NOW)
 
 
 def test_prompt_allows_only_the_next_game_a_readback_and_a_yes():

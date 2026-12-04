@@ -1,6 +1,7 @@
 # The Milkman (voice assistant)
 
-A voice-only assistant for **signed-in** members. Tap **Ask the Milkman** (the milk carton button), say
+A voice-only assistant for **signed-in** members. Tap **Ask the Milkman** (the milk carton pill) to open its panel,
+then **Start a conversation**. Opening the panel costs nothing; only Start connects. Say
 "when is my next game?" or "who's leading in goals?", and hear a one- or two-sentence answer. It can also
 open pages in your tab, mark you in or out of a game, and post to the message board (see
 [Voice actions](#voice-actions-rpc-into-your-tab)). There is no text chat. The agent itself never writes
@@ -131,13 +132,13 @@ does the agent get the check-in tools (`CheckInMilkmanAgent` in `tools.py`) and 
 
 ## Persona and greeting
 
-The assistant calls itself the Milkman's sidekick. Its name is one value, `MILKMAN_PERSONA_NAME` on the agent
-(default `Junior Milkman`; ideas: Half & Half, Milk Duds, Skim, Cream of the Crop), used in the prompt and the
-greeting (`agent-milkman/src/milkman/config.py`, `instructions.py`). The greeting is static text through TTS (no LLM
-call), about 10 seconds: it says hi by first name, the name, and the areas (standings, schedule, stats,
-rosters, marking you in or out, posting to the board; the last two are left out when your account is not linked to
-a player). It is the same agent speech as before, so it behaves like any other agent turn for the clocks: the
-idle timer is restarted when it plays, so you still get the full 30 s to answer, and the 3 minute hard cap
+The assistant's name is one value, `MILKMAN_PERSONA_NAME` on the agent (default `Virtual Milkman`), used in the
+prompt (`agent-milkman/src/milkman/config.py`, `instructions.py`). The greeting is one static line through TTS (no
+LLM call): "Hey Doug, Virtual Milkman here. What can I do for you?" (no name when your account is not linked to a
+player). The panel in the tab lists what you can ask, with an example each (`lib/milkman/intro.ts`): marking in
+or out and posting only for linked players, check-in only for scorekeepers and admins. The greeting is ordinary
+agent speech, so it behaves like any other agent turn for the clocks: the idle timer is restarted when it plays,
+so you still get the full 30 s to answer, and the 3 minute hard cap
 runs from session start regardless.
 
 ## Cost controls
@@ -156,6 +157,17 @@ runs from session start regardless.
   on, all on LiveKit Inference.
   Answers are 1 to 2 sentences, so TTS usage stays small. Typical session: well under 2 minutes of agent time.
 
+
+## Session log
+
+Admins (and everyone in local dev) get a **Session log** under the live panel: both sides' words as the
+transcripts arrive, every tool the agent ran with its arguments and result, and every request the agent made to
+the tab with its reply, in time order. After the session ends it stays as **Last session log** until the next
+Start. The tab sees transcripts and its own requests directly. Lookups run in the agent, so after each batch of
+tool calls the agent sends a summary to the person's tab on the `milkman.log` text stream topic
+(`agent-milkman/src/milkman/debuglog.py`, outputs cut to 400 characters). The tab builds the log in
+`lib/milkman/log.ts`. Nothing is stored: closing the tab loses it. Voices to try are in
+[MILKMAN-VOICES.md](./MILKMAN-VOICES.md).
 
 ## Model settings
 
@@ -219,7 +231,7 @@ Agent (`agent-milkman/`, LiveKit Cloud injects the `LIVEKIT_*` ones):
    lk agent logs
    ```
    Use the agent name `milkman` (or set `MILKMAN_AGENT_NAME` on both sides). Commit `livekit.toml`.
-3. Sign in, tap **Ask the Milkman**, and ask something.
+3. Sign in, tap **Ask the Milkman**, then **Start a conversation**, and ask something.
 
 Preview deployments behind Vercel Deployment Protection can't be reached by the agent's tool calls.
 Point `MILKMAN_TOOLS_URL` at an unprotected deployment, or test on staging/prod.

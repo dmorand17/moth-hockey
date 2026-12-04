@@ -131,9 +131,11 @@ type Props = {
   /** Called when a new command starts, so the tab can freeze the event clock. */
   onTalkStart: () => void;
   disabled?: boolean;
+  /** A sheet covers the panel (the lineup): also show a talk bar docked above it. */
+  docked?: boolean;
 };
 
-export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }: Props) {
+export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled, docked = false }: Props) {
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
   const [rpcLines, setRpcLines] = useState<Line[]>([]);
@@ -466,6 +468,7 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
         rpcLines={rpcLines}
         chirpsOn={chirpsOn}
         disabled={disabled}
+        docked={docked}
         onPress={press}
         onRelease={release}
         onLeave={() => void leave()}
@@ -482,6 +485,7 @@ function VoiceSession({
   rpcLines,
   chirpsOn,
   disabled,
+  docked,
   onPress,
   onRelease,
   onLeave,
@@ -492,6 +496,7 @@ function VoiceSession({
   rpcLines: Line[];
   chirpsOn: boolean;
   disabled?: boolean;
+  docked?: boolean;
   onPress: () => Promise<void>;
   onRelease: (cancel?: boolean) => Promise<void>;
   onLeave: () => void;
@@ -515,6 +520,28 @@ function VoiceSession({
   const dot = talking ? "bg-goal" : label === "Ready" ? "bg-ice" : label.startsWith("Waiting") ? "bg-ink-faint" : "bg-gold";
 
   const lines = visibleLines(rpcLines, streams);
+  const talkButton = (size: string, icon: number) => (
+    <button
+      type="button"
+      aria-pressed={talking}
+      aria-label={talking ? "Release to send" : "Push to talk"}
+      disabled={disabled || (status !== "ready" && !talking)}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        void onPress();
+      }}
+      onPointerUp={() => void onRelease()}
+      onPointerCancel={() => void onRelease(true)}
+      onContextMenu={(e) => e.preventDefault()}
+      style={{ touchAction: "none", WebkitTouchCallout: "none", userSelect: "none" }}
+      className={`${size} shrink-0 grid place-items-center rounded-full border-2 transition-colors disabled:opacity-50 ${
+        talking ? "bg-goal text-ink border-goal" : "bg-board-3 text-ice border-ice/50"
+      }`}
+    >
+      <MicIcon size={icon} />
+    </button>
+  );
+  const lastLine = lines.at(-1);
 
   return (
     <div className={`${VOICE_PANEL} space-y-2`}>
@@ -567,25 +594,7 @@ function VoiceSession({
         className="w-full min-h-[40px] font-semibold text-[13px] tracking-[0.06em] border bg-board-3 text-ice border-ice/40 rounded-[2px]"
       />
       <div className="flex flex-col items-center gap-2 py-1 select-none [-webkit-touch-callout:none]">
-        <button
-          type="button"
-          aria-pressed={talking}
-          aria-label={talking ? "Release to send" : "Push to talk"}
-          disabled={disabled || (status !== "ready" && !talking)}
-          onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture(e.pointerId);
-            void onPress();
-          }}
-          onPointerUp={() => void onRelease()}
-          onPointerCancel={() => void onRelease(true)}
-          onContextMenu={(e) => e.preventDefault()}
-          style={{ touchAction: "none", WebkitTouchCallout: "none", userSelect: "none" }}
-          className={`size-24 grid place-items-center rounded-full border-2 transition-colors disabled:opacity-50 ${
-            talking ? "bg-goal text-ink border-goal" : "bg-board-3 text-ice border-ice/50"
-          }`}
-        >
-          <MicIcon size={36} />
-        </button>
+        {talkButton("size-24", 36)}
         <div className="flex items-center gap-2" aria-hidden>
           <span className="text-[15px] font-semibold text-ink">{talking ? "Release to send" : "Hold to talk"}</span>
           <BarVisualizer
@@ -601,6 +610,24 @@ function VoiceSession({
         </div>
       </div>
       {error && <div className="text-loss text-[12px]">{error}</div>}
+      {/* The lineup sheet covers the panel: keep push-to-talk reachable above it.
+          Sheets leave room for it (see .voice-dock in LiveScoring's Sheet). */}
+      {docked && (
+        <div className="voice-dock fixed inset-x-0 bottom-0 z-40 border-t border-rule-strong bg-board-2 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] select-none [-webkit-touch-callout:none]">
+          <div className="mx-auto max-w-xl flex items-center gap-3">
+            {talkButton("size-16", 28)}
+            <div className="min-w-0 flex-1">
+              <div className="text-[15px] font-semibold text-ink">{talking ? "Release to send" : `Hold to talk · ${label}`}</div>
+              {lastLine && (
+                <div className="text-[13px] text-ink-dim truncate" aria-live="polite">
+                  {lastLine.who === "you" ? "You: " : ""}
+                  {lastLine.text}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
       {lines.length > 0 && (
         <ul className="space-y-1 text-[12px]" aria-live="polite">
           {lines.map((l) => (

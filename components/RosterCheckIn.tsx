@@ -1,10 +1,12 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { createNewSub, startGame, updateRoster } from "@/app/score/[gameId]/actions";
+import type { CheckInPlayer as VoiceCheckInPlayer, CheckInState } from "@/lib/milkman/checkin";
+import { registerCheckIn } from "@/lib/milkman/checkin-registry";
 
 export type Position = "forward" | "defense" | "goalie";
 
@@ -91,6 +93,52 @@ export function RosterCheckIn({
   );
   const homeChecked = useMemo(() => home.filter((p) => checked.has(p.id)).length, [home, checked]);
   const awayChecked = useMemo(() => away.filter((p) => checked.has(p.id)).length, [away, checked]);
+
+  // Before the game, the Milkman can tick and untick this list by voice
+  // (lib/milkman/checkin-registry). It changes the same unsaved state as a tap;
+  // START GAME is still the only save.
+  const latest = useRef({ home, away, checked, addableSubs });
+  useEffect(() => {
+    latest.current = { home, away, checked, addableSubs };
+  });
+  useEffect(() => {
+    if (mode !== "start") return;
+    const signature = () => {
+      const { home: h, away: a, checked: c } = latest.current;
+      const subs = [...h, ...a].filter((p) => p.isSub).map((p) => p.id);
+      return JSON.stringify([[...c].sort(), subs.sort()]);
+    };
+    const opened = signature();
+    const toVoice = (ps: CheckInPlayer[]): VoiceCheckInPlayer[] =>
+      ps.map((p) => ({ id: p.id, name: p.name, number: p.number ?? null, position: p.position, isSub: p.isSub }));
+    // Keep the screen's own rows (availability marks); append anything new.
+    const merge = (cur: CheckInPlayer[], next: VoiceCheckInPlayer[]): CheckInPlayer[] =>
+      next.map((p) => cur.find((c) => c.id === p.id) ?? { ...p });
+    return registerCheckIn({
+      read: (): CheckInState => {
+        const l = latest.current;
+        const listed = new Set([...l.home, ...l.away].map((p) => p.id));
+        return {
+          home: { team: { id: homeTeam.id, name: homeTeam.name }, players: toVoice(l.home) },
+          away: { team: { id: awayTeam.id, name: awayTeam.name }, players: toVoice(l.away) },
+          checked: l.checked,
+          addable: l.addableSubs.filter((p) => !listed.has(p.id)),
+        };
+      },
+      apply: (next) => {
+        const l = latest.current;
+        const nextHome = merge(l.home, next.home.players);
+        const nextAway = merge(l.away, next.away.players);
+        const nextChecked = new Set(next.checked);
+        // Update the ref now too: the next voice command may arrive before a re-render.
+        latest.current = { ...l, home: nextHome, away: nextAway, checked: nextChecked };
+        setHome(nextHome);
+        setAway(nextAway);
+        setChecked(nextChecked);
+      },
+      dirty: () => signature() !== opened,
+    });
+  }, [mode, homeTeam.id, homeTeam.name, awayTeam.id, awayTeam.name]);
 
   const canStart =
     homeGoalies >= 1 && awayGoalies >= 1 && homeChecked > 0 && awayChecked > 0 && !pending;
@@ -227,7 +275,7 @@ export function RosterCheckIn({
         <div className="panel-bare p-3 text-goal text-[13px]">{error}</div>
       )}
 
-      <div className="sticky bottom-[calc(var(--bottom-nav-h)+12px)] md:bottom-3 z-10">
+      <div data-checkin-actions className="sticky bottom-[calc(var(--bottom-nav-h)+12px)] md:bottom-3 z-10">
         <button
           type="button"
           disabled={!canStart}

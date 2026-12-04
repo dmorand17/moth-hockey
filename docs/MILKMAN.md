@@ -1,6 +1,7 @@
 # The Milkman (voice assistant)
 
-A voice-only assistant for **signed-in** members. Tap **Ask the Milkman** (the milk carton button), say
+A voice-only assistant for **signed-in** members. Tap **Ask the Milkman** (the milk carton pill) to open its panel,
+then **Start a conversation**. Opening the panel costs nothing; only Start connects. Say
 "when is my next game?" or "who's leading in goals?", and hear a one- or two-sentence answer. It can also
 open pages in your tab, mark you in or out of a game, and post to the message board (see
 [Voice actions](#voice-actions-rpc-into-your-tab)). There is no text chat. The agent itself never writes
@@ -182,7 +183,7 @@ Agent (`agent-milkman/`, LiveKit Cloud injects the `LIVEKIT_*` ones):
    lk agent logs
    ```
    Use the agent name `milkman` (or set `MILKMAN_AGENT_NAME` on both sides). Commit `livekit.toml`.
-3. Sign in, tap **Ask the Milkman**, and ask something.
+3. Sign in, tap **Ask the Milkman**, then **Start a conversation**, and ask something.
 
 Preview deployments behind Vercel Deployment Protection can't be reached by the agent's tool calls.
 Point `MILKMAN_TOOLS_URL` at an unprotected deployment, or test on staging/prod.

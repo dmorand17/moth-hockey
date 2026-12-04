@@ -9,6 +9,7 @@ import { BottomNav, MobileHeaderController } from "@/components/MobileChrome";
 import { getAuthSession } from "@/lib/auth";
 import { MilkmanButton } from "@/components/MilkmanButton";
 import { milkmanFlagOn } from "@/lib/milkman/config";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
 import { HeaderSeasonPicker } from "@/components/HeaderSeasonPicker";
 import { getCurrentSeason, getSeasons, SEASON_COOKIE } from "@/lib/queries";
@@ -97,6 +98,17 @@ export default async function RootLayout({
     cookies(),
   ]);
   const seasonLabel = currentSeason?.name ?? "Off Season";
+  // The Milkman panel greets a linked player by first name before any session starts.
+  const milkmanOn = Boolean(session && milkmanFlagOn());
+  const linkedPlayer = session && milkmanOn
+    ? (
+        await (await createSupabaseServerClient())
+          .from("players")
+          .select("first_name")
+          .eq("user_id", session.userId)
+          .maybeSingle()
+      ).data
+    : null;
   const authLinks: { href: string; label: string; match?: string }[] = session
     ? [
         ...(session.role === "admin"
@@ -199,7 +211,12 @@ export default async function RootLayout({
         </footer>
         <MobileHeaderController />
         <BottomNav authLinks={authLinks} />
-        {session && milkmanFlagOn() && <MilkmanButton />}
+        {milkmanOn && (
+          <MilkmanButton
+            firstName={linkedPlayer?.first_name ?? null}
+            canScore={session?.role === "admin" || session?.role === "scorekeeper"}
+          />
+        )}
         {/* Bottom, above the nav: at the top a toast covers the live scoreboard
             right when the scorekeeper looks up to check a save. */}
         <Toaster

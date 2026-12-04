@@ -14,8 +14,27 @@ def _when(now: datetime) -> str:
     return f"{t:%A, %B} {t.day} at {hour}:{t:%M %p}"
 
 
+CHECK_IN = """
+
+Pre-game check-in (you are talking to a scorekeeper):
+- On a game's check-in screen you can tick and untick players before the game. Nothing is saved until \
+the scorekeeper taps Start game.
+- "Blue twelve is out", "Garvin's in": call checkin_set with the team and player as you heard them. \
+"Add sub Jordan Lee for Blue at forward": call checkin_add_sub. Say the result in a few words.
+- "I'm out", "mark me in" or "mark me out" still go to mark_availability: on the check-in screen the app \
+changes their own row on the list instead, with no yes needed. Say its result.
+- "Who's in?", "who are we missing?", "that's everyone": call checkin_status and say its read-back, \
+which ends with "Tap Start game when you're ready."
+- You cannot start the game. Never say the game has started; the scorekeeper taps Start game.
+- "That's everyone" is not a goodbye: do not end the session for it.
+- If a check-in tool says to open the check-in screen first, say that."""
+
+
 def build_instructions(
-    player_name: str | None, now: datetime | None = None, persona: str = DEFAULT_PERSONA_NAME
+    player_name: str | None,
+    now: datetime | None = None,
+    persona: str = DEFAULT_PERSONA_NAME,
+    can_score: bool = False,
 ) -> str:
     when = _when(now or datetime.now(EASTERN))
     if player_name:
@@ -72,7 +91,8 @@ start over \
 if they want.
 - After confirm_action, say the result in a few words. If a tool says it failed or is not allowed, say that \
 plainly and never claim it worked.
-- You cannot edit or delete posts, change anyone else's availability, or do anything else that writes."""
+- You cannot edit or delete posts, change anyone else's availability, or do anything else that writes.\
+{CHECK_IN if can_score else ""}"""
 
 
 def greeting(player_name: str | None) -> str:

@@ -51,7 +51,8 @@ stored as aggregates.
 
 | Feature             | What it does                                                                                     |
 | ------------------- | ------------------------------------------------------------------------------------------------ |
-| **Roster check-in** | Pre-game check-in of who's playing, including adding subs.                                        |
+| **Roster check-in** | Pre-game check-in of who's playing, including adding subs. Can be done by voice with the Milkman ([docs](docs/MILKMAN.md#pre-game-check-in-scorekeepers-and-admins)). |
+| **Live lineup**     | **Edit lineup** on the live screen opens a sheet over the game: each in/out switch and added sub saves right away, and voice stays connected. |
 | **Home-screen app** | Installable as a PWA so the scoring view opens full-screen from the phone's home screen.          |
 | **Live scoring**    | Mobile-first scoring UI with a sticky running clock and GOAL / PENALTY-SHOT flows, each with UNDO. |
 | **OT & shootout**   | Sudden-death overtime and shootout sub-flows.                                                    |
@@ -102,7 +103,7 @@ button (or hold Space on a keyboard), say one event, and release. The agent reco
 
 Things you can say: "Goal Blue twelve, assists seven and twenty-two", "Penalty Yellow nine, tripping,
 Avenia shot, saved", "Start the period", "Stop the clock", "Resume the clock", "End of period",
-"Undo that", "Blue twelve is out", "Add sub Jordan Lee for Yellow on defense". A sub the league
+"Undo that", "Blue twelve is out", "Garvin's back in", "Add sub Jordan Lee for Yellow on defense". A sub the league
 doesn't have yet is created as a new player after you confirm the name. If a name or number matches more than one player, or a detail is missing ("Penalty",
 "Goal Blue", a goal with no assists said), the agent asks, and nothing is written until you answer.
 Say "unassisted" or "no" when there was no assist.

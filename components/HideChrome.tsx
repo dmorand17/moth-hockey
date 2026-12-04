@@ -7,6 +7,8 @@ import { useEffect } from "react";
 export function HideChrome() {
   useEffect(() => {
     document.body.classList.add("chrome-off");
+    // The live screen has its own voice scorekeeper: the Milkman hangs up.
+    window.dispatchEvent(new Event("moth:immersive"));
 
     // Flip iOS Safari's address bar / Android Chrome's top chrome to match
     // the scoreboard panel, then restore on unmount.

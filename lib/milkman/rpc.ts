@@ -13,6 +13,9 @@ export const MILKMAN_RPC = {
   boardPrepare: "milkman.board.prepare",
   confirm: "milkman.confirm",
   cancel: "milkman.cancel",
+  checkinRead: "milkman.checkin.read",
+  checkinSet: "milkman.checkin.set",
+  checkinAddSub: "milkman.checkin.addSub",
 } as const;
 export type MilkmanRpcMethod = (typeof MILKMAN_RPC)[keyof typeof MILKMAN_RPC];
 
@@ -85,4 +88,31 @@ export function parseConfirm(payload: string): { pendingId: string } | null {
   const o = parseObject(payload);
   if (!o || typeof o.pendingId !== "string" || o.pendingId.length === 0 || o.pendingId.length > 64) return null;
   return { pendingId: o.pendingId };
+}
+
+/** Names and teams as heard; anything longer isn't a name. */
+const NAME_MAX = 80;
+const name = (v: unknown): string | null | undefined => {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== "string" || v.length > NAME_MAX) return undefined;
+  return v.trim() || null;
+};
+
+export function parseCheckinSet(payload: string): { team: string | null; player: string; status: "in" | "out" } | null {
+  const o = parseObject(payload);
+  if (!o || (o.status !== "in" && o.status !== "out")) return null;
+  const team = name(o.team);
+  const player = name(o.player);
+  if (team === undefined || !player) return null;
+  return { team, player, status: o.status };
+}
+
+export function parseCheckinAddSub(payload: string): { team: string | null; player: string; position: string | null } | null {
+  const o = parseObject(payload);
+  if (!o) return null;
+  const team = name(o.team);
+  const player = name(o.player);
+  const position = name(o.position);
+  if (team === undefined || position === undefined || !player) return null;
+  return { team, player, position };
 }

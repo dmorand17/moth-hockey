@@ -55,7 +55,9 @@ lib/
   paginate.ts         page slicing helper
   players-export.ts   admin player filters and formula-safe CSV columns
   *.test.ts           `bun test` specs for the pure modules
-  milkman/            Milkman voice assistant: tools, fuzzy name resolution, stats, spoken times, rate limit
+  milkman/            Milkman voice assistant: tools, fuzzy name resolution, stats, spoken times, rate limit,
+                      tab RPC handlers, and pre-game check-in (checkin.ts + checkin-registry.ts, the bridge
+                      the open check-in screen registers)
   write-ups/          AI game write-ups: OpenRouter client, prompt, parse, data, generate
   usage/              AI/LiveKit cost tracker: price math, ingest auth+validation, agent reporter, stats (admin /admin/costs)
   supabase/           Supabase client factories + generated types
@@ -165,7 +167,7 @@ Route handlers:
 | `/admin/players/export` | admin session, else 403 (CSV of the current season's players, honoring the screen's `q` / `team` / `link` filters and an allowlisted `columns` set; names only when that param is missing or invalid) |
 | `/api/milkman/token` | signed-in Supabase session, else 401; per-user rate limit; 404 unless `NEXT_PUBLIC_MILKMAN=1` + LiveKit env (mints a LiveKit token and dispatches the `milkman` agent) |
 | `/api/milkman/tools/[tool]` | `Authorization: Bearer <tool pass>` signed by the token route, else 401 (read-only queries for the agent) |
-| `/admin/ai` | admin only (`requireRole`); Milkman model settings |
+| `/admin/settings` | admin only (`requireRole`); site settings, starting with the Milkman models |
 | Milkman RPC (LiveKit, into the open tab) | Agent participant only; navigation allowlist, and mark in or out / board post run as the signed-in user via `setAvailability` / `createPost` after a spoken yes (see MILKMAN.md) |
 | `/api/cron/write-ups` | `Authorization: Bearer $CRON_SECRET` (Vercel cron, `vercel.json`) |
 | `/api/admin/usage/ingest` | `Authorization: Bearer $USAGE_INGEST_TOKEN` (≥32 chars, constant-time; LiveKit agents report usage here — see [COSTS.md](./COSTS.md)) |

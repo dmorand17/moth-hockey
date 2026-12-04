@@ -24,6 +24,7 @@ import { MILKMAN_IDLE_MS, MILKMAN_MAX_MS } from "@/lib/milkman/config";
 import { createMilkmanRpc } from "@/lib/milkman/rpc-handlers";
 import { milkmanIntro } from "@/lib/milkman/intro";
 import { MILKMAN_LOG_TOPIC, mergeLog, rpcEntry, toolEntries, transcriptEntry, type LogEntry } from "@/lib/milkman/log";
+import { activeCheckIn } from "@/lib/milkman/checkin-registry";
 import { listMyUpcomingGames, preflightBoardPost } from "@/app/milkman-actions";
 import { setAvailability } from "@/app/account/actions";
 import { createPost } from "@/app/post-actions";
@@ -91,7 +92,7 @@ export function MilkmanButton({
       if (res.status === 401) throw new Error("Sign in to ask the Milkman.");
       if (res.status === 429) throw new Error("You've asked a lot. Try again in a few minutes.");
       if (!res.ok) throw new Error("The Milkman is unavailable right now.");
-      const body = (await res.json()) as { serverUrl: string; token: string };
+      const body = (await res.json()) as { serverUrl: string; token: string; playerId: string | null };
 
       const next = new Room({ audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       roomRef.current = next;
@@ -116,6 +117,9 @@ export function MilkmanButton({
         setAvailability: (gameId, status) => setAvailability({ gameId, status }),
         post: (text) => createPost({ body: text, gameId: null }),
         onPending: setPendingLabel,
+        // On the pre-game check-in screen the Milkman ticks and unticks its list.
+        checkIn: activeCheckIn,
+        myPlayerId: body.playerId,
       });
       for (const method of rpc.methods) {
         next.registerRpcMethod(method, async (data: RpcInvocationData) => {
@@ -133,9 +137,14 @@ export function MilkmanButton({
         addLog(toolEntries(await reader.readAll(), reader.info.id, reader.info.timestamp));
       });
 
+      // leave() (Done, or the live screen hanging up) may run during any await:
+      // stop rather than open a mic nobody can see.
+      const left = () => roomRef.current !== next;
       await next.connect(body.serverUrl, body.token);
+      if (left()) return void (await next.disconnect());
       await next.startAudio();
       await next.localParticipant.setMicrophoneEnabled(true);
+      if (left()) return void (await next.disconnect());
 
       setRoom(next);
       setStatus("live");
@@ -149,6 +158,13 @@ export function MilkmanButton({
   }, [addLog, bumpIdle, leave, router]);
 
   useEffect(() => () => void leave(), [leave]);
+  // The live scoring screen (HideChrome) hides this button; hang up rather than
+  // keep a hidden mic open next to the voice scorekeeper.
+  useEffect(() => {
+    const onImmersive = () => void leave();
+    window.addEventListener("moth:immersive", onImmersive);
+    return () => window.removeEventListener("moth:immersive", onImmersive);
+  }, [leave]);
 
   const live = Boolean(room && status === "live");
   const collapse = () => {

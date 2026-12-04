@@ -20,6 +20,9 @@ MILKMAN_RPC = {
     "boardPrepare": "milkman.board.prepare",
     "confirm": "milkman.confirm",
     "cancel": "milkman.cancel",
+    "checkinRead": "milkman.checkin.read",
+    "checkinSet": "milkman.checkin.set",
+    "checkinAddSub": "milkman.checkin.addSub",
 }
 
 UNREACHABLE = {"ok": False, "error": "I couldn't reach your browser tab. Is it still open?"}
@@ -160,3 +163,23 @@ async def confirm_action(browser: BrowserCall, gate: ConfirmGate) -> str:
 async def cancel_action(browser: BrowserCall, gate: ConfirmGate) -> str:
     gate.clear()
     return spoken(await browser(MILKMAN_RPC["cancel"], {}))
+
+
+# Pre-game check-in: the tab changes its own unsaved list (nothing is saved until
+# the scorekeeper taps Start game), so there is no spoken-yes gate here.
+
+
+async def checkin_status(browser: BrowserCall) -> str:
+    return spoken(await browser(MILKMAN_RPC["checkinRead"], {}))
+
+
+async def checkin_set(browser: BrowserCall, team: str | None, player: str, status: str) -> str:
+    return spoken(
+        await browser(MILKMAN_RPC["checkinSet"], {"team": team, "player": player, "status": status})
+    )
+
+
+async def checkin_add_sub(browser: BrowserCall, team: str | None, player: str, position: str | None) -> str:
+    return spoken(
+        await browser(MILKMAN_RPC["checkinAddSub"], {"team": team, "player": player, "position": position})
+    )

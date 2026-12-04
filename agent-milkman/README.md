@@ -7,7 +7,7 @@ Next.js build. Full design, cost controls and deploy steps: [`docs/MILKMAN.md`](
 The app's `/api/milkman/token` route (signed-in users only) dispatches this agent by name (`milkman`)
 into a fresh room. The agent greets, listens with speech-to-text turn detection, and answers with tools
 (`src/milkman/tools.py`) that call the app's read-only `/api/milkman/tools/<name>` routes with a signed pass from
-the dispatch metadata. It has no database key and no app secrets. It leaves when you say bye (`end_session`), after 30 s idle, or after 3 min total. It can also ask the person's open tab, over LiveKit RPC (`src/milkman/rpc.py`), to open a page or to prepare a write (mark out, post to the board) that the tab runs as the signed-in user after a spoken yes heard by speech-to-text (`ConfirmGate`). It never writes itself.
+the dispatch metadata. It has no database key and no app secrets. It leaves when you say bye (`end_session`), after 30 s idle, or after 3 min total. It can also ask the person's open tab, over LiveKit RPC (`src/milkman/rpc.py`), to open a page or to prepare a write (mark out, post to the board) that the tab runs as the signed-in user after a spoken yes heard by speech-to-text (`ConfirmGate`). It never writes itself. For admins and scorekeepers (`canScore` in the metadata) it also runs pre-game check-in on the open check-in screen (`checkin_status`, `checkin_set`, `checkin_add_sub`); those only change the screen's unsaved list until the scorekeeper taps Start game.
 
 ## Configuration
 

@@ -1,6 +1,7 @@
-// Shared allowlist of LiveKit Inference models the Milkman may run. The admin
-// settings page and the token route (and the agent, in models.py) only accept
-// these strings. Never take an arbitrary model from the client or from metadata.
+// LiveKit Inference models and voices for the Milkman. Admins type any id on
+// /admin/settings; isValidId checks its shape here, in the token route, and in the
+// agent (models.py), and the page's Test button asks LiveKit whether it works.
+// The lists below are suggestions only.
 //
 // Verified against LiveKit Inference docs
 // (https://docs.livekit.io/agents/models/inference/) on 2026-12-04. Options
@@ -57,6 +58,10 @@ export const TTS_MODELS: ModelOption[] = [
   { id: "fishaudio/drama-3", label: "Fish Audio Drama 3", verified: true },
   { id: "cartesia/sonic-3", label: "Cartesia Sonic 3", verified: true },
   { id: "cartesia/sonic-3.6", label: "Cartesia Sonic 3.6", verified: true },
+  { id: "inworld/inworld-tts-2", label: "Inworld TTS 2", verified: true },
+  { id: "xai/tts-1", label: "xAI TTS 1", verified: true, note: "no expressive mode" },
+  { id: "gradium/default", label: "Gradium", verified: true, note: "no expressive mode" },
+  { id: "rime/coda", label: "Rime Coda", verified: true, note: "no expressive mode" },
 ];
 
 /** Voice ids (the part after the model in a "model:voice" descriptor). */
@@ -68,6 +73,15 @@ export const TTS_VOICES: ModelOption[] = [
   { id: "e3cd384158934cc9a01029cd7d278634", label: "Laura (confident female narrator)", verified: true, note: "Fish Audio" },
   { id: "933563129e564b19a115bedd57b7406a", label: "Sarah (engaged speaker)", verified: true, note: "Fish Audio" },
   { id: "b347db033a6549378b48d00acb0d06cd", label: "Selene (meditative female voice)", verified: true, note: "Fish Audio" },
+  // Sports-page picks from docs/MILKMAN-VOICES.md. The note names the TTS model each voice needs.
+  { id: "Edward", label: "Edward (fast-talking, emphatic American male)", verified: true, note: "Inworld: inworld/inworld-tts-2" },
+  { id: "Ashley", label: "Ashley (warm, natural American female)", verified: true, note: "Inworld: inworld/inworld-tts-2" },
+  { id: "a167e0f3-df7e-4d52-a9c3-f949145efdab", label: "Blake (energetic American male)", verified: true, note: "Cartesia: cartesia/sonic-3" },
+  { id: "9626c31c-bec5-4cca-baa8-f8ba9e84c8bc", label: "Jacqueline (confident, young American female)", verified: true, note: "Cartesia: cartesia/sonic-3" },
+  { id: "helios", label: "Helios (upbeat, energetic)", verified: true, note: "xAI: xai/tts-1, no expressive mode" },
+  { id: "atlas", label: "Atlas (confident, announcer-like)", verified: true, note: "xAI: xai/tts-1, no expressive mode" },
+  { id: "6MFfc37kq0sBjBjy", label: "Sterling (warm, theatrical American male)", verified: true, note: "Gradium: gradium/default, no expressive mode" },
+  { id: "astra", label: "Astra (chipper, upbeat American female)", verified: true, note: "Rime: rime/coda, no expressive mode" },
 ];
 
 export const OPTIONS: Record<ModelSlot, ModelOption[]> = {
@@ -78,21 +92,24 @@ export const OPTIONS: Record<ModelSlot, ModelOption[]> = {
   ttsVoice: TTS_VOICES,
 };
 
-const ALLOWED: Record<ModelSlot, Set<string>> = {
-  stt: new Set(STT_MODELS.map((o) => o.id)),
-  sttLanguage: new Set(STT_LANGUAGES.map((o) => o.id)),
-  llm: new Set(LLM_MODELS.map((o) => o.id)),
-  tts: new Set(TTS_MODELS.map((o) => o.id)),
-  ttsVoice: new Set(TTS_VOICES.map((o) => o.id)),
+// Shapes only, kept in step with ID_PATTERNS in agent-milkman/src/milkman/models.py.
+const MODEL_ID = /^[a-z0-9-]+\/[A-Za-z0-9._-]{1,80}$/;
+const ID_PATTERNS: Record<ModelSlot, RegExp> = {
+  stt: MODEL_ID,
+  sttLanguage: /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/,
+  llm: MODEL_ID,
+  tts: MODEL_ID,
+  ttsVoice: /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}$/,
 };
 
-export const isAllowed = (slot: ModelSlot, id: string): boolean => ALLOWED[slot].has(id);
+/** Well formed for its slot. Whether LiveKit serves it is the Test button's job. */
+export const isValidId = (slot: ModelSlot, id: string): boolean => ID_PATTERNS[slot].test(id);
 
 /** Env overrides, then the code defaults. Invalid env values are ignored. */
 export function envDefaults(env: Record<string, string | undefined> = process.env): MilkmanModels {
   const pick = (slot: ModelSlot, envKey: string, fallback: string) => {
     const v = env[envKey]?.trim();
-    return v && isAllowed(slot, v) ? v : fallback;
+    return v && isValidId(slot, v) ? v : fallback;
   };
   return {
     stt: pick("stt", "MILKMAN_STT_MODEL", DEFAULT_MODELS.stt),
@@ -109,7 +126,7 @@ export function resolveModels(saved: Partial<MilkmanModels> | null, base: Milkma
   if (!saved) return out;
   (Object.keys(out) as ModelSlot[]).forEach((slot) => {
     const v = saved[slot]?.trim();
-    if (v && isAllowed(slot, v)) out[slot] = v;
+    if (v && isValidId(slot, v)) out[slot] = v;
   });
   return out;
 }

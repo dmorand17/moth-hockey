@@ -38,3 +38,10 @@ def test_prompt_ends_the_session_on_goodbye():
     p = build_instructions("Doug Morand", NOW)
     assert "end_session" in p
     assert "bye" in p.lower()
+
+
+def test_check_in_section_only_for_scorekeepers():
+    on = build_instructions("Doug Morand", NOW, can_score=True)
+    off = build_instructions("Doug Morand", NOW)
+    assert "check-in" in on and "Tap Start game" in on
+    assert "check-in" not in off and "Tap Start game" not in off

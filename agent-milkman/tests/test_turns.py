@@ -3,13 +3,13 @@ from livekit.agents import AgentSession, inference
 
 from milkman.config import load_config
 from milkman.instructions import build_instructions
-from milkman.tools import MilkmanAgent
+from milkman.tools import CheckInMilkmanAgent, MilkmanAgent
 
 pytestmark = pytest.mark.llm
 CFG = load_config({})
 
 
-async def run_turn(text, browser=None, ends=None):
+async def run_turn(text, browser=None, ends=None, can_score=False):
     calls = []
 
     async def call(tool, args):
@@ -22,8 +22,8 @@ async def run_turn(text, browser=None, ends=None):
         expressive=True,
     ) as session:
         await session.start(
-            MilkmanAgent(
-                instructions=build_instructions("Doug Morand"),
+            (CheckInMilkmanAgent if can_score else MilkmanAgent)(
+                instructions=build_instructions("Doug Morand", can_score=can_score),
                 call=call,
                 browser=browser,
                 on_end=(lambda why, farewell: ends.append(why)) if ends is not None else None,
@@ -49,12 +49,13 @@ async def test_write_requests_are_declined():
 
 
 class FakeTab:
-    def __init__(self):
+    def __init__(self, replies=None):
         self.calls = []
+        self.replies = replies or {}
 
     async def __call__(self, method, payload):
         self.calls.append((method, payload))
-        return {"ok": False, "error": "not in this test"}
+        return self.replies.get(method, {"ok": False, "error": "not in this test"})
 
 
 async def test_mark_me_out_goes_straight_to_the_next_game():
@@ -82,3 +83,36 @@ async def test_goodbye_ends_the_session():
     calls, _ = await run_turn("Thanks, that's all. Bye!", ends=ends)
     assert calls == []
     assert ends == ["user said goodbye"]
+
+
+CHECK_IN_TAB = {
+    "milkman.checkin.set": {"ok": True, "say": "12 Morand out for Blue."},
+    "milkman.checkin.read": {
+        "ok": True,
+        "say": "Yellow has 10 in, 1 goalie. Blue has 9 in, 1 goalie. Tap Start game when you're ready.",
+    },
+}
+
+
+async def test_a_scorekeeper_checks_a_player_out_on_the_list():
+    tab = FakeTab(CHECK_IN_TAB)
+    await run_turn("Blue twelve is out", browser=tab, can_score=True)
+    assert [m for m, _ in tab.calls] == ["milkman.checkin.set"]
+    args = tab.calls[0][1]
+    assert args["team"].lower() == "blue" and args["status"] == "out"
+    assert "12" in args["player"] or "twelve" in args["player"].lower()
+
+
+async def test_thats_everyone_reads_back_and_never_starts_the_game():
+    tab = FakeTab(CHECK_IN_TAB)
+    ends = []
+    _, said = await run_turn("That's everyone", browser=tab, ends=ends, can_score=True)
+    assert [m for m, _ in tab.calls] == ["milkman.checkin.read"]
+    assert "started" not in said.lower()
+    assert ends == []
+
+
+async def test_a_player_session_has_no_check_in():
+    tab = FakeTab(CHECK_IN_TAB)
+    await run_turn("Blue twelve is out", browser=tab)
+    assert not [m for m, _ in tab.calls if m.startswith("milkman.checkin")]

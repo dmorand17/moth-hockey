@@ -35,6 +35,7 @@ WRITE_ACK: dict[str, str] = {
     "undo_last_event": "Scratched that.",
     "mark_out": "Marked out.",
     "add_sub": "Sub's in.",
+    "mark_in": "Back in.",
 }
 
 
@@ -203,6 +204,19 @@ the score."""
         """Take a checked-in player out of this game's lineup, for "Blue twelve is out" or "mark Garvin \
 out". Refused if they already have a goal, assist, or penalty."""
         return await self._write(ctx, "mark_out", {"team": team, "player": player})
+
+    @function_tool(name="mark_in")
+    async def mark_in(
+        self,
+        ctx: RunContext,
+        team: Annotated[str | None, _desc("The player's team as spoken. Null if not said.")],
+        player: Annotated[
+            str | None, _desc('The player as spoken, for example "12" or "Garvin". Null if not said yet.')
+        ],
+    ) -> str | ToolResult:
+        """Put a rostered player back into this game's lineup, for "Garvin's back in" or "Blue twelve is \
+in". For someone not on the team's roster, use add_sub instead."""
+        return await self._write(ctx, "mark_in", {"team": team, "player": player})
 
     @function_tool(name="add_sub")
     async def add_sub(

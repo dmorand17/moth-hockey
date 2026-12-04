@@ -11,7 +11,7 @@ const ADMIN_NAV = [
   { href: "/admin/content", label: "Content" },
   { href: "/admin/seasons", label: "Seasons" },
   { href: "/admin/costs", label: "Costs" },
-  { href: "/admin/ai", label: "AI" },
+  { href: "/admin/settings", label: "Settings" },
 ];
 
 const isActive = (pathname: string, href: string) =>

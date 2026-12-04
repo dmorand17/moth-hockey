@@ -100,7 +100,35 @@ participant, and the room holds just you and the agent.
   The agent can still only call the fixed methods the tab registers.
 
 Not built: editing or deleting posts, replying to threads, game-thread posts,
-marking out other players (captain/admin), or opening a specific player or team page.
+marking out other players outside check-in (captain/admin), or opening a specific player or team page.
+
+## Pre-game check-in (scorekeepers and admins)
+
+On a scheduled game's check-in screen (`/score/<gameId>`), a scorekeeper or admin can run check-in by voice.
+The token route sets `canScore` in the dispatch metadata for the `admin` and `scorekeeper` roles; only then
+does the agent get the check-in tools (`CheckInMilkmanAgent` in `tools.py`) and the check-in part of its prompt.
+
+| You say | Tool | What happens |
+| --- | --- | --- |
+| "Blue twelve is out", "Garvin's in" | `checkin_set` | Ticks or unticks that player on the screen's list. |
+| "Add sub Jordan Lee for Blue at forward" | `checkin_add_sub` | Adds someone already in the league as a ticked sub. New players are added on screen with **New sub**. |
+| "Who's in?", "That's everyone" | `checkin_status` | Reads back each team's count and goalies, who on the roster isn't ticked, and "Tap Start game when you're ready." |
+| "I'm out", "Mark me in" | `mark_availability` | On the check-in screen the tab changes the speaker's own row instead of saving their availability. |
+
+- **Nothing is saved until START GAME.** While `RosterCheckIn` (start mode) is open it registers a bridge in
+  `lib/milkman/checkin-registry.ts`. The `milkman.checkin.*` methods change the same unsaved state a tap does,
+  through the pure functions in `lib/milkman/checkin.ts`. Names are matched with `lib/voice/resolve.ts`, and a
+  name that fits more than one player is asked back. These changes need no spoken yes and don't count toward
+  the 3-write limit.
+- **The Milkman never starts the game.** The scorekeeper taps **Start game**.
+- **Off the check-in screen** the check-in tools answer "Open the game's check-in screen on the Score page
+  first."
+- **It won't leave unsaved changes.** While the list differs from when the screen opened, `show_page` is
+  refused: "Tap Start game first, or I'd lose your check-in changes."
+- **Starting the game hangs up the Milkman.** The live screen (`HideChrome`) fires `moth:immersive`, and
+  `MilkmanButton` leaves the room, so the Milkman's mic is never open next to the voice scorekeeper.
+- The session limits are unchanged (30 s idle, 3 min cap, 5 sessions per 10 minutes). During a long check-in,
+  tap the button again for each group of arrivals.
 
 ## Persona and greeting
 
@@ -143,20 +171,29 @@ tool calls the agent sends a summary to the person's tab on the `milkman.log` te
 
 ## Model settings
 
-Admins pick the Milkman's STT, STT language, LLM, TTS and TTS voice on **`/admin/ai`** (also in the
-admin nav as **AI**). Choices are stored in the one-row `milkman_settings` table
-(`supabase/migrations/0036_milkman_settings.sql`; null means "use the env default"). The token route
-reads the row when it mints a session and puts the effective models in the agent dispatch metadata.
-The agent validates every id against the same allowlist (`lib/milkman/models.ts`,
-`agent-milkman/src/milkman/models.py`) and falls back to env defaults for anything unknown, so a
-change takes effect on the **next session** with no agent redeploy.
+Admins type the Milkman's STT, STT language, LLM, TTS and TTS voice on **`/admin/settings`** (also in the
+admin nav as **Settings**). Any LiveKit Inference id works; the fields suggest the ones checked against the
+[LiveKit Inference model list](https://docs.livekit.io/agents/models/inference/) on 2026-12-04 (`lib/milkman/models.ts`),
+and include the sports-page voices from [MILKMAN-VOICES.md](./MILKMAN-VOICES.md) with the TTS model each needs. Choices are stored in the one-row
+`milkman_settings` table (`supabase/migrations/0036_milkman_settings.sql`; null means "use the env default").
+The token route reads the row when it mints a session and puts the effective models in the agent dispatch
+metadata, so a change takes effect on the **next session** with no agent redeploy.
 
-The allowlist is the only set of strings the admin form, the server action and the agent will accept.
-It was checked against the [LiveKit Inference model list](https://docs.livekit.io/agents/models/inference/)
-on 2026-12-04. STT includes the ones Doug asked for (`deepgram/nova-3`, `meta/muse-voice-transcribe-1.0`,
-`assemblyai/universal-3-6-pro`, `cartesia/ink-whisper`) plus Flux and Ink 2. Language is a separate
-slot (default `en`); use that rather than a `:en` suffix on the model id. GPT-4.1 mini stays the LLM
-default even though LiveKit currently marks it deprecated.
+- **Shape check.** Saving, the token route and the agent (`agent-milkman/src/milkman/models.py`) all accept only
+  well-formed ids: `provider/model` for the models, a language code such as `en` or `en-US`, and a voice id or
+  name on its own (no `model:` prefix). Anything else falls back to the env default. The two pattern sets are
+  kept in step by a test.
+- **Test buttons.** **Test language model** sends one tiny chat request to LiveKit Inference. **Test voice**
+  speaks "Hey, Virtual Milkman here…" with the typed TTS model and voice and plays it back, with LiveKit's
+  silent fallback turned off so a wrong voice fails instead of quietly using another
+  (`lib/milkman/inference-check.ts`). Each is a real request billed to the Milkman's LiveKit project, a few
+  seconds of audio at most. Speech to text isn't tested here because it needs audio in.
+- **Fallback in a session.** If a chosen model or voice differs from the env default, the agent passes the
+  default as a backup: LiveKit Inference switches STT and TTS server-side, and the LLM goes through
+  `llm.FallbackAdapter`. A model that breaks mid-session falls back instead of ending it.
+
+Language is a separate slot (default `en`); use that rather than a `:en` suffix on the model id. GPT-4.1 mini
+stays the LLM default even though LiveKit currently marks it deprecated.
 
 The cost tracker (`/admin/costs`) needs a price row for any model you switch to that isn't already
 priced; unpriced usage shows as unpriced. This page is a sibling of the costs page, built to be easy

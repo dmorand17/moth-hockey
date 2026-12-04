@@ -41,6 +41,7 @@ this doc reflects what the migrations actually create.
 | `0031_standings_tiebreakers.sql` | Default `seasons.tiebreakers` is `{pim,ga,gf}`; backfills rows still on `{wins,diff,gf}` |
 | `0032_game_voice_log.sql` | `game_voice_log` — admin-only record of voice-scorekeeper interactions per game |
 | `0033_ai_usage_costs.sql` | `ai_usage_events` (admin-read RLS; service-role inserts) and `ai_price_table` (admin CRUD), seeded with LiveKit rates. See [`COSTS.md`](./COSTS.md) |
+| `0034_tts_audio_seconds_price.sql` | $0 `ai_price_table` row for `cartesia/sonic-3` `tts_audio_seconds` (Sonic 3 bills per character), so voice sessions aren't flagged unpriced |
 
 Enum changes are isolated in `0003` on purpose: Postgres won't let a new enum
 value be used in the same transaction that adds it.

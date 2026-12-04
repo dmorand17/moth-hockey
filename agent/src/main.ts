@@ -16,6 +16,8 @@ import { fileURLToPath } from 'node:url';
 import { config } from './config.ts';
 import { buildInstructions, keytermsFrom, type GameState } from './instructions.ts';
 import { RPC_PREFIX, createTools } from './tools.ts';
+import { parseDispatchMetadata } from './dispatch.ts';
+import { reportSessionUsage, type ModelUsageLike } from './usage.ts';
 
 const RPC_TIMEOUT_MS = 10_000;
 // Most a greeting waits for the scorekeeper's mic (the mic prompt can be slow).
@@ -82,6 +84,24 @@ export default defineAgent({
       tts: new inference.TTS({ model: config.ttsModel, voice: config.ttsVoice }),
       keytermsOptions: { keyterms: keytermsFrom(state) },
       turnHandling: { turnDetection: 'manual' },
+    });
+
+    // Report this session's usage to the app's cost tracker (docs/COSTS.md).
+    const startedAt = Date.now();
+    ctx.addShutdownCallback(async () => {
+      if (!config.usageIngestUrl || !config.usageIngestToken) return;
+      const { gameId, userId } = parseDispatchMetadata(ctx.job.metadata);
+      const res = await reportSessionUsage({
+        url: config.usageIngestUrl,
+        token: config.usageIngestToken,
+        source: 'scorekeeper_agent',
+        sessionId: `${ctx.room.name}:${ctx.job.id}`,
+        gameId,
+        userId,
+        sessionMs: Date.now() - startedAt,
+        modelUsage: session.usage.modelUsage as ModelUsageLike[],
+      });
+      if (!res.ok) console.warn('[moth-voice] usage report failed', res);
     });
 
     await session.start({

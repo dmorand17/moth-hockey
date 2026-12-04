@@ -50,14 +50,14 @@ Rules:
    gh pr create --base staging --title "feat(scope): ..." --body "..."
    ```
 
-5. If the branch adds a migration, push it to staging before you merge. See [Push a migration](#push-a-migration).
-6. Merge when approved. Staging deploys on its own.
+5. Merge when approved. Staging deploys on its own.
+6. If the branch adds a migration, push it to staging right after the merge. See [Push a migration](#push-a-migration).
 
 ## Push a migration
 
 Migrations live in `supabase/migrations/` as `NNNN_name.sql`. Test yours locally first with `just db-reset`.
 
-Merging deploys the code, and new code that reads a missing table or column fails. So apply the migration to the target project before you merge. Migrations here only add things, so applying them early is safe.
+Push a migration right after you merge the PR that adds it. Until it's applied, new code that reads the missing table or column fails, so don't leave a gap.
 
 `just db-push` wraps `scripts/supabase-push.sh`. It reads credentials from `.env.staging` or `.env.production` (copy `.env.example` and fill in the "Scripts" section).
 
@@ -83,7 +83,8 @@ See [`SUPABASE.md`](./SUPABASE.md) for the token permissions and how to fix migr
 
    It creates a PR from `staging` to `main` titled `Staging to Prod`. The body lists the feature PRs, any new migrations, and a checklist. If nothing is waiting or a PR is already open, it says so and stops.
 
-2. If the PR lists migrations, push them to prod before you merge:
+2. Review and merge the PR on GitHub. Merging is your call. Claude doesn't merge it.
+3. If the PR lists migrations, push them to prod right after the merge:
 
    ```bash
    just db-push prod --dry-run
@@ -92,7 +93,6 @@ See [`SUPABASE.md`](./SUPABASE.md) for the token permissions and how to fix migr
 
    Check the Supabase dashboard to confirm they applied. CI also flags new migrations on PRs into `main`.
 
-3. Review and merge the PR on GitHub. Merging is your call. Claude doesn't merge it.
 4. Confirm the Vercel production deploy succeeded, in the Vercel dashboard or the GitHub status check.
 5. Spot-check the changed areas in prod.
 6. If the release changed the voice agents, deploy them. They don't deploy with the app:

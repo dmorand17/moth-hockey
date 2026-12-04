@@ -120,7 +120,7 @@ Migrations live in `supabase/migrations/` as `NNNN_name.sql`. They run in number
    ```
 
 5. Add a row for the migration to [`DATABASE.md`](./DATABASE.md), and update its table, RLS and function sections.
-6. Before the code that needs it merges, push the migration to the cloud project. See [`SUPABASE.md`](./SUPABASE.md#pushing-migrations-to-a-cloud-project).
+6. Right after the code that needs it merges, push the migration to the cloud project. See [`SUPABASE.md`](./SUPABASE.md#pushing-migrations-to-a-cloud-project).
 
 If you changed the schema in Studio instead, capture it as a migration file:
 

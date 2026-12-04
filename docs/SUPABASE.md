@@ -70,9 +70,9 @@ If `SUPABASE_ACCESS_TOKEN` or `SUPABASE_DB_PASSWORD` isn't exported, the script 
 
 ## When to migrate
 
-Vercel deploys by branch. The `staging` branch builds a Preview against the staging project. `main` builds Production against the prod project. Merging deploys, so **migrate the target project before you merge**. New code that queries a missing table or column will error.
+Vercel deploys by branch. The `staging` branch builds a Preview against the staging project. `main` builds Production against the prod project. **Migrate the target project right after you merge.** Until you do, new code that queries a missing table or column will error, so don't leave a gap.
 
-Migrations here are additive and backward compatible, so applying them before the deploy is safe. CI (`.github/workflows/ci.yml`) adds a warning to `main` PRs that add migrations, as a reminder.
+CI (`.github/workflows/ci.yml`) adds a warning to `main` PRs that add migrations, as a reminder.
 
 ## Link a cloud project by hand
 

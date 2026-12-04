@@ -10,6 +10,7 @@
 - [RELEASING.md](./RELEASING.md) — release process: branch model, feature → staging → main flow, migration pushes, release tagging.
 - [MILKMAN.md](./MILKMAN.md) — the Milkman voice assistant (signed-in, read-only): flow, tools, cost controls, env vars, deploy.
 - [OPERATIONS.md](./OPERATIONS.md) — recurring ops runbook: refresh staging seed data (keep users), load a single season.
+- [COSTS.md](./COSTS.md) — `/admin/costs` AI/LiveKit cost tracker: ingest API, agent wiring, pricing sources.
 - [EMAIL.md](./EMAIL.md) — auth email/SMTP: fixing "email rate limit exceeded" in prod via a custom SMTP provider.
 
 ## Decisions (`adr/`)

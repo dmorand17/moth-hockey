@@ -23,6 +23,7 @@ import { getBoardViewer, getSessionIfRole } from "@/lib/auth";
 import { getGamePosts } from "@/lib/queries";
 import { PostThread } from "@/components/PostThread";
 import { formatClock, formatDate, formatPeriod, formatTime } from "@/lib/format";
+import { VoiceLog, type VoiceLogRow } from "@/components/VoiceLog";
 
 type PlayerRef = { id: string; first_name: string; last_name: string };
 type TeamRef = { id: string; name: string; slug: string; color: string };
@@ -117,6 +118,17 @@ export default async function GamePage({
   const awayView = awayTeam ?? tbdTeam;
 
   const viewerIsAdmin = !!(await getSessionIfRole(["admin"]));
+
+  // Voice log: admins only (RLS enforces it too). Skip the query for everyone else.
+  const voiceLog: VoiceLogRow[] = viewerIsAdmin
+    ? ((
+        await supabase
+          .from("game_voice_log")
+          .select("id, kind, text, tool, args, result, created_at")
+          .eq("game_id", id)
+          .order("id", { ascending: false })
+      ).data ?? [])
+    : [];
 
   const [gamePosts, boardViewer] = await Promise.all([getGamePosts(id), getBoardViewer()]);
 
@@ -609,6 +621,7 @@ export default async function GamePage({
             ))}
           </ol>
         )}
+        {viewerIsAdmin && !isScheduled && <VoiceLog rows={voiceLog} />}
               </>
             ),
           },

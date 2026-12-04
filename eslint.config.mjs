@@ -18,6 +18,10 @@ const eslintConfig = defineConfig([
     ".claude/**",
     // Separate package (own deps, typechecked on its own).
     "agent-milkman/**",
+    // Local git worktrees: other checkouts of this repo, linted from their own root.
+    ".worktrees/**",
+    // The voice agent is its own package with its own tsconfig (agent/).
+    "agent/**",
   ]),
 ]);
 

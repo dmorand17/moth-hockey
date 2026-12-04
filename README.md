@@ -56,6 +56,8 @@ stored as aggregates.
 | **Live scoring**    | Mobile-first scoring UI with a sticky running clock and GOAL / PENALTY-SHOT flows, each with UNDO. |
 | **OT & shootout**   | Sudden-death overtime and shootout sub-flows.                                                    |
 | **Finalize**        | Lock a game once it's complete. Finalized games can no longer be edited by scorekeepers.          |
+| **Voice (beta)**    | Push-to-talk scoring: hold the button (or Space), say a goal or penalty, release. Behind a flag. See [Voice scorekeeper](#voice-scorekeeper-beta). |
+| **MCP (beta)**      | Remote MCP server so an AI client can record goals and penalties. Behind a flag. See [Scorekeeping MCP server](#scorekeeping-mcp-server-beta). |
 
 ### Captain
 
@@ -90,6 +92,155 @@ Auth is passwordless **magic-link** only — players sign in once or twice a sea
 | `admin`        | First one promoted by hand; rest via UI | Everything — full CRUD, season management, awards, and role assignment.          |
 
 Contact info (email/phone) is never exposed on public pages; RLS limits reads to self, admins, and captains.
+
+## Voice scorekeeper (beta)
+
+Push-to-talk scoring on the live scorekeeper page, built on [LiveKit Agents](https://docs.livekit.io/agents/).
+It works like a walkie-talkie: under **Use your voice**, tap **Start**, then hold the round push-to-talk
+button (or hold Space on a keyboard), say one event, and release. The agent records it and reads it back, for example
+"Blue goal, 12 Morand, from 7 Avenia. Blue 2, Yellow 1."
+
+Things you can say: "Goal Blue twelve, assists seven and twenty-two", "Penalty Yellow nine, tripping,
+Avenia shot, saved", "Start the period", "Stop the clock", "Resume the clock", "End of period",
+"Undo that", "Blue twelve is out", "Add sub Jordan Lee for Yellow on defense". A sub the league
+doesn't have yet is created as a new player after you confirm the name. If a name or number matches more than one player, or a detail is missing ("Penalty",
+"Goal Blue", a goal with no assists said), the agent asks, and nothing is written until you answer.
+Say "unassisted" or "no" when there was no assist.
+
+How it fits together:
+
+- `components/VoiceControl.tsx` joins the room `moth-game-<gameId>-<session>` with a token from
+  `POST /api/voice/token` (admin or scorekeeper, live games only). The token dispatches the agent by
+  name ([explicit dispatch](https://docs.livekit.io/agents/server/agent-dispatch/)).
+- The mic is published but muted. A press unmutes it and calls the agent's `start_turn` RPC; a
+  release mutes it and calls `end_turn`, which commits the turn
+  ([manual turn control](https://docs.livekit.io/agents/logic/turns/#manual)). Nothing is sent or
+  transcribed between presses.
+- The agent (`agent/`, Node.js) turns speech into tool calls. Each tool is an
+  [RPC](https://docs.livekit.io/transport/data/rpc/) back to the scorekeeper tab, which resolves names
+  and numbers (`lib/voice/resolve.ts`) and runs the normal server actions under the signed-in
+  scorekeeper's session (`lib/voice/commands.ts`). The agent never gets database access.
+- Events are stamped with the clock at the moment the button was pressed.
+- Voice pauses after 3 minutes without a press, or 2 minutes with the page hidden: the page
+  leaves the room and the agent leaves with it, so agent minutes stop. Tap the mic to reconnect.
+- The panel uses LiveKit's `BarVisualizer` (agent audio and state), `useVoiceAssistant`,
+  `RoomAudioRenderer`, and `StartAudio` (for iOS autoplay). The hold-to-talk button stays custom.
+- A short synthesized chirp plays when the mic opens, and a softer lower one when it closes
+  (Web Audio, not a trademarked sample). A Chirp on/off control is saved in `localStorage`.
+  The chirp plays while the published mic is muted, with a short delay before unmute.
+- After a successful write the agent speaks a short rink call ("Goal's in.", "Penalty's in.",
+  "Puck's dropped.", "Clock's stopped.", "Scratched that."). Questions and errors are spoken in
+  full. The on-screen caption and event list still show the details.
+
+### Setup
+
+1. Create a LiveKit Cloud project (the free Build plan is enough to try it).
+2. Deploy the agent from `agent/`. See [`agent/README.md`](agent/README.md).
+3. Set these on Vercel (Preview first), then redeploy:
+
+| Variable | Value |
+| --- | --- |
+| `NEXT_PUBLIC_VOICE_SCOREKEEPER` | `1` shows the voice panel. Unset or anything else hides it, and the token route answers 404. |
+| `LIVEKIT_URL` | `wss://<project>.livekit.cloud` |
+| `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` | From LiveKit Cloud → Settings → API keys. Server-only. |
+| `LIVEKIT_AGENT_NAME` | Optional. Defaults to `moth-scorekeeper`. Must match the agent's `LIVEKIT_AGENT_NAME`. |
+
+Jersey numbers come from the season roster (`team_players.jersey_number`). Names work without them.
+
+## Scorekeeping MCP server (beta)
+
+`/api/mcp` is a remote [MCP](https://modelcontextprotocol.io) server (Streamable HTTP, stateless,
+built with [`mcp-handler`](https://github.com/vercel/mcp-handler)). An AI client such as Claude or
+Cursor can use it to score a live game.
+
+Tools: `list_games`, `select_game`, `get_game_state`, `record_goal`, `record_penalty`,
+`start_period`, `advance_period`, `pause_clock`, `resume_clock`, `undo_last_event`.
+
+- Players are matched by number or name with the same code as voice (`lib/voice/resolve.ts`), and
+  ambiguous matches come back as a question instead of a write.
+- Writes go through `lib/scoring/live.ts`, the same functions the scorekeeper's buttons use, and
+  only live games can be changed.
+- The server keeps no session. Every tool takes an optional `game_id`. Without one it uses the only
+  live game. `select_game` finds a game id by team names.
+- There is no running clock on the server. `record_goal` and `record_penalty` take optional `period`
+  and `clock` ("mm:ss") and default to the game's last saved clock. `pause_clock` / `start_period` /
+  `resume_clock` save a clock you pass; the running clock stays on the scorekeeper screen.
+
+### Setup
+
+| Variable | Value |
+| --- | --- |
+| `MCP_ENABLED` | `1` turns the endpoint on. Otherwise `/api/mcp` answers 404. |
+| `MCP_API_TOKEN` | A random secret of at least 32 characters, for example `openssl rand -hex 32`. Every request needs `Authorization: Bearer <token>`. |
+
+The token gives scorekeeper powers on live games and nothing else. It is one shared token (v1).
+Rotate it by changing the env var and redeploying. Per-user hashed tokens with an admin page are a
+possible next step. The route uses the service-role client only after the token check.
+
+### Connect a client
+
+Claude Code:
+
+```bash
+claude mcp add --transport http moth https://moth-hockey.vercel.app/api/mcp \
+  --header "Authorization: Bearer $MOTH_MCP_TOKEN"
+```
+
+Cursor (`~/.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "moth": {
+      "url": "https://moth-hockey.vercel.app/api/mcp",
+      "headers": { "Authorization": "Bearer <MCP_API_TOKEN>" }
+    }
+  }
+}
+```
+
+Claude Desktop, or any stdio-only client, through `mcp-remote`:
+
+```json
+{
+  "mcpServers": {
+    "moth": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://moth-hockey.vercel.app/api/mcp",
+               "--header", "Authorization: Bearer <MCP_API_TOKEN>"]
+    }
+  }
+}
+```
+
+Use a preview URL while testing on staging.
+
+### Using the MCP server from the voice agent instead of browser RPC
+
+LiveKit Agents for Node.js can load tools from a remote MCP server
+([docs](https://docs.livekit.io/agents/logic/tools/mcp/)). The agent could replace its RPC tools with:
+
+```ts
+import { llm } from '@livekit/agents';
+
+tools: [
+  new llm.MCPToolset({
+    id: 'moth',
+    mcpServer: new llm.MCPServerHTTP({
+      url: 'https://moth-hockey.vercel.app/api/mcp',
+      headers: { Authorization: `Bearer ${process.env.MOTH_MCP_TOKEN}` },
+    }),
+    allowedTools: ['get_game_state', 'record_goal', 'record_penalty', 'advance_period', 'undo_last_event'],
+  }),
+],
+```
+
+(`@modelcontextprotocol/client` is an optional peer dependency of `@livekit/agents`.) Trade-offs
+before switching: the agent would hold a scorekeeper-level secret; writes would no longer carry the
+scorekeeper's own session; the browser's running clock would not be visible, so the agent would have
+to pass `clock` itself; and the scorekeeper screen would only see new events after a refresh. Browser
+RPC stays the default because it has none of these gaps. MCP would let voice work without the
+scorekeeper page open.
 
 ## Tech stack
 
@@ -199,6 +350,7 @@ Project docs live in [`docs/`](docs/README.md):
 - [RELEASING.md](docs/RELEASING.md) — branch model, migration pushes, and release tagging.
 - [MILKMAN.md](docs/MILKMAN.md) — the Milkman voice assistant: design, env vars, cost controls, deploy.
 - [OPERATIONS.md](docs/OPERATIONS.md) — ops runbook: refresh staging seed data, load a season.
+- [COSTS.md](docs/COSTS.md) — admin cost tracker for LiveKit/AI usage.
 - [EMAIL.md](docs/EMAIL.md) — auth email / custom SMTP setup.
 - [initial-build/PLAN.md](docs/initial-build/PLAN.md) — the master build plan and living source of truth.
 - [adr/](docs/adr/README.md) — Architecture Decision Records.

@@ -68,6 +68,83 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_price_table: {
+        Row: {
+          created_at: string
+          effective_from: string
+          id: string
+          model: string
+          note: string | null
+          unit: string
+          usd_per_unit: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          effective_from?: string
+          id?: string
+          model: string
+          note?: string | null
+          unit: string
+          usd_per_unit: number
+        }
+        Update: {
+          created_at?: string
+          effective_from?: string
+          id?: string
+          model?: string
+          note?: string | null
+          unit?: string
+          usd_per_unit?: number
+        }
+        Relationships: []
+      }
+      ai_usage_events: {
+        Row: {
+          created_at: string
+          est_cost_usd: number | null
+          game_id: string | null
+          id: string
+          meta: Json
+          metric: string
+          model: string
+          provider: string | null
+          quantity: number
+          session_id: string
+          source: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          est_cost_usd?: number | null
+          game_id?: string | null
+          id?: string
+          meta?: Json
+          metric: string
+          model: string
+          provider?: string | null
+          quantity: number
+          session_id: string
+          source: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          est_cost_usd?: number | null
+          game_id?: string | null
+          id?: string
+          meta?: Json
+          metric?: string
+          model?: string
+          provider?: string | null
+          quantity?: number
+          session_id?: string
+          source?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       content_pages: {
         Row: {
           body_md: string
@@ -330,6 +407,51 @@ export type Database = {
             columns: ["team_id"]
             isOneToOne: false
             referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      game_voice_log: {
+        Row: {
+          args: Json | null
+          created_at: string
+          created_by: string | null
+          game_id: string
+          id: number
+          kind: string
+          result: Json | null
+          text: string
+          tool: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          args?: Json | null
+          created_at?: string
+          created_by?: string | null
+          game_id: string
+          id?: never
+          kind: string
+          result?: Json | null
+          text?: string
+          tool?: string | null
+        }
+        Update: {
+          args?: Json | null
+          created_at?: string
+          created_by?: string | null
+          game_id?: string
+          id?: never
+          kind?: string
+          result?: Json | null
+          text?: string
+          tool?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_voice_log_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
             referencedColumns: ["id"]
           },
         ]

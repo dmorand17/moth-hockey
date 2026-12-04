@@ -4,13 +4,37 @@ import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { type ActionResult } from "@/lib/action-result";
+import { type ActionResult, dbFail } from "@/lib/action-result";
 import { formatPeriod } from "@/lib/format";
 import { PENALTY_TYPES, type PenaltyType } from "./penalty-types";
 import { generateAndStore } from "@/lib/write-ups/generate";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { syncAvailabilityFromLineup } from "@/lib/lineup-availability";
+import { toVoiceLogRows } from "@/lib/voice/log";
+import {
+  advancePeriodCore,
+  recordGoalCore,
+  recordPenaltyCore,
+  seedClockForPeriod as seedClock,
+  setClockCore,
+  undoEventCore,
+  type ScoringClient,
+} from "@/lib/scoring/live";
+
+// The live-scoring writes live in lib/scoring/live.ts so the MCP server shares
+// them. These actions add the role check, the user-scoped client (RLS), and
+// cache revalidation.
+const asScoring = (supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>) =>
+  supabase as unknown as ScoringClient;
+
+async function seedClockForPeriod(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  gameId: string,
+  period: number,
+): Promise<number> {
+  return seedClock(asScoring(supabase), gameId, period);
+}
 
 type Position = "forward" | "defense" | "goalie";
 
@@ -50,7 +74,7 @@ export async function createNewSub(input: {
     .insert({ first_name: first, last_name: last })
     .select("id, first_name, last_name")
     .single();
-  if (error) return { ok: false, error: error.message };
+  if (error) return dbFail(error);
 
   return {
     ok: true,
@@ -87,7 +111,7 @@ export async function startGame(input: {
     .select("status, season_id")
     .eq("id", input.gameId)
     .single();
-  if (gameErr) return { ok: false, error: gameErr.message };
+  if (gameErr) return dbFail(gameErr);
   if (gameRow.status !== "scheduled") {
     return { ok: false, error: `Game is already ${gameRow.status}; can't start.` };
   }
@@ -97,7 +121,7 @@ export async function startGame(input: {
     .select("period_length_minutes")
     .eq("id", gameRow.season_id)
     .single();
-  if (seasonErr) return { ok: false, error: seasonErr.message };
+  if (seasonErr) return dbFail(seasonErr);
 
   const appearances = [
     ...input.homeRoster.map((p) => ({
@@ -117,7 +141,7 @@ export async function startGame(input: {
   ];
 
   const { error: insertErr } = await supabase.from("game_appearances").insert(appearances);
-  if (insertErr) return { ok: false, error: insertErr.message };
+  if (insertErr) return dbFail(insertErr);
 
   // `.select()` so an RLS-filtered update shows up as zero rows: PostgREST
   // reports that as success, which previously left the game "scheduled" with
@@ -135,7 +159,9 @@ export async function startGame(input: {
   if (updateErr || !started?.length) {
     // Roll back the lineup so a retry doesn't collide with these rows.
     await supabase.from("game_appearances").delete().eq("game_id", input.gameId);
-    return { ok: false, error: updateErr?.message ?? "Couldn't start the game. Refresh and try again." };
+    return updateErr
+      ? dbFail(updateErr, "start the game")
+      : { ok: false, error: "Couldn't start the game. Refresh and try again." };
   }
 
   await lockAvailability(supabase, input.gameId);
@@ -165,7 +191,7 @@ export async function updateRoster(input: {
     .select("status")
     .eq("id", input.gameId)
     .single();
-  if (gameErr) return { ok: false, error: gameErr.message };
+  if (gameErr) return dbFail(gameErr);
 
   if (gameRow.status === "final") {
     await requireRole(["admin"]);
@@ -196,8 +222,8 @@ export async function updateRoster(input: {
       .select("player_id, assist1_player_id, assist2_player_id, penalty_shot_taker_id")
       .eq("game_id", input.gameId),
   ]);
-  if (appsErr) return { ok: false, error: appsErr.message };
-  if (evErr) return { ok: false, error: evErr.message };
+  if (appsErr) return dbFail(appsErr);
+  if (evErr) return dbFail(evErr);
 
   const involvedIds = new Set<string>();
   for (const e of events ?? []) {
@@ -241,7 +267,7 @@ export async function updateRoster(input: {
         .eq("game_id", input.gameId)
         .eq("team_id", r.team_id)
         .eq("player_id", r.player_id);
-      if (delErr) return { ok: false, error: delErr.message };
+      if (delErr) return dbFail(delErr);
     }
   }
 
@@ -250,7 +276,7 @@ export async function updateRoster(input: {
     incoming.map((a) => ({ ...a, game_id: input.gameId })),
     { onConflict: "game_id,player_id" },
   );
-  if (upsertErr) return { ok: false, error: upsertErr.message };
+  if (upsertErr) return dbFail(upsertErr);
 
   await lockAvailability(supabase, input.gameId);
 
@@ -261,32 +287,112 @@ export async function updateRoster(input: {
   return { ok: true };
 }
 
+// Single-player lineup edits for the voice scorekeeper. Unlike updateRoster,
+// these touch only the one row, so other players' positions stay as saved.
+
+const revalidateLineup = (gameId: string) => {
+  revalidatePath(`/score/${gameId}`);
+  revalidatePath(`/score/${gameId}/roster`);
+  revalidatePath(`/games/${gameId}`);
+};
+
+// Put a player in a live game's lineup. They count as a sub unless they're on
+// that team's roster this season.
+export async function addToLineup(input: {
+  gameId: string;
+  teamId: string;
+  playerId: string;
+  position: Position;
+}): Promise<ActionResult> {
+  if (!["forward", "defense", "goalie"].includes(input.position)) return { ok: false, error: "Invalid position." };
+  const access = await ensureLiveAccess(input.gameId);
+  if (!access.ok) return access;
+  const { supabase, game } = access;
+  if (input.teamId !== game.home_team_id && input.teamId !== game.away_team_id) {
+    return { ok: false, error: "That team isn't playing in this game." };
+  }
+
+  const { data: existing, error: exErr } = await supabase
+    .from("game_appearances")
+    .select("team_id")
+    .eq("game_id", input.gameId)
+    .eq("player_id", input.playerId)
+    .maybeSingle();
+  if (exErr) return dbFail(exErr);
+  if (existing) return { ok: false, error: "That player is already in the lineup." };
+
+  const { data: seasonRow, error: sErr } = await supabase.from("games").select("season_id").eq("id", input.gameId).single();
+  if (sErr) return dbFail(sErr);
+  const { data: member, error: mErr } = await supabase
+    .from("team_players")
+    .select("player_id")
+    .eq("season_id", seasonRow.season_id)
+    .eq("team_id", input.teamId)
+    .eq("player_id", input.playerId)
+    .maybeSingle();
+  if (mErr) return dbFail(mErr);
+
+  const { error } = await supabase.from("game_appearances").insert({
+    game_id: input.gameId,
+    team_id: input.teamId,
+    player_id: input.playerId,
+    position: input.position,
+    is_sub: !member,
+  });
+  if (error) return dbFail(error);
+
+  await lockAvailability(supabase, input.gameId);
+  revalidateLineup(input.gameId);
+  return { ok: true };
+}
+
+// Take a player out of a live game's lineup. Refused if they have events
+// recorded, or if they're the team's only goalie.
+export async function removeFromLineup(input: { gameId: string; playerId: string }): Promise<ActionResult> {
+  const access = await ensureLiveAccess(input.gameId);
+  if (!access.ok) return access;
+  const { supabase } = access;
+
+  const [{ data: apps, error: appsErr }, { data: events, error: evErr }] = await Promise.all([
+    supabase.from("game_appearances").select("player_id, team_id, position").eq("game_id", input.gameId),
+    supabase
+      .from("game_events")
+      .select("id")
+      .eq("game_id", input.gameId)
+      .or(
+        `player_id.eq.${input.playerId},assist1_player_id.eq.${input.playerId},assist2_player_id.eq.${input.playerId},penalty_shot_taker_id.eq.${input.playerId}`,
+      )
+      .limit(1),
+  ]);
+  if (appsErr) return dbFail(appsErr);
+  if (evErr) return dbFail(evErr);
+
+  const row = (apps ?? []).find((a) => a.player_id === input.playerId);
+  if (!row) return { ok: false, error: "That player isn't in the lineup." };
+  if ((events ?? []).length > 0) {
+    return { ok: false, error: "Can't remove a player who has events recorded. Undo their events first." };
+  }
+  if (row.position === "goalie") {
+    const goalies = (apps ?? []).filter((a) => a.team_id === row.team_id && a.position === "goalie");
+    if (goalies.length <= 1) return { ok: false, error: "That's the team's only goalie. Add another goalie first." };
+  }
+
+  const { error } = await supabase
+    .from("game_appearances")
+    .delete()
+    .eq("game_id", input.gameId)
+    .eq("player_id", input.playerId);
+  if (error) return dbFail(error);
+
+  await lockAvailability(supabase, input.gameId);
+  revalidateLineup(input.gameId);
+  return { ok: true };
+}
+
 // =============================================================================
 // LIVE SCORING (Wave 3)
 // =============================================================================
 
-// Seconds a given period starts with: regulation → the season's period length,
-// OT → 5:00, shootout → no clock.
-async function seedClockForPeriod(
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
-  gameId: string,
-  period: number,
-): Promise<number> {
-  if (period === 4) return 5 * 60;
-  if (period >= 5) return 0;
-  const { data: gameMeta } = await supabase
-    .from("games")
-    .select("season_id")
-    .eq("id", gameId)
-    .single();
-  if (!gameMeta) return 17 * 60;
-  const { data: seasonRow } = await supabase
-    .from("seasons")
-    .select("period_length_minutes")
-    .eq("id", gameMeta.season_id)
-    .single();
-  return (seasonRow?.period_length_minutes ?? 17) * 60;
-}
 
 async function ensureLiveAccess(gameId: string) {
   await requireRole(["admin", "scorekeeper"]);
@@ -296,9 +402,9 @@ async function ensureLiveAccess(gameId: string) {
     .select("status, period, clock_seconds, home_team_id, away_team_id, home_score, away_score, shootout_home_goals, shootout_away_goals")
     .eq("id", gameId)
     .single();
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return dbFail(error);
   if (data.status !== "live") {
-    return { ok: false as const, error: `Game is ${data.status}; not editable.` };
+    return { ok: false as const, error: `This game is ${data.status === "final" ? "final" : "not live yet"}, so it can't be changed here.` };
   }
   return { ok: true as const, supabase, game: data };
 }
@@ -314,13 +420,10 @@ export async function setClock(input: {
   clockSeconds: number;
   period?: number;
 }): Promise<ActionResult> {
-  const guard = await ensureLiveAccess(input.gameId);
-  if (!guard.ok) return guard;
-  const clock = Math.max(0, Math.min(60 * 99, Math.floor(input.clockSeconds)));
-  let q = guard.supabase.from("games").update({ clock_seconds: clock }).eq("id", input.gameId);
-  if (input.period != null) q = q.eq("period", input.period);
-  const { error } = await q;
-  if (error) return { ok: false, error: error.message };
+  await requireRole(["admin", "scorekeeper"]);
+  const supabase = await createSupabaseServerClient();
+  const res = await setClockCore(asScoring(supabase), input);
+  if (!res.ok) return res;
   revalidatePath(`/score/${input.gameId}`);
   revalidatePath(`/games/${input.gameId}`);
   return { ok: true };
@@ -330,19 +433,10 @@ export async function setClock(input: {
 // At each transition we reset the clock: regulation periods → season period
 // length, OT → 5:00, shootout → 0 (no clock).
 export async function advancePeriod(input: { gameId: string }): Promise<ActionResult> {
-  const guard = await ensureLiveAccess(input.gameId);
-  if (!guard.ok) return guard;
-  const cur = guard.game.period;
-  if (cur >= 5) return { ok: false, error: "Already at shootout." };
-  const next = cur + 1;
-
-  const clock = await seedClockForPeriod(guard.supabase, input.gameId, next);
-
-  const { error } = await guard.supabase
-    .from("games")
-    .update({ period: next, clock_seconds: clock })
-    .eq("id", input.gameId);
-  if (error) return { ok: false, error: error.message };
+  await requireRole(["admin", "scorekeeper"]);
+  const supabase = await createSupabaseServerClient();
+  const res = await advancePeriodCore(asScoring(supabase), input);
+  if (!res.ok) return res;
   revalidatePath(`/score/${input.gameId}`);
   revalidatePath(`/games/${input.gameId}`);
   return { ok: true };
@@ -358,40 +452,13 @@ export async function recordGoal(input: {
   period: number;
   clockSeconds: number;
 }): Promise<ActionResult> {
-  const guard = await ensureLiveAccess(input.gameId);
-  if (!guard.ok) return guard;
-  const { supabase, game } = guard;
-
-  if (input.teamId !== game.home_team_id && input.teamId !== game.away_team_id) {
-    return { ok: false, error: "Team is not in this game." };
-  }
-  if (!input.scorerId) return { ok: false, error: "Scorer required." };
-
-  const { error: insertErr } = await supabase.from("game_events").insert({
-    game_id: input.gameId,
-    type: "goal",
-    team_id: input.teamId,
-    period: input.period,
-    clock_seconds: input.clockSeconds,
-    player_id: input.scorerId,
-    assist1_player_id: input.assist1Id ?? null,
-    assist2_player_id: input.assist2Id ?? null,
-  });
-  if (insertErr) return { ok: false, error: insertErr.message };
-
-  const isHome = input.teamId === game.home_team_id;
-  const update = isHome
-    ? { home_score: game.home_score + 1 }
-    : { away_score: game.away_score + 1 };
-  const { error: updErr } = await supabase
-    .from("games")
-    .update(update)
-    .eq("id", input.gameId);
-  if (updErr) return { ok: false, error: updErr.message };
-
+  await requireRole(["admin", "scorekeeper"]);
+  const supabase = await createSupabaseServerClient();
+  const res = await recordGoalCore(asScoring(supabase), input);
+  if (!res.ok) return res;
   revalidatePath(`/score/${input.gameId}`);
   revalidatePath(`/games/${input.gameId}`);
-  return { ok: true };
+  return res;
 }
 
 // Record a penalty + its resulting penalty shot. If the shot results in a
@@ -408,54 +475,13 @@ export async function recordPenalty(input: {
   period: number;
   clockSeconds: number;
 }): Promise<ActionResult> {
-  const guard = await ensureLiveAccess(input.gameId);
-  if (!guard.ok) return guard;
-  const { supabase, game } = guard;
-
-  if (
-    input.committingTeamId !== game.home_team_id &&
-    input.committingTeamId !== game.away_team_id
-  ) {
-    return { ok: false, error: "Team is not in this game." };
-  }
-  if (!PENALTY_TYPES.includes(input.penaltyType)) {
-    return { ok: false, error: "Invalid penalty type." };
-  }
-  if (input.penaltyType === "other" && !input.penaltyTypeOther?.trim()) {
-    return { ok: false, error: "Describe the penalty in the notes." };
-  }
-
-  const { error: insertErr } = await supabase.from("game_events").insert({
-    game_id: input.gameId,
-    type: "penalty",
-    team_id: input.committingTeamId,
-    period: input.period,
-    clock_seconds: input.clockSeconds,
-    player_id: input.offenderId,
-    penalty_type: input.penaltyType,
-    penalty_type_other:
-      input.penaltyType === "other" ? (input.penaltyTypeOther ?? "").trim() : null,
-    penalty_shot_result: input.shotResult,
-    penalty_shot_taker_id: input.shotTakerId,
-  });
-  if (insertErr) return { ok: false, error: insertErr.message };
-
-  // Penalty-shot goals count on the scoreboard.
-  if (input.shotResult === "goal") {
-    const shootingTeamIsHome = input.committingTeamId !== game.home_team_id;
-    const update = shootingTeamIsHome
-      ? { home_score: game.home_score + 1 }
-      : { away_score: game.away_score + 1 };
-    const { error: updErr } = await supabase
-      .from("games")
-      .update(update)
-      .eq("id", input.gameId);
-    if (updErr) return { ok: false, error: updErr.message };
-  }
-
+  await requireRole(["admin", "scorekeeper"]);
+  const supabase = await createSupabaseServerClient();
+  const res = await recordPenaltyCore(asScoring(supabase), input);
+  if (!res.ok) return res;
   revalidatePath(`/score/${input.gameId}`);
   revalidatePath(`/games/${input.gameId}`);
-  return { ok: true };
+  return res;
 }
 
 // Adjust the shootout tally for one team. Used by the per-team +/− buttons
@@ -478,7 +504,7 @@ export async function adjustShootoutTally(input: {
   const next = Math.max(0, cur + input.delta);
   const update = isHome ? { shootout_home_goals: next } : { shootout_away_goals: next };
   const { error } = await supabase.from("games").update(update).eq("id", input.gameId);
-  if (error) return { ok: false, error: error.message };
+  if (error) return dbFail(error);
   revalidatePath(`/score/${input.gameId}`);
   revalidatePath(`/games/${input.gameId}`);
   return { ok: true };
@@ -528,7 +554,7 @@ export async function finalizeGame(input: { gameId: string }): Promise<ActionRes
       away_score: awayScore,
     })
     .eq("id", input.gameId);
-  if (error) return { ok: false, error: error.message };
+  if (error) return dbFail(error);
 
   // Write the recap in the background so finalize stays instant. A failure
   // here is logged; the daily cron retries any final game missing a recap.
@@ -570,7 +596,7 @@ export async function revertPeriod(input: { gameId: string }): Promise<ActionRes
     .from("games")
     .update({ period: prev, clock_seconds: clock })
     .eq("id", input.gameId);
-  if (error) return { ok: false, error: error.message };
+  if (error) return dbFail(error);
 
   revalidatePath(`/score/${input.gameId}`);
   revalidatePath(`/games/${input.gameId}`);
@@ -589,47 +615,10 @@ export async function undoEvent(input: {
   gameId: string;
   eventId: string;
 }): Promise<ActionResult> {
-  const guard = await ensureLiveAccess(input.gameId);
-  if (!guard.ok) return guard;
-  const { supabase, game } = guard;
-
-  const { data: ev, error: fetchErr } = await supabase
-    .from("game_events")
-    .select("id, type, team_id, penalty_shot_result")
-    .eq("id", input.eventId)
-    .eq("game_id", input.gameId)
-    .single();
-  if (fetchErr || !ev) return { ok: false, error: fetchErr?.message ?? "Event not found." };
-
-  // Determine the score-bearing team for this event:
-  //   goal           → ev.team_id (the scoring team)
-  //   penalty + goal → opposite of ev.team_id (the team that took the shot)
-  //   penalty + saved → no score change
-  let scoringTeamId: string | null = null;
-  if (ev.type === "goal") {
-    scoringTeamId = ev.team_id;
-  } else if (ev.type === "penalty" && ev.penalty_shot_result === "goal") {
-    scoringTeamId = ev.team_id === game.home_team_id ? game.away_team_id : game.home_team_id;
-  }
-
-  const { error: delErr } = await supabase
-    .from("game_events")
-    .delete()
-    .eq("id", input.eventId);
-  if (delErr) return { ok: false, error: delErr.message };
-
-  if (scoringTeamId) {
-    const isHome = scoringTeamId === game.home_team_id;
-    const update = isHome
-      ? { home_score: Math.max(0, game.home_score - 1) }
-      : { away_score: Math.max(0, game.away_score - 1) };
-    const { error: updErr } = await supabase
-      .from("games")
-      .update(update)
-      .eq("id", input.gameId);
-    if (updErr) return { ok: false, error: updErr.message };
-  }
-
+  await requireRole(["admin", "scorekeeper"]);
+  const supabase = await createSupabaseServerClient();
+  const res = await undoEventCore(asScoring(supabase), input);
+  if (!res.ok) return res;
   revalidatePath(`/score/${input.gameId}`);
   revalidatePath(`/games/${input.gameId}`);
   return { ok: true };
@@ -672,7 +661,8 @@ export async function editEvent(
     .eq("id", input.eventId)
     .eq("game_id", input.gameId)
     .single();
-  if (fetchErr || !ev) return { ok: false, error: fetchErr?.message ?? "Event not found." };
+  if (fetchErr) return dbFail(fetchErr, "find that event");
+  if (!ev) return { ok: false, error: "That event was already deleted." };
   if (ev.type !== input.type) {
     return { ok: false, error: "Event type can't be changed." };
   }
@@ -694,7 +684,7 @@ export async function editEvent(
         assist2_player_id: input.assist2Id ?? null,
       })
       .eq("id", input.eventId);
-    if (updErr) return { ok: false, error: updErr.message };
+    if (updErr) return dbFail(updErr);
   } else {
     if (!input.offenderId) return { ok: false, error: "Offender required." };
     if (!PENALTY_TYPES.includes(input.penaltyType)) {
@@ -721,7 +711,7 @@ export async function editEvent(
         penalty_shot_taker_id: input.shotTakerId,
       })
       .eq("id", input.eventId);
-    if (updErr) return { ok: false, error: updErr.message };
+    if (updErr) return dbFail(updErr);
 
     if (oldWasGoal !== newIsGoal) {
       // Shooting team = opposite of committing team (ev.team_id).
@@ -733,11 +723,23 @@ export async function editEvent(
         .from("games")
         .update(update)
         .eq("id", input.gameId);
-      if (scoreErr) return { ok: false, error: scoreErr.message };
+      if (scoreErr) return dbFail(scoreErr);
     }
   }
 
   revalidatePath(`/score/${input.gameId}`);
   revalidatePath(`/games/${input.gameId}`);
+  return { ok: true };
+}
+
+// Save voice-scorekeeper interactions for the game's admin-only voice log.
+// Best effort: a failed log write never blocks scoring.
+export async function logVoice(input: { gameId: string; entries: unknown[] }): Promise<ActionResult> {
+  await requireRole(["admin", "scorekeeper"]);
+  const rows = toVoiceLogRows(input.gameId, Array.isArray(input.entries) ? input.entries : []);
+  if (rows.length === 0) return { ok: true };
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.from("game_voice_log").insert(rows as Database["public"]["Tables"]["game_voice_log"]["Insert"][]);
+  if (error) return dbFail(error);
   return { ok: true };
 }

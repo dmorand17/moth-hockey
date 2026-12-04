@@ -12,7 +12,7 @@ signed-in browser ──POST /api/milkman/token──▶ Next.js (Supabase sessi
       │                                             `milkman-<uuid>`, dispatches agent `milkman`
       │                                             with metadata { userId, playerId, playerName,
       │                                             toolPass, toolsUrl }
-      └──── LiveKit room (mic ⇄ agent audio) ────▶ agent-milkman/ (Node, LiveKit Agents JS)
+      └──── LiveKit room (mic ⇄ agent audio) ────▶ agent-milkman/ (Python, LiveKit Agents)
                                                      STT → small LLM → TTS (LiveKit Inference)
                                                      tools ──POST /api/milkman/tools/<name>──▶ Next.js
                                                        Authorization: Bearer <toolPass>
@@ -63,7 +63,9 @@ computed from game events.
 - Token route rate limit **per user id**: 5 sessions per 10 minutes and 20 per day
   (`lib/milkman/limit.ts`). It is in memory, so on Vercel each warm instance counts separately. Treat it as
   a soft guard and also set a spend limit in LiveKit Cloud.
-- Small defaults: `deepgram/nova-3` STT, `openai/gpt-4.1-mini`, `cartesia/sonic-3` (LiveKit Inference).
+- Small defaults: `deepgram/nova-3` STT, `openai/gpt-4.1-mini`, and Fish Audio `fishaudio/s2.1-pro` TTS
+  ($15 per 1M characters) with [expressive mode](https://docs.livekit.io/agents/models/tts/expressive/)
+  on, all on LiveKit Inference.
   Answers are 1 to 2 sentences, so TTS usage stays small. Typical session: well under 2 minutes of agent time.
 
 ## Environment variables
@@ -82,7 +84,8 @@ App (Vercel):
 Agent (`agent-milkman/`, LiveKit Cloud injects the `LIVEKIT_*` ones):
 `MILKMAN_AGENT_NAME`, `MILKMAN_STT_MODEL`, `MILKMAN_STT_LANGUAGE`, `MILKMAN_LLM_MODEL`,
 `MILKMAN_TTS_MODEL`, `MILKMAN_TTS_VOICE`, `MILKMAN_IDLE_SECONDS`, `MILKMAN_MAX_SECONDS`,
-`MILKMAN_TOOL_TIMEOUT_MS`. See `agent-milkman/README.md`.
+`MILKMAN_TOOL_TIMEOUT_MS`, and `USAGE_INGEST_URL` / `USAGE_INGEST_TOKEN` for the cost tracker
+([`COSTS.md`](./COSTS.md)). See `agent-milkman/README.md`.
 
 ## Deploy
 
@@ -120,7 +123,8 @@ Staging redeploys have no drain period: they immediately disconnect any active s
 
 ```bash
 bun run test                                  # includes lib/milkman/*
-cd agent-milkman && pnpm install && pnpm typecheck && pnpm test
+cd agent-milkman && uv sync && uv run ruff check && uv run pytest
+uv run pytest -m llm                          # turn tests against LiveKit Inference (needs .env.local)
 ```
 
-The agent is a separate package (excluded from the root `tsconfig.json` and ESLint).
+The agent is a separate Python project (excluded from the root `tsconfig.json` and ESLint).

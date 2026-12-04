@@ -28,7 +28,7 @@ app/                  App Router routes (see Routes below)
                       (voice assistant, signed-in users; see MILKMAN.md)
   admin/players/export/route.ts  admin-only CSV download of the players list
   seasons/[slug]/recap/  recap page + summary-actions.ts (AI report) + media-actions.ts (gallery)
-agent-milkman/        separate Node package: the Milkman LiveKit voice agent (own deps, not in the root build)
+agent-milkman/        separate Python (uv) project: the Milkman LiveKit voice agent (not in the root build)
 components/           shared components (mostly client/presentational)
   recap/              season recap sections: summary admin, jump bar, gallery + lightbox, uploader
 lib/

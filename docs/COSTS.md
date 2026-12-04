@@ -72,28 +72,12 @@ with `source: 'scorekeeper_agent'`, session id `<room name>:<job id>`, and the
 2. Set `USAGE_INGEST_URL` (`https://<site>/api/admin/usage/ingest`) and the same
    `USAGE_INGEST_TOKEN` as agent secrets (`lk agent --help` → secrets), then `just agent-deploy`.
 
-**Milkman agent (#190): not wired yet.** Copy `lib/usage/report.ts` into it and
-add the same callback with `source: 'milkman'` and the signed-in user's id:
+**Milkman agent: wired.** `agent-milkman/src/milkman/usage.py` is the same Python port
+(keep it in step with `lib/usage/report.ts`). `agent-milkman/src/milkman/main.py` reports at shutdown with
+`source: 'milkman'`, session id `<room name>:<job id>`, and the signed-in user's id from the dispatch
+metadata (no game id). Set the same two agent secrets on the Milkman agent.
 
-```ts
-import { reportSessionUsage } from './usage.ts';
-
-const startedAt = Date.now();
-ctx.addShutdownCallback(async () => {
-  if (!process.env.USAGE_INGEST_URL || !process.env.USAGE_INGEST_TOKEN) return;
-  await reportSessionUsage({
-    url: process.env.USAGE_INGEST_URL,
-    token: process.env.USAGE_INGEST_TOKEN,
-    source: 'milkman',
-    sessionId: `${ctx.room.name}:${ctx.job.id}`,
-    userId,                                // the signed-in user's id from the token/participant metadata
-    sessionMs: Date.now() - startedAt,     // billed as livekit/agent-session minutes
-    modelUsage: session.usage.modelUsage,
-  });
-});
-```
-
-`reportSessionUsage` never throws and posts once at shutdown. For long sessions
+`report_session_usage` never raises and posts once at shutdown. For long sessions
 that may crash, also call it from a `SessionUsageUpdated` handler (it is
 idempotent per `session_id`). Inference reports ids such as
 `deepgram/nova-3`, `openai/gpt-4.1-mini`, `cartesia/sonic-3`; those are the

@@ -1,9 +1,8 @@
-**/*.test.ts
-node_modules
-npm-debug.log
-pnpm-debug.log
-dist/
-*.log
+.venv
+tests
+.pytest_cache
+.ruff_cache
+__pycache__/
 .env
 .env.*
 .git

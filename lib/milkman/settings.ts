@@ -2,7 +2,7 @@
 // fall back to env / code defaults. The token route uses this so a change takes
 // effect on the next session with no agent redeploy.
 import type { MilkmanModels } from "./models";
-import { isAllowed, type ModelSlot, resolveModels } from "./models";
+import { isValidId, type ModelSlot, resolveModels } from "./models";
 
 export type SettingsRow = Partial<MilkmanModels>;
 
@@ -40,24 +40,24 @@ export async function loadEffectiveModels(client: Client): Promise<MilkmanModels
 
 export type SaveInput = Partial<Record<ModelSlot, string | null>>;
 
-/** Empty / "default" clears that slot so the env default applies. Unknown ids are rejected. */
+/** Empty clears that slot so the env default applies. Malformed ids are rejected. */
 export function parseSaveInput(raw: SaveInput): { ok: true; row: Record<string, string | null> } | { ok: false; error: string } {
-  const keys: { slot: ModelSlot; col: string }[] = [
-    { slot: "stt", col: "stt_model" },
-    { slot: "sttLanguage", col: "stt_language" },
-    { slot: "llm", col: "llm_model" },
-    { slot: "tts", col: "tts_model" },
-    { slot: "ttsVoice", col: "tts_voice" },
+  const keys: { slot: ModelSlot; col: string; shape: string }[] = [
+    { slot: "stt", col: "stt_model", shape: "Speech to text should look like provider/model, for example deepgram/nova-3." },
+    { slot: "sttLanguage", col: "stt_language", shape: "STT language should be a language code, for example en or en-US." },
+    { slot: "llm", col: "llm_model", shape: "Language model should look like provider/model, for example openai/gpt-4.1-mini." },
+    { slot: "tts", col: "tts_model", shape: "Text to speech should look like provider/model, for example cartesia/sonic-3." },
+    { slot: "ttsVoice", col: "tts_voice", shape: "TTS voice should be the voice id or name alone, without the model, for example Edward." },
   ];
   const out: Record<string, string | null> = {};
-  for (const { slot, col } of keys) {
+  for (const { slot, col, shape } of keys) {
     if (!(slot in raw)) continue;
     const v = raw[slot]?.trim() ?? "";
     if (!v) {
       out[col] = null;
       continue;
     }
-    if (!isAllowed(slot, v)) return { ok: false, error: `That ${slot} model isn't on the allowlist.` };
+    if (!isValidId(slot, v)) return { ok: false, error: shape };
     out[col] = v;
   }
   return { ok: true, row: out };

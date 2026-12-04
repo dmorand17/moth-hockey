@@ -1,6 +1,7 @@
-// Shared allowlist of LiveKit Inference models the Milkman may run. The admin
-// settings page and the token route (and the agent, in models.py) only accept
-// these strings. Never take an arbitrary model from the client or from metadata.
+// LiveKit Inference models and voices for the Milkman. Admins type any id on
+// /admin/ai; isValidId checks its shape here, in the token route, and in the
+// agent (models.py), and the page's Test button asks LiveKit whether it works.
+// The lists below are suggestions only.
 //
 // Verified against LiveKit Inference docs
 // (https://docs.livekit.io/agents/models/inference/) on 2026-12-04. Options
@@ -78,21 +79,24 @@ export const OPTIONS: Record<ModelSlot, ModelOption[]> = {
   ttsVoice: TTS_VOICES,
 };
 
-const ALLOWED: Record<ModelSlot, Set<string>> = {
-  stt: new Set(STT_MODELS.map((o) => o.id)),
-  sttLanguage: new Set(STT_LANGUAGES.map((o) => o.id)),
-  llm: new Set(LLM_MODELS.map((o) => o.id)),
-  tts: new Set(TTS_MODELS.map((o) => o.id)),
-  ttsVoice: new Set(TTS_VOICES.map((o) => o.id)),
+// Shapes only, kept in step with ID_PATTERNS in agent-milkman/src/milkman/models.py.
+const MODEL_ID = /^[a-z0-9-]+\/[A-Za-z0-9._-]{1,80}$/;
+const ID_PATTERNS: Record<ModelSlot, RegExp> = {
+  stt: MODEL_ID,
+  sttLanguage: /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/,
+  llm: MODEL_ID,
+  tts: MODEL_ID,
+  ttsVoice: /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}$/,
 };
 
-export const isAllowed = (slot: ModelSlot, id: string): boolean => ALLOWED[slot].has(id);
+/** Well formed for its slot. Whether LiveKit serves it is the Test button's job. */
+export const isValidId = (slot: ModelSlot, id: string): boolean => ID_PATTERNS[slot].test(id);
 
 /** Env overrides, then the code defaults. Invalid env values are ignored. */
 export function envDefaults(env: Record<string, string | undefined> = process.env): MilkmanModels {
   const pick = (slot: ModelSlot, envKey: string, fallback: string) => {
     const v = env[envKey]?.trim();
-    return v && isAllowed(slot, v) ? v : fallback;
+    return v && isValidId(slot, v) ? v : fallback;
   };
   return {
     stt: pick("stt", "MILKMAN_STT_MODEL", DEFAULT_MODELS.stt),
@@ -109,7 +113,7 @@ export function resolveModels(saved: Partial<MilkmanModels> | null, base: Milkma
   if (!saved) return out;
   (Object.keys(out) as ModelSlot[]).forEach((slot) => {
     const v = saved[slot]?.trim();
-    if (v && isAllowed(slot, v)) out[slot] = v;
+    if (v && isValidId(slot, v)) out[slot] = v;
   });
   return out;
 }

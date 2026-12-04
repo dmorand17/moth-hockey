@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { OPTIONS, type MilkmanModels, type ModelSlot } from "@/lib/milkman/models";
-import { resetMilkmanModels, saveMilkmanModels } from "./actions";
+import type { CheckResult } from "@/lib/milkman/inference-check";
+import { resetMilkmanModels, saveMilkmanModels, testMilkmanModels, type ModelTest } from "./actions";
 import { SubmitButton } from "@/components/SubmitButton";
 
 const SLOTS: { slot: ModelSlot; label: string }[] = [
@@ -24,6 +25,16 @@ export function ModelSettings({
   defaults: MilkmanModels;
 }) {
   const [pending, start] = useTransition();
+  const [testing, setTesting] = useState<"llm" | "tts" | null>(null);
+  const [results, setResults] = useState<ModelTest>({});
+
+  const runTest = async (which: "llm" | "tts") => {
+    setTesting(which);
+    const res = await testMilkmanModels(which === "llm" ? { llm: values.llm } : { tts: values.tts, ttsVoice: values.ttsVoice });
+    setTesting(null);
+    if ("error" in res) toast.error(res.error);
+    else setResults((r) => ({ ...r, ...res }));
+  };
   const [values, setValues] = useState<Record<ModelSlot, string>>({
     stt: saved?.stt ?? "",
     sttLanguage: saved?.sttLanguage ?? "",
@@ -62,25 +73,43 @@ export function ModelSettings({
         return (
           <label key={slot} className="block space-y-1.5">
             <span className="eyebrow">{label}</span>
-            <select
+            <input
+              type="text"
+              list={`milkman-${slot}`}
               value={values[slot]}
-              onChange={(e) => setValues((v) => ({ ...v, [slot]: e.target.value }))}
+              placeholder={`Default: ${defaults[slot]}`}
+              onChange={(e) => {
+                setValues((v) => ({ ...v, [slot]: e.target.value }));
+                if (slot === "llm") setResults((r) => ({ ...r, llm: undefined }));
+                if (slot === "tts" || slot === "ttsVoice") setResults((r) => ({ ...r, tts: undefined }));
+              }}
               disabled={pending}
-              className="w-full min-h-11 rounded border border-rule bg-board-3 px-3 text-[14px] text-ink focus:outline-none focus:border-ice"
-            >
-              <option value="">Default ({defaults[slot]})</option>
+              spellCheck={false}
+              autoCapitalize="off"
+              autoComplete="off"
+              className="w-full min-h-11 rounded border border-rule bg-board-3 px-3 font-mono text-[14px] text-ink focus:outline-none focus:border-ice"
+            />
+            <datalist id={`milkman-${slot}`}>
               {OPTIONS[slot].map((o) => (
                 <option key={o.id} value={o.id}>
-                  {o.label} — {o.id}
+                  {o.label}
                   {o.note ? ` (${o.note})` : ""}
-                  {o.verified ? "" : " [unverified]"}
                 </option>
               ))}
-            </select>
+            </datalist>
             <span className="block text-[12px] text-ink-faint">
               Effective now: <span className="font-mono text-ink-dim">{effective[slot]}</span>
               {isDefault ? " · default" : ""}
             </span>
+            {(slot === "llm" || slot === "ttsVoice") && (
+              <TestRow
+                label={slot === "llm" ? "Test language model" : "Test voice"}
+                busy={testing === (slot === "llm" ? "llm" : "tts")}
+                disabled={pending || testing !== null}
+                onTest={() => void runTest(slot === "llm" ? "llm" : "tts")}
+                result={slot === "llm" ? results.llm : results.tts}
+              />
+            )}
           </label>
         );
       })}
@@ -90,7 +119,10 @@ export function ModelSettings({
           cost tracker
         </a>{" "}
         needs a price row for any model that isn&apos;t already priced, or that usage shows as unpriced.
-        Model strings are allowlisted; anything else is rejected.
+        Type any LiveKit Inference model or voice; the lists are suggestions. Saving checks the shape
+        (provider/model, or a voice id or name alone), and the Test buttons make one small real request.
+        If a saved model still fails mid-session, the Milkman falls back to the default. Speech to text
+        can&apos;t be tested here, so try a session after changing it.
       </p>
       <div className="flex flex-wrap gap-3">
         <SubmitButton
@@ -109,5 +141,45 @@ export function ModelSettings({
         </button>
       </div>
     </form>
+  );
+}
+
+function TestRow({
+  label,
+  busy,
+  disabled,
+  onTest,
+  result,
+}: {
+  label: string;
+  busy: boolean;
+  disabled: boolean;
+  onTest: () => void;
+  result?: CheckResult;
+}) {
+  return (
+    <span className="flex flex-wrap items-center gap-3 pt-1">
+      <button
+        type="button"
+        onClick={onTest}
+        disabled={disabled}
+        className="min-h-10 px-4 border border-rule text-ink-dim hover:text-ink hover:border-ice font-semibold tracking-[0.06em] text-[13px] rounded transition-colors disabled:opacity-50"
+      >
+        {busy ? "TESTING…" : label.toUpperCase()}
+      </button>
+      {result && !result.ok && (
+        <span role="alert" className="text-[13px] text-goal break-words">
+          {result.error}
+        </span>
+      )}
+      {result?.ok && !result.audio && <span className="text-[13px] text-win">Works.</span>}
+      {result?.ok && result.audio && (
+        <span className="flex items-center gap-2 text-[13px] text-win">
+          Works.
+          {/* Plays the line it just spoke, so you can hear the voice before saving. */}
+          <audio src={result.audio} controls autoPlay className="h-9" />
+        </span>
+      )}
+    </span>
   );
 }

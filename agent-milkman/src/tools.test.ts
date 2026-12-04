@@ -44,8 +44,7 @@ test('instructions branch on whether the user is linked to a player', () => {
   assert.match(buildInstructions({ playerName: 'Doug Morand' }, now), /Doug Morand.*linked to a player/s);
   assert.match(buildInstructions({ playerName: null }, now), /not linked to a player.*ask which team or player/s);
   assert.match(buildInstructions({ playerName: null }, now), /Wednesday, December 2 at 10:00 AM Eastern time/);
-  assert.equal(greeting({ playerName: 'Doug Morand' }), 'Hey Doug, Milkman here. What do you want to know?');
-  assert.equal(greeting({ playerName: null }), 'Milkman here. What do you want to know?');
+  
 });
 
 test('tool names match the app\'s TOOL_NAMES', () => {

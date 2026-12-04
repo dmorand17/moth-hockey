@@ -1,8 +1,11 @@
 # The Milkman (voice assistant)
 
-A voice-only, read-only assistant for **signed-in** members. Tap **Ask the Milkman**, say
-"when is my next game?" or "who's leading in goals?", and hear a one- or two-sentence answer. There is
-no text chat and it never writes data. It is off until `NEXT_PUBLIC_MILKMAN=1` is set.
+A voice-only assistant for **signed-in** members. Tap **Ask the Milkman**, say
+"when is my next game?" or "who's leading in goals?", and hear a one- or two-sentence answer. It can also
+open pages in your tab, mark you out of a game, and post to the message board (see
+[Voice actions](#voice-actions-rpc-into-your-tab)). There is no text chat. The agent itself never writes
+data: writes run in your own browser tab, as you, after a spoken yes. It is off until `NEXT_PUBLIC_MILKMAN=1`
+is set.
 
 ## How it works
 
@@ -35,7 +38,7 @@ signed-in browser ──POST /api/milkman/token──▶ Next.js (Supabase sessi
   rough phonetic key, so "giant", "frozt giants", "Gonzales" work. Ambiguous names ("Morand",
   "blue") make the agent ask a clarifying question; unknown ones say so.
 
-## Tools (read-only)
+## Tools (read-only lookups)
 
 | Tool | Arguments | Example |
 | --- | --- | --- |
@@ -53,6 +56,60 @@ Code: `lib/milkman/tools.ts` (logic, takes a `Repo`), `lib/milkman/repo.ts` (Sup
 rule as the stats page; "PIM" is answered as the number of penalties, since only counts are recorded),
 `app/api/milkman/tools/[tool]/route.ts`. Past seasons use `season_player_stats`; the current season is
 computed from game events.
+
+## Voice actions (RPC into your tab)
+
+The agent can ask your open tab to do things over LiveKit RPC (`lib/milkman/rpc.ts` is the contract,
+`lib/milkman/rpc-handlers.ts` the tab side, `components/MilkmanButton.tsx` registers the methods,
+`agent-milkman/src/rpc.ts` and `tools.ts` call them). The tab only accepts calls from the agent
+participant, and the room holds just you and the agent.
+
+| You say | What exists in the app | What happens |
+| --- | --- | --- |
+| "Check the standings" | `/standings` page | Agent says the short answer (`standings` lookup) and opens the page via `show_page`. |
+| "Check the schedule" | `/schedule` page | Agent answers (`schedule` / `next_game`) and opens the page. |
+| "Show stats" | `/stats` page (and `/stats/all-time`) | Agent gives leaders (`stat_leaders` / `player_stats`) and opens `/stats`. |
+| "Mark me out" | Player self check-in: `setAvailability` in `app/account/actions.ts`, the IN/OUT toggle on Account and game pages | Agent asks "current game or a future game?", picks the game, reads it back, waits for yes, then the tab calls `setAvailability({ status: "out" })`. |
+| "Post to the message board" | Site board on the home page: `createPost` in `app/post-actions.ts` | Agent reads your words back verbatim, waits for yes, then the tab calls `createPost`. Then the tab opens the board. |
+
+- **Navigation allowlist.** `show_page` takes a page key (`standings`, `schedule`, `stats`, `board`), never a
+  path. The tab maps keys to paths and ignores anything else.
+- **"Current" vs "future" game.** Availability has no "current game" concept in the data model; games are
+  `scheduled`, `live` or `final`, and availability locks once a game starts. The Milkman defines **current =
+  your team's next scheduled game** (the one Account calls "Your next game") and **future = any later
+  scheduled game**. For a future game you can say "next week", "December 18", "the Blue game" or "the second
+  one"; if it is ambiguous the agent offers the options. If your game is already live, the agent says
+  availability is locked. Matching lives in `lib/milkman/availability.ts`.
+- **The agent holds no write access.** Writes use the signed-in user's session through the existing server
+  actions, so existing checks apply unchanged: you must be linked to a player, on a team in that game, and the
+  game must still be scheduled; posts need a linked player, 1 to 2000 characters, and hit the database rate
+  limits (5 a minute, 50 a day). Voice posts are additionally capped at 500 characters because they are read
+  aloud. There is no profanity or moderation filter on the board today; admins can edit and delete posts.
+- **Two steps, enforced in code.** `mark_me_out` and `post_to_board` only *prepare*: the tab validates, stores
+  one pending action (90 s, single use) and returns a read-back, and the tab shows "Waiting for your yes" in
+  the panel. `confirm_action` sends only the pending id, so what runs is exactly what was read back.
+  The agent also gates `confirm_action` in code: the next final thing you say after the read-back must be a
+  short clear yes ("yes", "go ahead", "post it"). Anything else cancels it ("yes, but make it Thursday" is not
+  a yes). The model cannot confirm in the same turn it prepared.
+- **Session limits on writes.** At most 3 confirmed writes per Milkman session. Model-provided arguments are
+  parsed and length-capped in the tab (`parseNavigate`, `parseMarkOut`, `parseBoardPost`), and the server
+  actions validate again.
+- **Data packets.** The token now grants `canPublishData` because RPC replies from the tab are data packets.
+  The agent can still only call the fixed methods the tab registers.
+
+Not built: marking yourself back **in**, editing or deleting posts, replying to threads, game-thread posts,
+marking out other players (captain/admin), or opening a specific player or team page.
+
+## Persona and greeting
+
+The assistant calls itself the Milkman's sidekick. Its name is one value, `MILKMAN_PERSONA_NAME` on the agent
+(default `Junior Milkman`; ideas: Half & Half, Milk Duds, Skim, Cream of the Crop), used in the prompt and the
+greeting (`agent-milkman/src/config.ts`, `instructions.ts`). The greeting is static text through TTS (no LLM
+call), about 10 seconds: it says hi by first name, the name, and the areas (standings, schedule, stats,
+rosters, marking you out, posting to the board; the last two are left out when your account is not linked to
+a player). It is the same agent speech as before, so it behaves like any other agent turn for the clocks: the
+idle timer is restarted when it plays, so you still get the full 60 s to answer, and the 4 minute hard cap
+runs from session start regardless. The client panel shows the same limits.
 
 ## Cost controls
 
@@ -82,7 +139,7 @@ App (Vercel):
 Agent (`agent-milkman/`, LiveKit Cloud injects the `LIVEKIT_*` ones):
 `MILKMAN_AGENT_NAME`, `MILKMAN_STT_MODEL`, `MILKMAN_STT_LANGUAGE`, `MILKMAN_LLM_MODEL`,
 `MILKMAN_TTS_MODEL`, `MILKMAN_TTS_VOICE`, `MILKMAN_IDLE_SECONDS`, `MILKMAN_MAX_SECONDS`,
-`MILKMAN_TOOL_TIMEOUT_MS`. See `agent-milkman/README.md`.
+`MILKMAN_TOOL_TIMEOUT_MS`, `MILKMAN_PERSONA_NAME`. See `agent-milkman/README.md`.
 
 ## Deploy
 

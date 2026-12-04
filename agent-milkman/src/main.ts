@@ -1,10 +1,12 @@
-// The Milkman: a short, read-only voice Q&A session for signed-in MOTH members.
+// The Milkman: a short voice session for signed-in MOTH members: league Q&A,
+// opening pages, and (with a spoken yes) marking out and posting, via RPC into their tab.
 //
 // Flow: the app's token route (signed-in users only) dispatches this agent by
 // name into a fresh room `milkman-<uuid>` with metadata carrying the user's id,
 // linked player id and a signed tool pass. The agent greets, then listens with
 // speech-to-text turn detection and answers using read-only tools that call
-// the app's /api/milkman/tools routes. It leaves after IDLE seconds of quiet
+// the app's /api/milkman/tools routes, plus tools that ask the person's open tab
+// to navigate or to run their own actions after confirmation. It leaves after IDLE seconds of quiet
 // or MAX seconds in total, so a forgotten tab can't run up minutes.
 // Docs: https://docs.livekit.io/agents/server/agent-dispatch/
 //       https://docs.livekit.io/agents/logic/turns/
@@ -16,6 +18,7 @@ import { config } from './config.ts';
 import { buildInstructions, greeting } from './instructions.ts';
 import { parseMetadata } from './metadata.ts';
 import { callTool, createTools } from './tools.ts';
+import { ConfirmGate, makeBrowserCall } from './rpc.ts';
 
 dotenv.config({ path: '.env.local' });
 
@@ -39,10 +42,20 @@ export default defineAgent({
       turnHandling: { turnDetection: 'stt' },
     });
 
+    // Writes go through the person's own browser tab, and only after a spoken yes
+    // that this gate heard from speech-to-text (see rpc.ts).
+    const gate = new ConfirmGate();
+    session.on(voice.AgentSessionEventTypes.UserInputTranscribed, (ev) => {
+      if (ev.isFinal) gate.onUserTranscript(ev.transcript);
+    });
+
     await session.start({
       agent: new voice.Agent({
-        instructions: buildInstructions(meta),
-        tools: createTools((tool, args) => callTool(meta, tool, args, config.toolTimeoutMs)),
+        instructions: buildInstructions(meta, new Date(), config.personaName),
+        tools: createTools((tool, args) => callTool(meta, tool, args, config.toolTimeoutMs), {
+          call: makeBrowserCall(ctx.room.localParticipant!, participant.identity),
+          gate,
+        }),
       }),
       room: ctx.room,
       inputOptions: { participantIdentity: participant.identity },
@@ -77,8 +90,10 @@ export default defineAgent({
     });
 
     bump();
-    // Static greeting through TTS only: no LLM call.
-    session.say(greeting(meta));
+    // Static greeting through TTS only: no LLM call. It is the same agent speech
+    // that already bumps the idle clock above, so the 60 s idle window starts
+    // fresh when it plays; the 4 minute cap runs from session start regardless.
+    session.say(greeting(meta, config.personaName));
   },
 });
 

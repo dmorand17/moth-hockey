@@ -55,7 +55,11 @@ export async function POST(request: NextRequest) {
     identity: `fan-${session.userId}-${randomUUID().slice(0, 8)}`,
     ttl: MILKMAN_TOKEN_TTL,
   });
-  at.addGrant({ roomJoin: true, room: roomName, canPublish: true, canSubscribe: true, canPublishData: false });
+  at.addGrant({ roomJoin: true, room: roomName, canPublish: true, canSubscribe: true,
+    // RPC replies from the tab travel as data packets, so this must be on. The agent
+    // can only call the fixed methods the tab registers (see lib/milkman/rpc.ts).
+    canPublishData: true,
+  });
   at.roomConfig = new RoomConfiguration({
     // Room closes shortly after the person leaves, and only person + agent fit.
     emptyTimeout: 20,

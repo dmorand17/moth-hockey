@@ -54,7 +54,7 @@ describe("POST /api/milkman/token", () => {
     expect(body.serverUrl).toBe("wss://lk.test");
     expect(body.roomName).toMatch(/^milkman-[0-9a-f-]{36}$/);
     const jwt = decodeJwt(body.token);
-    expect(jwt.video).toMatchObject({ room: body.roomName, roomJoin: true, canPublishData: false });
+    expect(jwt.video).toMatchObject({ room: body.roomName, roomJoin: true, canPublishData: true });
     expect(jwt.exp - jwt.nbf).toBeLessThanOrEqual(120); // 2 minute token
     const dispatch = jwt.roomConfig.agents[0];
     expect(dispatch.agentName).toBe("milkman");

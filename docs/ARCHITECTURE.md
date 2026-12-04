@@ -157,6 +157,7 @@ Route handlers:
 | `/admin/players/export` | admin session, else 403 (CSV of the current season's players, honoring the screen's `q` / `team` / `link` filters and an allowlisted `columns` set; names only when that param is missing or invalid) |
 | `/api/milkman/token` | signed-in Supabase session, else 401; per-user rate limit; 404 unless `NEXT_PUBLIC_MILKMAN=1` + LiveKit env (mints a LiveKit token and dispatches the `milkman` agent) |
 | `/api/milkman/tools/[tool]` | `Authorization: Bearer <tool pass>` signed by the token route, else 401 (read-only queries for the agent) |
+| Milkman RPC (LiveKit, into the open tab) | Agent participant only; navigation allowlist, and mark-out / board post run as the signed-in user via `setAvailability` / `createPost` after a spoken yes (see MILKMAN.md) |
 | `/api/cron/write-ups` | `Authorization: Bearer $CRON_SECRET` (Vercel cron, `vercel.json`) |
 | `/api/hooks/new-user` | `x-webhook-secret: $NEW_USER_WEBHOOK_SECRET` (Supabase DB webhook) |
 

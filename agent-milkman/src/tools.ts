@@ -6,6 +6,7 @@
 import { llm } from '@livekit/agents';
 import { z } from 'zod';
 import type { MilkmanMetadata } from './metadata.ts';
+import { MILKMAN_RPC, type BrowserCall, type ConfirmGate } from './rpc.ts';
 
 type Reply = { ok: boolean; summary?: string; ask?: string; error?: string };
 export type Fetcher = typeof fetch;
@@ -64,7 +65,102 @@ export const TOOL_DEFS = {
   current_season: { description: 'The name of the current season.', parameters: z.object({}) },
 } as const;
 
-export function createTools(call: (tool: string, args: Record<string, unknown>) => Promise<string>) {
+/** Tools that act through the person's open browser tab (see rpc.ts). */
+export const BROWSER_TOOL_DEFS = {
+  show_page: {
+    description: 'Open a page in the person\'s browser tab. Use it when they ask to check, see, show, pull up, or open the standings, the schedule, stats, or the message board.',
+    parameters: z.object({ page: z.enum(['standings', 'schedule', 'stats', 'board']) }),
+  },
+  mark_me_out: {
+    description:
+      'Start marking the signed-in person out of a game. Only call it after you know whether they mean the current game (their next game) or a future game. It does NOT change anything yet: it returns a read-back to confirm.',
+    parameters: z.object({
+      game: z.enum(['current', 'future']).describe('"current" is their next game. "future" is any later game.'),
+      when: z.string().nullable().describe('For a future game, as spoken: "next week", "December 17", "Thursday", "the Giants game". Null if they did not say.'),
+    }),
+  },
+  post_to_board: {
+    description:
+      'Start posting a message to the league message board as the signed-in person. Pass their words as dictated. It does NOT post yet: it returns the message to read back and confirm.',
+    parameters: z.object({ message: z.string().describe('The message, exactly as the person dictated it, with only punctuation tidied.') }),
+  },
+  confirm_action: {
+    description:
+      'Run the mark-out or board post that was just read back. Call it ONLY right after the person clearly said yes to that read-back, and never in the same turn as mark_me_out or post_to_board.',
+    parameters: z.object({}),
+  },
+  cancel_action: {
+    description: 'Drop the pending mark-out or board post when the person says no, cancel, or never mind.',
+    parameters: z.object({}),
+  },
+} as const;
+
+const spoken = (r: Awaited<ReturnType<BrowserCall>>): string => (r.ok ? r.say : 'ask' in r ? `ASK: ${r.ask}` : r.error);
+
+/** Runs one browser tool and returns the text the LLM should relay. Exported for tests. */
+export async function runBrowserTool(
+  name: keyof typeof BROWSER_TOOL_DEFS,
+  args: Record<string, unknown>,
+  browser: BrowserCall,
+  gate: ConfirmGate,
+): Promise<string> {
+  switch (name) {
+    case 'show_page': {
+      return spoken(await browser(MILKMAN_RPC.navigate, { page: args.page }));
+    }
+    case 'mark_me_out': {
+      gate.clear();
+      const r = await browser(MILKMAN_RPC.markOutPrepare, { game: args.game, when: args.when ?? null });
+      if (r.ok && r.pendingId) {
+        gate.arm(r.pendingId);
+        return `CONFIRM: ${r.say} Say that back in one short sentence, ask if they want you to go ahead, then stop and wait for their answer.`;
+      }
+      return spoken(r);
+    }
+    case 'post_to_board': {
+      gate.clear();
+      const r = await browser(MILKMAN_RPC.boardPrepare, { body: args.message });
+      if (r.ok && r.pendingId) {
+        gate.arm(r.pendingId);
+        return `CONFIRM: The post says: "${r.say}". Read it back word for word, ask if they want it posted, then stop and wait for their answer.`;
+      }
+      return spoken(r);
+    }
+    case 'confirm_action': {
+      const id = gate.takeConfirmed();
+      if (!id) return 'NOT CONFIRMED: nothing was done. Ask the person to say yes to the read-back, or start over if they changed it.';
+      return spoken(await browser(MILKMAN_RPC.confirm, { pendingId: id }));
+    }
+    case 'cancel_action': {
+      gate.clear();
+      return spoken(await browser(MILKMAN_RPC.cancel, {}));
+    }
+  }
+}
+
+export function createTools(
+  call: (tool: string, args: Record<string, unknown>) => Promise<string>,
+  browser?: { call: BrowserCall; gate: ConfirmGate },
+) {
+  const server = createServerTools(call);
+  if (!browser) return server;
+  const bridge = Object.fromEntries(
+    Object.entries(BROWSER_TOOL_DEFS).map(([name, def]) => [
+      name,
+      llm.tool({
+        description: def.description,
+        parameters: def.parameters,
+        execute: async (args: Record<string, unknown>) => {
+          const clean = Object.fromEntries(Object.entries(args).filter(([, v]) => v !== null && v !== undefined));
+          return runBrowserTool(name as keyof typeof BROWSER_TOOL_DEFS, clean, browser.call, browser.gate);
+        },
+      }),
+    ]),
+  );
+  return { ...server, ...bridge };
+}
+
+function createServerTools(call: (tool: string, args: Record<string, unknown>) => Promise<string>) {
   return Object.fromEntries(
     Object.entries(TOOL_DEFS).map(([name, def]) => [
       name,

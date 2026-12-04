@@ -12,7 +12,12 @@ const num = (k: string, d: number) => {
   return Number.isFinite(n) && n > 0 ? n : d;
 };
 
+/** What the assistant calls itself. The league's Milkman is Doug; this is his sidekick. */
+export const DEFAULT_PERSONA_NAME = 'Junior Milkman';
+
 export const config = {
+  /** Candidates: Junior Milkman, Half & Half, Milk Duds, Skim, Cream of the Crop. */
+  personaName: env('MILKMAN_PERSONA_NAME', DEFAULT_PERSONA_NAME).replace(/[^\p{L}\p{N} &'.-]/gu, '').slice(0, 40).trim() || DEFAULT_PERSONA_NAME,
   /** Must match MILKMAN_AGENT_NAME in the Next.js app (default `milkman`). */
   agentName: env('MILKMAN_AGENT_NAME', 'milkman'),
   sttModel: env('MILKMAN_STT_MODEL', 'deepgram/nova-3'),

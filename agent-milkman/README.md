@@ -7,7 +7,7 @@ Next.js build. Full design, cost controls and deploy steps: [`docs/MILKMAN.md`](
 The app's `/api/milkman/token` route (signed-in users only) dispatches this agent by name (`milkman`)
 into a fresh room. The agent greets, listens with speech-to-text turn detection, and answers with tools
 (`src/tools.ts`) that call the app's read-only `/api/milkman/tools/<name>` routes with a signed pass from
-the dispatch metadata. It has no database key and no app secrets. It leaves after 60 s idle or 4 min total.
+the dispatch metadata. It can also ask the person's open tab, over LiveKit RPC (`src/rpc.ts`), to open a page or to prepare a write (mark out, post to the board) that the tab runs as the signed-in user after a spoken yes heard by speech-to-text (`ConfirmGate`). It has no database key and no app secrets, and never writes itself. It leaves after 60 s idle or 4 min total.
 
 ## Configuration
 
@@ -21,6 +21,7 @@ the dispatch metadata. It has no database key and no app secrets. It leaves afte
 | `MILKMAN_IDLE_SECONDS` | `60` | Leave after this long with nobody talking. |
 | `MILKMAN_MAX_SECONDS` | `240` | Hard cap per session. |
 | `MILKMAN_TOOL_TIMEOUT_MS` | `8000` | Timeout for each data-route call. |
+| `MILKMAN_PERSONA_NAME` | `Junior Milkman` | What the assistant calls itself in the greeting and prompt. Ideas: Half & Half, Milk Duds, Skim, Cream of the Crop. |
 
 ## Local development (Node 24+, pnpm 10+)
 

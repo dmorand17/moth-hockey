@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import httpx
 from livekit.agents.llm.utils import build_strict_openai_schema
 
-from milkman.tools import TOOL_DEFS, MilkmanAgent, call_tool
+from milkman.tools import TOOL_DEFS, CheckInMilkmanAgent, MilkmanAgent, call_tool
 
 META = SimpleNamespace(tools_url="https://site.test/api/milkman/tools", tool_pass="pass123")
 APP_TOOLS = Path(__file__).resolve().parents[2] / "lib/milkman/tools.ts"
@@ -113,3 +113,11 @@ async def test_end_session_says_goodbye_once_and_skips_an_llm_reply():
 async def test_end_session_without_a_handler_is_harmless():
     agent = MilkmanAgent(instructions="", call=None)
     assert (await agent.end_session(SimpleNamespace())).reply_required is False
+
+
+def test_only_the_scorekeeper_agent_has_check_in_tools():
+    check_in = {"checkin_status", "checkin_set", "checkin_add_sub"}
+    plain = {t.info.name for t in MilkmanAgent(instructions="", call=None).tools}
+    scorer = {t.info.name for t in CheckInMilkmanAgent(instructions="", call=None).tools}
+    assert not plain & check_in
+    assert scorer == plain | check_in

@@ -61,6 +61,8 @@ export type MilkmanMetadata = {
   playerId: string | null;
   /** Linked player's name, so the agent can greet and say "your". */
   playerName: string | null;
+  /** Admin or scorekeeper: the agent offers pre-game check-in. */
+  canScore: boolean;
   toolPass: string;
   toolsUrl: string;
   /** Allowlisted models for this session (env defaults if unset in admin). */

@@ -37,7 +37,7 @@ from .instructions import build_instructions, greeting
 from .metadata import parse_metadata
 from .models import env_defaults, fallbacks, resolve_models
 from .rpc import ConfirmGate, make_browser_call
-from .tools import MilkmanAgent, call_tool
+from .tools import CheckInMilkmanAgent, MilkmanAgent, call_tool
 from .usage import report_session_usage
 
 logger = logging.getLogger("milkman")
@@ -136,8 +136,11 @@ async def entrypoint(ctx: JobContext) -> None:
             gate.on_user_transcript(ev.transcript)
 
     await session.start(
-        agent=MilkmanAgent(
-            instructions=build_instructions(meta.player_name, persona=config.persona_name),
+        # Admins and scorekeepers also get pre-game check-in.
+        agent=(CheckInMilkmanAgent if meta.can_score else MilkmanAgent)(
+            instructions=build_instructions(
+                meta.player_name, persona=config.persona_name, can_score=meta.can_score
+            ),
             call=call,
             browser=make_browser_call(ctx.room.local_participant, participant.identity),
             gate=gate,

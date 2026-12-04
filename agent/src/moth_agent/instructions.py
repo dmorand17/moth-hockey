@@ -52,7 +52,7 @@ and confirm it.
 - Examples: "Goal Blue twelve, assists seven and twenty-two". "Penalty Yellow nine,
   tripping, Avenia shot, saved". "Start the period". "Stop the clock". "Set the clock to ten oh two". \
 "End of period".
-  "Undo that". "Blue twelve is out". "Add sub Jordan Lee for Yellow on defense".
+  "Undo that". "Blue twelve is out". "Garvin's back in". "Add sub Jordan Lee for Yellow on defense".
 """
 
 # Command words first: STT hears a lone "goal" as "Gold" or "Cole" without them.

@@ -238,3 +238,44 @@ class MilkmanAgent(Agent):
             self._on_end("user said goodbye", "Catch you later.")
         # The goodbye above is the whole reply; the LLM must not add another.
         return ToolResult("Session ending.", reply_required=False)
+
+
+class CheckInMilkmanAgent(MilkmanAgent):
+    """The Milkman for admins and scorekeepers: adds pre-game check-in on the open check-in screen."""
+
+    @function_tool(name="checkin_status")
+    async def checkin_status(self, ctx: RunContext) -> str:
+        """Read back the check-in list: how many are in per team, the goalies, and who isn't checked in.
+        Use it for "who's in", "who are we missing", or "that's everyone"."""
+        return await rpc.checkin_status(self._tab())
+
+    @function_tool(name="checkin_set")
+    async def checkin_set(
+        self,
+        ctx: RunContext,
+        team: Annotated[
+            str | None, Field(description='Team as spoken, for example "Blue". Null if not said.')
+        ],
+        player: Annotated[str, Field(description='The player as spoken, for example "twelve" or "Garvin".')],
+        status: Annotated[Literal["in", "out"], Field(description='"in" or "out", as they said it.')],
+    ) -> str:
+        """Tick or untick a player on the check-in list, for "Blue twelve is out" or "Garvin's in". Not for
+        the person themselves: for "I'm out" or "mark me out", use mark_availability."""
+        return await rpc.checkin_set(self._tab(), team, player, status)
+
+    @function_tool(name="checkin_add_sub")
+    async def checkin_add_sub(
+        self,
+        ctx: RunContext,
+        team: Annotated[
+            str | None, Field(description="Team the sub plays for, as spoken. Null if not said.")
+        ],
+        player: Annotated[str, Field(description="The sub's name as spoken, first and last.")],
+        position: Annotated[
+            Literal["forward", "defense", "goalie"] | None,
+            Field(description="Position the sub plays. Null if not said."),
+        ],
+    ) -> str:
+        """Add someone already in the league to a team's check-in list as a sub, for "add sub Jordan Lee for
+        Blue at forward". Pass every detail heard so far."""
+        return await rpc.checkin_add_sub(self._tab(), team, player, position)

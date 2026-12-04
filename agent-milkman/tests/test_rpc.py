@@ -13,7 +13,7 @@ APP_RPC = Path(__file__).resolve().parents[2] / "lib/milkman/rpc.ts"
 
 def test_method_names_match_the_app_contract():
     block = re.search(r"MILKMAN_RPC = \{([^}]+)\}", APP_RPC.read_text()).group(1)
-    names = sorted(re.findall(r'"(milkman\.[a-z.]+)"', block))
+    names = sorted(re.findall(r'"(milkman\.[a-zA-Z.]+)"', block))
     assert sorted(rpc.MILKMAN_RPC.values()) == names
 
 
@@ -200,3 +200,26 @@ async def test_agent_tools_run_the_flow_with_a_shared_gate():
     assert (await agent.confirm_action(None)).startswith("NOT CONFIRMED")
     gate.on_user_transcript("yes")
     assert await agent.confirm_action(None) == "Posted."
+
+
+async def test_check_in_wrappers_send_the_spoken_words_to_the_tab():
+    tab = FakeTab(
+        {
+            "milkman.checkin.read": {"ok": True, "say": "Blue has 9 in, 1 goalie."},
+            "milkman.checkin.set": {"ok": True, "say": "12 Morand out for Blue."},
+            "milkman.checkin.addSub": {
+                "ok": False,
+                "ask": "Is Jordan Lee playing forward, defense, or goalie?",
+            },
+        }
+    )
+    assert await rpc.checkin_status(tab) == "Blue has 9 in, 1 goalie."
+    assert await rpc.checkin_set(tab, "Blue", "twelve", "out") == "12 Morand out for Blue."
+    assert await rpc.checkin_add_sub(tab, "Blue", "Jordan Lee", None) == (
+        "ASK: Is Jordan Lee playing forward, defense, or goalie?"
+    )
+    assert tab.calls == [
+        ("milkman.checkin.read", {}),
+        ("milkman.checkin.set", {"team": "Blue", "player": "twelve", "status": "out"}),
+        ("milkman.checkin.addSub", {"team": "Blue", "player": "Jordan Lee", "position": None}),
+    ]

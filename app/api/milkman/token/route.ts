@@ -51,6 +51,7 @@ export async function POST(request: NextRequest) {
     userId: session.userId,
     playerId: player?.id ?? null,
     playerName: player ? `${player.first_name} ${player.last_name}` : null,
+    canScore: session.role === "admin" || session.role === "scorekeeper",
     toolPass,
     toolsUrl: `${process.env.MILKMAN_TOOLS_URL || request.nextUrl.origin}/api/milkman/tools`,
     models,
@@ -80,7 +81,8 @@ export async function POST(request: NextRequest) {
   });
 
   return NextResponse.json(
-    { serverUrl: cfg.url, token: await at.toJwt(), roomName },
+    // playerId: the tab finds "me" on the check-in list with it.
+    { serverUrl: cfg.url, token: await at.toJwt(), roomName, playerId: player?.id ?? null },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

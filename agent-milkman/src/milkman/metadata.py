@@ -17,6 +17,8 @@ class MilkmanMetadata:
     tools_url: str
     # Allowlisted models for this session (see models.py). May be empty.
     models: dict[str, str] = field(default_factory=dict)
+    # Admin or scorekeeper: offer pre-game check-in on the open check-in screen.
+    can_score: bool = False
 
 
 def parse_metadata(raw: str | None) -> MilkmanMetadata | None:
@@ -47,4 +49,5 @@ def parse_metadata(raw: str | None) -> MilkmanMetadata | None:
         tool_pass=tool_pass,
         tools_url=tools_url.rstrip("/"),
         models=models,
+        can_score=m.get("canScore") is True,
     )

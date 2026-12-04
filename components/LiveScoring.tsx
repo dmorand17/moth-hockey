@@ -21,6 +21,7 @@ import {
 import { PENALTY_TYPES, type PenaltyType } from "@/app/score/[gameId]/penalty-types";
 import { formatClock, formatPeriod, maskClockInput } from "@/lib/format";
 import { VoiceControl } from "@/components/VoiceControl";
+import { LineupEditor } from "@/components/LineupSheet";
 import type { ActionResult } from "@/lib/action-result";
 import type { VoiceContext, VoiceDeps } from "@/lib/voice/commands";
 
@@ -95,11 +96,26 @@ type Props = {
   events: EventRow[];
   /** Show push-to-talk voice scorekeeping (NEXT_PUBLIC_VOICE_SCOREKEEPER=1). */
   voiceEnabled?: boolean;
-  /** Every league player, so voice can add a sub by name. */
-  leaguePlayers?: { id: string; name: string }[];
+  /** Every league player, to add a sub by name or by voice. */
+  leaguePlayers: { id: string; name: string }[];
+  /** Season-roster players not in this game's lineup. */
+  homeBench: RosterPlayer[];
+  awayBench: RosterPlayer[];
+  /** The top row's left side (back link, help); "Edit lineup" sits on its right. */
+  header?: React.ReactNode;
 };
 
-export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled = false, leaguePlayers }: Props) {
+export function LiveScoring({
+  game,
+  homeRoster,
+  awayRoster,
+  homeBench,
+  awayBench,
+  events,
+  voiceEnabled = false,
+  leaguePlayers,
+  header,
+}: Props) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
@@ -117,6 +133,7 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
     | { kind: "deleteEvent"; event: EventRow }
     | { kind: "editEvent"; event: EventRow }
     | { kind: "revertPeriod" }
+    | { kind: "lineup" }
   >(null);
 
   // Local clock that ticks while running. Source of truth for display only;
@@ -282,11 +299,13 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
         penalty_shot_result: e.penalty_shot_result,
       })),
       leaguePlayers,
+      homeBench: toVoice(homeBench),
+      awayBench: toVoice(awayBench),
     };
     // Fresh server data (an event saved, a new period) ends the command, so
     // drop the frozen clock.
     pressClockRef.current = null;
-  }, [game, homeRoster, awayRoster, events, leaguePlayers]);
+  }, [game, homeRoster, awayRoster, homeBench, awayBench, events, leaguePlayers]);
 
   const getVoiceContext = useCallback((): VoiceContext => {
     const base = voiceCtxRef.current!;
@@ -397,9 +416,23 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
   const tied = game.homeScore === game.awayScore;
   const soTied = game.shootoutHomeGoals === game.shootoutAwayGoals;
   const periodOver = displayClock === 0 && !running;
+  // Players with a goal, assist, or penalty shot can't come out of the lineup.
+  const lockedIds = new Set(
+    events.flatMap((e) => [e.scorer_id, e.assist1_id, e.assist2_id, e.shooter_id]).filter((id): id is string => !!id),
+  );
 
   return (
     <div className="space-y-3 pb-3">
+      <div className="flex items-center justify-between gap-3 -mt-1">
+        {header}
+        <button
+          type="button"
+          onClick={() => setSheet({ kind: "lineup" })}
+          className="eyebrow text-[11px] text-ink-faint hover:text-ice min-h-[44px] flex items-center"
+        >
+          Edit lineup
+        </button>
+      </div>
       {/* Sticky scoreboard */}
       <ScoreBar
         game={game}
@@ -620,6 +653,18 @@ export function LiveScoring({ game, homeRoster, awayRoster, events, voiceEnabled
             applyClock(next);
           }}
         />
+      )}
+
+      {sheet?.kind === "lineup" && (
+        <Sheet title="LINEUP" subtitle="Changes save right away" cancelLabel="Done" onCancel={() => setSheet(null)}>
+          <LineupEditor
+            gameId={game.id}
+            away={{ team: game.awayTeam, lineup: awayRoster, bench: awayBench }}
+            home={{ team: game.homeTeam, lineup: homeRoster, bench: homeBench }}
+            lockedIds={lockedIds}
+            addable={leaguePlayers}
+          />
+        </Sheet>
       )}
 
       {sheet?.kind === "eventMenu" && (

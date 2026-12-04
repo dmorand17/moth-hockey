@@ -10,6 +10,15 @@
     bottom: 24px;
   }
 }
+/* On the check-in screen, sit above the sticky START GAME button. */
+body:has([data-checkin-actions]) .milkman-root {
+  bottom: calc(76px + 76px + env(safe-area-inset-bottom));
+}
+@media (min-width: 768px) {
+  body:has([data-checkin-actions]) .milkman-root {
+    bottom: 88px;
+  }
+}
 /* Hidden on the immersive live-scoring screen. */
 body.chrome-off .milkman-root {
   display: none;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { PAGE_PATHS, VOICE_POST_MAX, parseBoardPost, parseConfirm, parseMarkAvailability, parseNavigate } from "./rpc";
+import { PAGE_PATHS, VOICE_POST_MAX, parseBoardPost, parseCheckinAddSub, parseCheckinSet, parseConfirm, parseMarkAvailability, parseNavigate } from "./rpc";
 
 describe("parseNavigate", () => {
   test("accepts only known page keys, never paths", () => {
@@ -43,5 +43,21 @@ describe("parseConfirm", () => {
     expect(parseConfirm('{"pendingId":""}')).toBeNull();
     expect(parseConfirm('{"pendingId":5}')).toBeNull();
     expect(parseConfirm(JSON.stringify({ pendingId: "x".repeat(65) }))).toBeNull();
+  });
+});
+
+describe("check-in parsers", () => {
+  test("set needs a player and in or out", () => {
+    expect(parseCheckinSet('{"team":"Blue","player":"twelve","status":"out"}')).toEqual({ team: "Blue", player: "twelve", status: "out" });
+    expect(parseCheckinSet('{"player":"Garvin","status":"in"}')).toEqual({ team: null, player: "Garvin", status: "in" });
+    expect(parseCheckinSet('{"player":"","status":"in"}')).toBeNull();
+    expect(parseCheckinSet('{"player":"Garvin","status":"maybe"}')).toBeNull();
+    expect(parseCheckinSet(JSON.stringify({ player: "x".repeat(81), status: "in" }))).toBeNull();
+    expect(parseCheckinSet(JSON.stringify({ team: "x".repeat(81), player: "Garvin", status: "in" }))).toBeNull();
+  });
+  test("add sub needs a player; team and position may be missing", () => {
+    expect(parseCheckinAddSub('{"team":"Blue","player":"Jordan Lee","position":"forward"}')).toEqual({ team: "Blue", player: "Jordan Lee", position: "forward" });
+    expect(parseCheckinAddSub('{"player":"Jordan Lee"}')).toEqual({ team: null, player: "Jordan Lee", position: null });
+    expect(parseCheckinAddSub('{"team":"Blue"}')).toBeNull();
   });
 });

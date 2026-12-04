@@ -12,7 +12,8 @@ audio input off. The scorekeeper tab calls `start_turn` on press and `end_turn` 
 sends each finished line of the conversation to the tab (`moth.log`), which saves it with every tool
 call to the game's admin-only voice log. Lineup changes by voice: `mark_out`, `mark_in` (a rostered player back
 in) and `add_sub`. Any other lineup request ("pull up the lineup", "edit the lineup") calls `show_lineup`,
-which opens the lineup sheet on the scorekeeper's screen. The agent has no database access. Its only app secret is the
+which opens the lineup sheet on the scorekeeper's screen. The tab also opens the sheet for every lineup change, so the
+scorekeeper sees it land. The agent has no database access. Its only app secret is the
 optional cost-tracker token: at shutdown it posts the session's usage to the app (`src/moth_agent/usage.py`, see
 [`docs/COSTS.md`](../docs/COSTS.md)).
 

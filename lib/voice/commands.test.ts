@@ -40,6 +40,7 @@ function deps(result: ActionResult = { ok: true }) {
   const calls: Call[] = [];
   const running: boolean[] = [];
   const clocks: number[] = [];
+  const opened: true[] = [];
   const d: VoiceDeps = {
     recordGoal: async (input) => (calls.push({ name: "recordGoal", input }), result),
     recordPenalty: async (input) => (calls.push({ name: "recordPenalty", input }), result),
@@ -50,9 +51,9 @@ function deps(result: ActionResult = { ok: true }) {
     addToLineup: async (input) => (calls.push({ name: "addToLineup", input }), result),
     removeFromLineup: async (input) => (calls.push({ name: "removeFromLineup", input }), result),
     createPlayer: async (input) => (calls.push({ name: "createPlayer", input }), { ok: true, id: "new1" }),
-    showLineup: () => calls.push({ name: "showLineup", input: null }),
+    showLineup: () => opened.push(true),
   };
-  return { d, calls, running, clocks };
+  return { d, calls, running, clocks, opened };
 }
 
 describe("record_goal", () => {
@@ -446,8 +447,21 @@ describe("mark_in", () => {
 
 describe("show_lineup", () => {
   test("opens the lineup sheet and writes nothing", async () => {
-    const { d, calls } = deps();
+    const { d, calls, opened } = deps();
     expect(await runVoiceTool("show_lineup", {}, ctx(), d)).toEqual({ ok: true, say: "Here's the lineup." });
-    expect(calls).toEqual([{ name: "showLineup", input: null }]);
+    expect(opened).toHaveLength(1);
+    expect(calls).toEqual([]);
+  });
+});
+
+describe("lineup changes open the lineup sheet first, so the change is seen", () => {
+  test.each([
+    ["mark_out", { team: "Blue", player: "twelve" }],
+    ["mark_in", { team: "Blue", player: "Garvin" }],
+    ["add_sub", { team: "Yellow", player: "Jordan Lee", position: "defense" }],
+  ])("%s", async (tool, args) => {
+    const { d, opened } = deps();
+    await runVoiceTool(tool as never, args, ctx(), d);
+    expect(opened).toHaveLength(1);
   });
 });

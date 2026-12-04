@@ -379,6 +379,7 @@ export async function runVoiceTool(
     }
 
     case "mark_out": {
+      deps.showLineup();
       const t = pickTeam(ctx, str(args.team));
       if (!t.ok) return t.result;
       const ref = str(args.player);
@@ -390,9 +391,11 @@ export async function runVoiceTool(
     }
 
     case "add_sub":
+      deps.showLineup();
       return addSub(ctx, args, deps);
 
     case "mark_in":
+      deps.showLineup();
       return markIn(ctx, args, deps);
 
     case "show_lineup":

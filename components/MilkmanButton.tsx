@@ -417,7 +417,9 @@ function MilkmanLive({
   const lines = log.filter((e) => showTools || e.kind === "you" || e.kind === "milkman");
   const endRef = useRef<HTMLLIElement>(null);
   const lastText = lines.at(-1)?.text;
-  useEffect(() => endRef.current?.scrollIntoView({ block: "end" }), [lines.length, lastText]);
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [lines.length, lastText]);
 
   const answer = (text: string) => {
     onLog([{ id: crypto.randomUUID(), at: Date.now(), kind: "you", text }]);

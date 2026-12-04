@@ -411,6 +411,51 @@ export type Database = {
           },
         ]
       }
+      game_voice_log: {
+        Row: {
+          args: Json | null
+          created_at: string
+          created_by: string | null
+          game_id: string
+          id: number
+          kind: string
+          result: Json | null
+          text: string
+          tool: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          args?: Json | null
+          created_at?: string
+          created_by?: string | null
+          game_id: string
+          id?: never
+          kind: string
+          result?: Json | null
+          text?: string
+          tool?: string | null
+        }
+        Update: {
+          args?: Json | null
+          created_at?: string
+          created_by?: string | null
+          game_id?: string
+          id?: never
+          kind?: string
+          result?: Json | null
+          text?: string
+          tool?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_voice_log_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       game_write_ups: {
         Row: {
           body: string

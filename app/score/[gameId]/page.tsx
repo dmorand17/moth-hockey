@@ -3,12 +3,13 @@ import { notFound } from "next/navigation";
 import { SectionHeader } from "@/components/SectionHeader";
 import { TeamBadge } from "@/components/TeamBadge";
 import { RosterCheckIn } from "@/components/RosterCheckIn";
-import { LiveScoring } from "@/components/LiveScoring";
+import { LiveScoring, ScoreHelp } from "@/components/LiveScoring";
 import { HideChrome } from "@/components/HideChrome";
 import { InstallHint } from "@/components/InstallHint";
 import { getSessionIfRole, requireRole } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { formatDate, formatTime } from "@/lib/format";
+import { voiceFlagOn } from "@/lib/voice/config";
 
 type Params = Promise<{ gameId: string }>;
 
@@ -71,7 +72,7 @@ async function CheckInView({ game }: { game: GameRow }) {
   const { data: rosterRows, error } = await supabase
     .from("team_players")
     .select(
-      "team_id, position, player:player_id(id, first_name, last_name)",
+      "team_id, position, jersey_number, player:player_id(id, first_name, last_name)",
     )
     .eq("season_id", game.season_id)
     .in("team_id", [game.home_team_id, game.away_team_id]);
@@ -80,6 +81,7 @@ async function CheckInView({ game }: { game: GameRow }) {
   type RosterRow = {
     team_id: string;
     position: Position;
+    jersey_number: number | null;
     player: { id: string; first_name: string; last_name: string };
   };
   const rows = (rosterRows ?? []) as unknown as RosterRow[];
@@ -97,10 +99,10 @@ async function CheckInView({ game }: { game: GameRow }) {
 
   const home = rows
     .filter((r) => r.team_id === game.home_team_id)
-    .map((r) => ({ id: r.player.id, name: `${r.player.first_name} ${r.player.last_name}`, position: r.position, availability: availability.get(r.player.id) ?? null }));
+    .map((r) => ({ id: r.player.id, name: `${r.player.first_name} ${r.player.last_name}`, number: r.jersey_number, position: r.position, availability: availability.get(r.player.id) ?? null }));
   const away = rows
     .filter((r) => r.team_id === game.away_team_id)
-    .map((r) => ({ id: r.player.id, name: `${r.player.first_name} ${r.player.last_name}`, position: r.position, availability: availability.get(r.player.id) ?? null }));
+    .map((r) => ({ id: r.player.id, name: `${r.player.first_name} ${r.player.last_name}`, number: r.jersey_number, position: r.position, availability: availability.get(r.player.id) ?? null }));
 
   // Everyone starts checked except players who explicitly marked themselves OUT.
   const initiallyChecked = [...home, ...away]
@@ -174,10 +176,12 @@ async function LiveView({ game }: { game: GameRow }) {
     shooter: { id: string; first_name: string; last_name: string } | null;
   };
 
+  const voiceOn = voiceFlagOn();
   const [
     { data: apps, error: appsErr },
     { data: tps, error: tpsErr },
     { data: evRaw, error: evErr },
+    { data: allPlayers },
   ] = await Promise.all([
     supabase
       .from("game_appearances")
@@ -185,7 +189,7 @@ async function LiveView({ game }: { game: GameRow }) {
       .eq("game_id", game.id),
     supabase
       .from("team_players")
-      .select("player_id, position")
+      .select("player_id, position, jersey_number")
       .eq("season_id", game.season_id)
       .in("team_id", [game.home_team_id, game.away_team_id]),
     supabase
@@ -201,6 +205,10 @@ async function LiveView({ game }: { game: GameRow }) {
       .order("period", { ascending: false })
       .order("clock_seconds", { ascending: true })
       .order("created_at", { ascending: false }),
+    // Voice adds subs by name from everyone in the league.
+    voiceOn
+      ? supabase.from("players").select("id, first_name, last_name")
+      : Promise.resolve({ data: [] as { id: string; first_name: string; last_name: string }[] }),
   ]);
   if (appsErr) throw appsErr;
   if (tpsErr) throw tpsErr;
@@ -212,8 +220,10 @@ async function LiveView({ game }: { game: GameRow }) {
   // Position lookup: a player who appears as is_sub may not have a team_players
   // row for either of these teams; fall back to "forward" so the picker still works.
   const posByPlayer = new Map<string, Position>();
-  for (const t of (tps ?? []) as { player_id: string; position: Position }[]) {
+  const numberByPlayer = new Map<string, number | null>();
+  for (const t of (tps ?? []) as { player_id: string; position: Position; jersey_number: number | null }[]) {
     posByPlayer.set(t.player_id, t.position);
+    numberByPlayer.set(t.player_id, t.jersey_number);
   }
 
   const buildRoster = (teamId: string) =>
@@ -224,6 +234,7 @@ async function LiveView({ game }: { game: GameRow }) {
         name: `${a.player.first_name} ${a.player.last_name}`,
         position: posByPlayer.get(a.player.id) ?? ("forward" as Position),
         isSub: a.is_sub,
+        number: numberByPlayer.get(a.player.id) ?? null,
       }));
 
   const homeRoster = buildRoster(game.home_team_id);
@@ -252,12 +263,13 @@ async function LiveView({ game }: { game: GameRow }) {
     <div className="space-y-2">
       <HideChrome />
       <div className="flex items-center justify-between gap-3 -mt-1">
-        <Link href="/score" className="eyebrow text-[10px] text-ink-faint hover:text-ink min-h-[36px] flex items-center">
+        <Link href="/score" className="eyebrow text-[11px] text-ink-faint hover:text-ink min-h-[44px] flex items-center">
           ← Games
         </Link>
+        <ScoreHelp voiceEnabled={voiceOn} />
         <Link
           href={`/score/${game.id}/roster`}
-          className="eyebrow text-[10px] text-ink-faint hover:text-ice min-h-[36px] flex items-center"
+          className="eyebrow text-[11px] text-ink-faint hover:text-ice min-h-[44px] flex items-center"
         >
           Edit lineup →
         </Link>
@@ -278,6 +290,8 @@ async function LiveView({ game }: { game: GameRow }) {
         homeRoster={homeRoster}
         awayRoster={awayRoster}
         events={events}
+        voiceEnabled={voiceOn}
+        leaguePlayers={(allPlayers ?? []).map((p) => ({ id: p.id, name: `${p.first_name} ${p.last_name}` }))}
       />
     </div>
   );

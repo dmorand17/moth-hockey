@@ -9,7 +9,7 @@ Inference credits, so the real invoice is usually lower.
 
 | Piece | Where |
 | --- | --- |
-| Tables `ai_usage_events`, `ai_price_table` (RLS: admin only) | `supabase/migrations/0032_ai_usage_costs.sql` |
+| Tables `ai_usage_events`, `ai_price_table` (RLS: admin only) | `supabase/migrations/0033_ai_usage_costs.sql` |
 | Cost math (`findPrice`, `estimateCostUsd`) | `lib/usage/cost.ts` |
 | Ingest endpoint `POST /api/admin/usage/ingest` | `app/api/admin/usage/ingest/route.ts` |
 | Auth (`USAGE_INGEST_TOKEN`, ≥32 chars, constant-time) / validation | `lib/usage/auth.ts`, `lib/usage/validate.ts` |

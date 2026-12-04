@@ -13,7 +13,7 @@ Inference credits, so the real invoice is usually lower.
 | Cost math (`findPrice`, `estimateCostUsd`) | `lib/usage/cost.ts` |
 | Ingest endpoint `POST /api/admin/usage/ingest` | `app/api/admin/usage/ingest/route.ts` |
 | Auth (`USAGE_INGEST_TOKEN`, ≥32 chars, constant-time) / validation | `lib/usage/auth.ts`, `lib/usage/validate.ts` |
-| Agent-side reporter (dependency-free, copy into agents) | `lib/usage/report.ts` |
+| Agent-side reporter (TS reference; Python port in `agent/src/moth_agent/usage.py`) | `lib/usage/report.ts` |
 | In-site recording (write-ups, AI SDK) | `lib/usage/record.ts`, `lib/usage/ai-sdk.ts` |
 | Page, charts, price editor | `app/admin/costs/` |
 | Optional LiveKit Analytics API panel | `lib/usage/livekit-analytics.ts` |
@@ -57,16 +57,16 @@ large, 422 unknown user/game, 503 not configured. ≤100 events, ≤64 KB.
 
 ## LiveKit agents
 
-LiveKit Agents JS exposes cumulative per-model usage as `session.usage.modelUsage`
-(and the `voice.AgentSessionEventTypes.SessionUsageUpdated` event); the older
+LiveKit Agents exposes cumulative per-model usage as `session.usage.model_usage`
+(Python; `session.usage.modelUsage` in Node.js), with durations in seconds; the older
 `UsageCollector` is deprecated. See
 <https://docs.livekit.io/testing/observability/data/#session-usage>.
 
-**Scorekeeper agent: wired.** `agent/src/usage.ts` is a copy of `lib/usage/report.ts`
-(keep them in step). `agent/src/main.ts` adds a shutdown callback that reports
-with `source: 'scorekeeper_agent'`, session id `<room name>:<job id>`, and the
-`gameId` / `userId` from the dispatch metadata the token route sets
-(`agent/src/dispatch.ts`). It only reports when the agent has both env vars:
+**Scorekeeper agent: wired.** `agent/src/moth_agent/usage.py` is a Python port of
+`lib/usage/report.ts` (keep them in step). `agent/src/moth_agent/main.py` adds a shutdown
+callback that reports with `source: 'scorekeeper_agent'`, session id `<room name>:<job id>`,
+and the `gameId` / `userId` from the dispatch metadata the token route sets
+(`agent/src/moth_agent/dispatch.py`). It only reports when the agent has both env vars:
 
 1. Set `USAGE_INGEST_TOKEN` in Vercel (`just vercel-env USAGE_INGEST_TOKEN staging|prod`).
 2. Set `USAGE_INGEST_URL` (`https://<site>/api/admin/usage/ingest`) and the same

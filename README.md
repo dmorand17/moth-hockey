@@ -129,6 +129,9 @@ How it fits together:
 - A short synthesized chirp plays when the mic opens, and a softer lower one when it closes
   (Web Audio, not a trademarked sample). A Chirp on/off control is saved in `localStorage`.
   The chirp plays while the published mic is muted, with a short delay before unmute.
+- The **?** button on the live panel opens **What can I say?**: example commands for goals,
+  penalties, the clock, the lineup and undo (`lib/voice/help.ts`). A test fails if a voice tool
+  has no example.
 - After a successful write the agent speaks a short rink call ("Goal's in.", "Penalty's in.",
   "Puck's dropped.", "Clock's stopped.", "Scratched that."). Questions and errors are spoken in
   full. The on-screen caption and event list still show the details.

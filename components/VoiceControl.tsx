@@ -46,6 +46,7 @@ import {
   rpcMethod,
   type ToolResult,
 } from "@/lib/voice/protocol";
+import { VOICE_HELP } from "@/lib/voice/help";
 import type { VoiceLogEntry } from "@/lib/voice/log";
 import { logVoice } from "@/app/score/[gameId]/actions";
 
@@ -63,6 +64,15 @@ const HIDDEN_LEAVE_MS = 2 * 60 * 1000;
 // The voice panel is tinted and outlined in ice so it stands apart from the
 // rest of the scoring screen, idle or live.
 const VOICE_PANEL = "panel-bare p-3 border border-ice/50 bg-ice/[0.06]";
+
+function HelpIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01" />
+    </svg>
+  );
+}
 
 function BellIcon({ off }: { off: boolean }) {
   return (
@@ -424,7 +434,7 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled }
         </span>
         <div className="min-w-0 flex-1">
           <div className="font-semibold text-[15px] text-ink">Use your voice</div>
-          <div className="text-[12px] text-ink-faint">Call out goals, penalties and clock changes.</div>
+          <div className="text-[12px] text-ink-faint">Call out goals, penalties, the clock and lineup changes.</div>
           {error && (
             <div role="alert" className="text-goal text-[12px] mt-1">
               {error}
@@ -489,6 +499,7 @@ function VoiceSession({
 }) {
   const { state, audioTrack } = useVoiceAssistant();
   const streams = useTranscriptions();
+  const [helpOpen, setHelpOpen] = useState(false);
   const talking = status === "talking";
 
   const label = talking
@@ -514,6 +525,17 @@ function VoiceSession({
         </div>
         <button
           type="button"
+          onClick={() => setHelpOpen((o) => !o)}
+          aria-expanded={helpOpen}
+          aria-controls="voice-help"
+          aria-label="What can I say?"
+          title="What can I say?"
+          className={`shrink-0 size-9 grid place-items-center rounded-full hover:bg-board-3 ${helpOpen ? "text-ice bg-board-3" : "text-ink-faint"}`}
+        >
+          <HelpIcon />
+        </button>
+        <button
+          type="button"
           onClick={onToggleChirps}
           aria-pressed={chirpsOn}
           aria-label={chirpsOn ? "Turn chirps off" : "Turn chirps on"}
@@ -524,6 +546,22 @@ function VoiceSession({
         </button>
         <LeaveButton onClick={onLeave} />
       </div>
+      {helpOpen && (
+        <div id="voice-help" className="border-t border-b border-rule py-2 space-y-2">
+          <p className="text-[13px] font-semibold text-ink">Hold the mic and say one thing at a time:</p>
+          {VOICE_HELP.map((g) => (
+            <div key={g.title}>
+              <div className="text-[12px] font-semibold text-ink-dim">{g.title}</div>
+              <ul className="text-[13px] text-ink leading-snug">
+                {g.examples.map((e) => (
+                  <li key={e.say}>“{e.say}”</li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          <p className="text-[12px] text-ink-faint">Anything else, like finalizing the game, is on the screen.</p>
+        </div>
+      )}
       <StartAudio
         label="Tap to hear the agent"
         className="w-full min-h-[40px] font-semibold text-[13px] tracking-[0.06em] border bg-board-3 text-ice border-ice/40 rounded-[2px]"

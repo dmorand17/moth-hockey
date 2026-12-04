@@ -83,7 +83,11 @@ workflow: feature PRs, the staging → main promotion, migration pushes, and
 release tagging.
 
 `NEXT_PUBLIC_*` vars are baked in at build time, so each branch builds with its
-own Supabase URL + publishable key scoped in Vercel. For the initial provisioning
+own Supabase URL + publishable key scoped in Vercel. To add a var, run
+`just vercel-env NAME staging` (Preview, `staging` branch only) or
+`just vercel-env NAME prod` (Production). It prompts for the value and needs the
+repo linked once with `bunx vercel link`; pass `--force` to replace an existing
+value. A new value reaches a deployment on its next build. For the initial provisioning
 runbook (Supabase projects, Vercel env vars, auth/SMTP, custom domain), see
 [`initial-build/DEPLOY.md`](./initial-build/DEPLOY.md).
 

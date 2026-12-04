@@ -55,16 +55,25 @@ the row is stored **unpriced** and flagged on the page.
 Responses: 200 `{ok, inserted, unpriced}`, 400 invalid, 401 bad token, 413 too
 large, 422 unknown user/game, 503 not configured. ≤100 events, ≤64 KB.
 
-## Wiring a LiveKit agent (after #188 / Milkman merge)
+## LiveKit agents
 
 LiveKit Agents JS exposes cumulative per-model usage as `session.usage.modelUsage`
 (and the `voice.AgentSessionEventTypes.SessionUsageUpdated` event); the older
 `UsageCollector` is deprecated. See
 <https://docs.livekit.io/testing/observability/data/#session-usage>.
 
-1. Copy `lib/usage/report.ts` to `agent/src/usage.ts` (no imports).
-2. Add `USAGE_INGEST_URL` and `USAGE_INGEST_TOKEN` to the agent's env (LiveKit Cloud secrets / `.env.local`).
-3. In `agent/src/main.ts` (scorekeeper), after `new voice.AgentSession(...)`:
+**Scorekeeper agent: wired.** `agent/src/usage.ts` is a copy of `lib/usage/report.ts`
+(keep them in step). `agent/src/main.ts` adds a shutdown callback that reports
+with `source: 'scorekeeper_agent'`, session id `<room name>:<job id>`, and the
+`gameId` / `userId` from the dispatch metadata the token route sets
+(`agent/src/dispatch.ts`). It only reports when the agent has both env vars:
+
+1. Set `USAGE_INGEST_TOKEN` in Vercel (`just vercel-env USAGE_INGEST_TOKEN staging|prod`).
+2. Set `USAGE_INGEST_URL` (`https://<site>/api/admin/usage/ingest`) and the same
+   `USAGE_INGEST_TOKEN` as agent secrets (`lk agent --help` → secrets), then `just agent-deploy`.
+
+**Milkman agent (#190): not wired yet.** Copy `lib/usage/report.ts` into it and
+add the same callback with `source: 'milkman'` and the signed-in user's id:
 
 ```ts
 import { reportSessionUsage } from './usage.ts';
@@ -75,10 +84,9 @@ ctx.addShutdownCallback(async () => {
   await reportSessionUsage({
     url: process.env.USAGE_INGEST_URL,
     token: process.env.USAGE_INGEST_TOKEN,
-    source: 'scorekeeper_agent',           // 'milkman' in the Milkman agent
+    source: 'milkman',
     sessionId: `${ctx.room.name}:${ctx.job.id}`,
-    gameId,                                // uuid parsed from room `moth-game-<gameId>`; omit if unknown
-    userId,                                // Milkman: the signed-in user's id from the token/participant metadata
+    userId,                                // the signed-in user's id from the token/participant metadata
     sessionMs: Date.now() - startedAt,     // billed as livekit/agent-session minutes
     modelUsage: session.usage.modelUsage,
   });
@@ -89,7 +97,8 @@ ctx.addShutdownCallback(async () => {
 that may crash, also call it from a `SessionUsageUpdated` handler (it is
 idempotent per `session_id`). Inference reports ids such as
 `deepgram/nova-3`, `openai/gpt-4.1-mini`, `cartesia/sonic-3`; those are the
-seeded price keys. If a plugin reports a different name, add a price row for it.
+seeded price keys. Sonic 3 is billed per character, so its `tts_audio_seconds`
+rows are priced at $0 (`0034`). If a plugin reports a different name, add a price row for it.
 
 ## Other AI calls on the site
 

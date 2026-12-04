@@ -22,6 +22,9 @@ export const config = {
   ttsModel: env('VOICE_TTS_MODEL', 'cartesia/sonic-3'),
   ttsVoice: env('VOICE_TTS_VOICE', '9626c31c-bec5-4cca-baa8-f8ba9e84c8bc'),
   noiseCancellation: env('VOICE_NOISE_CANCELLATION', '1') === '1',
+  /** Cost tracker ingest (docs/COSTS.md). Reporting is off unless both are set. */
+  usageIngestUrl: env('USAGE_INGEST_URL', ''),
+  usageIngestToken: env('USAGE_INGEST_TOKEN', ''),
   /** Only these participant identities may drive the agent (set by the app's token route). */
   identityPrefix: 'scorekeeper-',
 };

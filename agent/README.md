@@ -10,7 +10,9 @@ audio input off. The scorekeeper tab calls `start_turn` on press and `end_turn` 
 ([manual turn control](https://docs.livekit.io/agents/logic/turns/#manual)). Each tool
 (`src/tools.ts`) is an RPC back to the tab, which runs the app's normal server actions. The agent also
 sends each finished line of the conversation to the tab (`moth.log`), which saves it with every tool
-call to the game's admin-only voice log. The agent has no database access and no app secrets.
+call to the game's admin-only voice log. The agent has no database access. Its only app secret is the
+optional cost-tracker token: at shutdown it posts the session's usage to the app (`src/usage.ts`, see
+[`docs/COSTS.md`](../docs/COSTS.md)).
 
 ## Configuration
 
@@ -24,6 +26,8 @@ call to the game's admin-only voice log. The agent has no database access and no
 | `VOICE_TTS_MODEL` | `cartesia/sonic-3` | |
 | `VOICE_TTS_VOICE` | `9626c31c-bec5-4cca-baa8-f8ba9e84c8bc` | Voice id for the TTS model. |
 | `VOICE_NOISE_CANCELLATION` | `1` | ai-coustics enhancement on the scorekeeper's audio. `0` turns it off. |
+| `USAGE_INGEST_URL` | | Cost tracker endpoint, e.g. `https://<site>/api/admin/usage/ingest`. |
+| `USAGE_INGEST_TOKEN` | | Same value as the app's `USAGE_INGEST_TOKEN`. Usage is reported only when both are set. |
 
 The defaults use [LiveKit Inference](https://docs.livekit.io/agents/models/), so no provider keys are
 needed. The free Build plan includes $2.50 of Inference credit. Audio is only processed while the
@@ -59,7 +63,7 @@ lk agent deploy               # later changes
 lk agent logs                 # tail logs
 ```
 
-Commit the `livekit.toml` that `lk agent create` writes. Set optional overrides (for example
+Commit the `livekit.toml` that `lk agent create` writes. Set `USAGE_INGEST_URL`, `USAGE_INGEST_TOKEN` and any optional overrides (for example
 `VOICE_LLM_MODEL`) as agent secrets with the CLI's secrets commands (see `lk agent --help`). Do not set the three `LIVEKIT_*`
 variables there; LiveKit Cloud injects them.
 

@@ -66,6 +66,16 @@ seed-sample count="5" *args:
 db-push target *args:
     scripts/supabase-push.sh {{target}} {{args}}
 
+# Add a Vercel env var to staging or prod; prompts for the value (e.g. `just vercel-env USAGE_INGEST_TOKEN staging --force`)
+vercel-env name target *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "{{target}}" in
+        staging) bunx vercel env add "{{name}}" --environment preview --git-branch staging {{args}} ;;
+        prod)    bunx vercel env add "{{name}}" --environment production {{args}} ;;
+        *)       echo "target must be staging or prod" >&2; exit 1 ;;
+    esac
+
 # Dev server with the voice scorekeeper on (needs the LiveKit vars in .env.local)
 dev-voice:
     NEXT_PUBLIC_VOICE_SCOREKEEPER=1 bun dev

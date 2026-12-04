@@ -1,16 +1,18 @@
 # MOTH voice scorekeeper agent
 
 Push-to-talk voice agent for the MOTH live scorekeeper, built with
-[LiveKit Agents for Node.js](https://docs.livekit.io/reference/agents-js/). It is its own package,
+[LiveKit Agents for Python](https://docs.livekit.io/agents/) (uv project, Python 3.13). It is its own project,
 outside the Next.js build, and runs on LiveKit Cloud or any container host (for example k3s).
 
 How it works: the app's `/api/voice/token` route dispatches this agent by name into the room
 `moth-game-<gameId>-<session>`. The agent waits for the scorekeeper, reads the rosters over RPC, and keeps its
 audio input off. The scorekeeper tab calls `start_turn` on press and `end_turn` on release
 ([manual turn control](https://docs.livekit.io/agents/logic/turns/#manual)). Each tool
-(`src/tools.ts`) is an RPC back to the tab, which runs the app's normal server actions. The agent also
+(`src/moth_agent/tools.py`) is an RPC back to the tab, which runs the app's normal server actions. The agent also
 sends each finished line of the conversation to the tab (`moth.log`), which saves it with every tool
-call to the game's admin-only voice log. The agent has no database access and no app secrets.
+call to the game's admin-only voice log. The agent has no database access. Its only app secret is the
+optional cost-tracker token: at shutdown it posts the session's usage to the app (`src/moth_agent/usage.py`, see
+[`docs/COSTS.md`](../docs/COSTS.md)).
 
 ## Configuration
 
@@ -24,24 +26,29 @@ call to the game's admin-only voice log. The agent has no database access and no
 | `VOICE_TTS_MODEL` | `cartesia/sonic-3` | |
 | `VOICE_TTS_VOICE` | `9626c31c-bec5-4cca-baa8-f8ba9e84c8bc` | Voice id for the TTS model. |
 | `VOICE_NOISE_CANCELLATION` | `1` | ai-coustics enhancement on the scorekeeper's audio. `0` turns it off. |
+| `USAGE_INGEST_URL` | | Cost tracker endpoint, e.g. `https://<site>/api/admin/usage/ingest`. |
+| `USAGE_INGEST_TOKEN` | | Same value as the app's `USAGE_INGEST_TOKEN`. Usage is reported only when both are set. |
 
 The defaults use [LiveKit Inference](https://docs.livekit.io/agents/models/), so no provider keys are
 needed. The free Build plan includes $2.50 of Inference credit. Audio is only processed while the
 button is held, which keeps usage low, but heavy use will need credit or your own keys. To use your
-own provider keys, install the provider plugin (for example `@livekit/agents-plugin-deepgram`), pass
-its STT/LLM/TTS objects in `src/main.ts` instead of `inference.*`, and add the key as a secret.
+own provider keys, add the provider plugin (for example `uv add livekit-plugins-deepgram`), pass
+its STT/LLM/TTS objects in `src/moth_agent/main.py` instead of `inference.*`, and add the key as a secret.
 
 ## Local development
 
-Requires Node.js 24+ and pnpm 10+.
+Requires [uv](https://docs.astral.sh/uv/) (it installs Python 3.13 for you).
 
 ```bash
 cd agent
-pnpm install
-cp .env.example .env.local   # fill in LIVEKIT_URL / API key / secret
-pnpm dev                     # connects to your LiveKit project and waits for dispatches
-pnpm typecheck && pnpm test
+uv sync
+cp .env.example .env.local                 # fill in LIVEKIT_URL / API key / secret
+uv run python -m moth_agent.main dev       # connects to your LiveKit project and waits for dispatches
+uv run ruff check && uv run pytest         # unit tests (no network)
+uv run pytest -m llm                       # turn tests against LiveKit Inference (needs .env.local)
 ```
+
+The same commands are `just agent-install`, `just agent-dev` and `just agent-test` from the repo root.
 
 Run the app with `NEXT_PUBLIC_VOICE_SCOREKEEPER=1` and the same LiveKit project vars, start a game,
 and tap **Start** under **Use your voice**.
@@ -59,7 +66,7 @@ lk agent deploy               # later changes
 lk agent logs                 # tail logs
 ```
 
-Commit the `livekit.toml` that `lk agent create` writes. Set optional overrides (for example
+Commit the `livekit.toml` that `lk agent create` writes. Set `USAGE_INGEST_URL`, `USAGE_INGEST_TOKEN` and any optional overrides (for example
 `VOICE_LLM_MODEL`) as agent secrets with the CLI's secrets commands (see `lk agent --help`). Do not set the three `LIVEKIT_*`
 variables there; LiveKit Cloud injects them.
 

@@ -45,6 +45,7 @@ stored as aggregates.
 | ------------------- | ------------------------------------------------------------------------------------------------ |
 | **Check-in**        | Mark yourself in or out for the next game from your account or the game page.                    |
 | **Locker Room posts** | Post and reply on the season board and game threads (account must be linked to a player).      |
+| **Ask the Milkman** | Voice-only assistant for signed-in members: "when is my next game?", "who leads in goals?". Read-only; off until `NEXT_PUBLIC_MILKMAN=1` ([docs](docs/MILKMAN.md)). |
 
 ### Scorekeeper
 
@@ -115,7 +116,7 @@ How it fits together:
   release mutes it and calls `end_turn`, which commits the turn
   ([manual turn control](https://docs.livekit.io/agents/logic/turns/#manual)). Nothing is sent or
   transcribed between presses.
-- The agent (`agent/`, Node.js) turns speech into tool calls. Each tool is an
+- The agent (`agent/`, Python) turns speech into tool calls. Each tool is an
   [RPC](https://docs.livekit.io/transport/data/rpc/) back to the scorekeeper tab, which resolves names
   and numbers (`lib/voice/resolve.ts`) and runs the normal server actions under the signed-in
   scorekeeper's session (`lib/voice/commands.ts`). The agent never gets database access.
@@ -216,25 +217,11 @@ Use a preview URL while testing on staging.
 
 ### Using the MCP server from the voice agent instead of browser RPC
 
-LiveKit Agents for Node.js can load tools from a remote MCP server
-([docs](https://docs.livekit.io/agents/logic/tools/mcp/)). The agent could replace its RPC tools with:
-
-```ts
-import { llm } from '@livekit/agents';
-
-tools: [
-  new llm.MCPToolset({
-    id: 'moth',
-    mcpServer: new llm.MCPServerHTTP({
-      url: 'https://moth-hockey.vercel.app/api/mcp',
-      headers: { Authorization: `Bearer ${process.env.MOTH_MCP_TOKEN}` },
-    }),
-    allowedTools: ['get_game_state', 'record_goal', 'record_penalty', 'advance_period', 'undo_last_event'],
-  }),
-],
-```
-
-(`@modelcontextprotocol/client` is an optional peer dependency of `@livekit/agents`.) Trade-offs
+LiveKit Agents can load tools from a remote MCP server
+([docs](https://docs.livekit.io/agents/logic/tools/mcp/)). The agent could replace its RPC tools with
+an MCP server at `https://moth-hockey.vercel.app/api/mcp` with a bearer token (`livekit-agents[mcp]`;
+see the docs for the current Python API), limited to `get_game_state`, `record_goal`,
+`record_penalty`, `advance_period` and `undo_last_event`. Trade-offs
 before switching: the agent would hold a scorekeeper-level secret; writes would no longer carry the
 scorekeeper's own session; the browser's running clock would not be visible, so the agent would have
 to pass `clock` itself; and the scorekeeper screen would only see new events after a refresh. Browser
@@ -347,7 +334,9 @@ Project docs live in [`docs/`](docs/README.md):
 - [LOCAL-TESTING.md](docs/LOCAL-TESTING.md) — run locally, sign in as the seeded test users, and preview the mobile layout.
 - [SUPABASE.md](docs/SUPABASE.md) — Supabase CLI reference: local stack, migrations, pushing to cloud.
 - [RELEASING.md](docs/RELEASING.md) — branch model, migration pushes, and release tagging.
+- [MILKMAN.md](docs/MILKMAN.md) — the Milkman voice assistant: design, env vars, cost controls, deploy.
 - [OPERATIONS.md](docs/OPERATIONS.md) — ops runbook: refresh staging seed data, load a season.
+- [COSTS.md](docs/COSTS.md) — admin cost tracker for LiveKit/AI usage.
 - [EMAIL.md](docs/EMAIL.md) — auth email / custom SMTP setup.
 - [initial-build/PLAN.md](docs/initial-build/PLAN.md) — the master build plan and living source of truth.
 - [adr/](docs/adr/README.md) — Architecture Decision Records.

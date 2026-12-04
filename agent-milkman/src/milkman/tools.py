@@ -13,7 +13,7 @@ from collections.abc import Awaitable, Callable
 from typing import Annotated, Any, Literal, Protocol
 
 import httpx
-from livekit.agents import Agent, RunContext, function_tool
+from livekit.agents import Agent, RunContext, ToolResult, function_tool
 from pydantic import Field
 
 from . import rpc
@@ -24,6 +24,8 @@ FAIL = "I couldn't look that up right now."
 
 # Calls one tool and returns the text the LLM should relay.
 ToolCaller = Callable[[str, dict[str, Any]], Awaitable[str]]
+# Ends the session: (why, farewell to say first or None). See main.make_ender.
+SessionEnder = Callable[[str, str | None], None]
 
 TOOL_DEFS = (
     "next_game",
@@ -97,11 +99,13 @@ class MilkmanAgent(Agent):
         call: ToolCaller | None,
         browser: rpc.BrowserCall | None = None,
         gate: rpc.ConfirmGate | None = None,
+        on_end: SessionEnder | None = None,
     ) -> None:
         super().__init__(instructions=instructions)
         self._call = call
         self._browser = browser
         self._gate = gate or rpc.ConfirmGate()
+        self._on_end = on_end
 
     async def _run(self, tool: str, **args: Any) -> str:
         # Drop nulls so the route sees only what was said.
@@ -192,27 +196,11 @@ class MilkmanAgent(Agent):
         self,
         ctx: RunContext,
         status: Annotated[Literal["in", "out"], Field(description='"in" or "out", as they said it.')],
-        game: Annotated[
-            Literal["current", "future"],
-            Field(
-                description=(
-                    '"current" is the next game on their Account page (the IN/OUT toggle game). '
-                    '"future" is any later game.'
-                )
-            ),
-        ],
-        when: Annotated[
-            str | None,
-            Field(
-                description='For a future game, as spoken: "next week", "December 17", "Thursday", '
-                '"the Giants game". Null if they did not say.'
-            ),
-        ],
     ) -> str:
-        """Start marking the signed-in person in or out of a game. Only call it after you know whether they
-        want in or out, and whether they mean the current game (the next game on their Account page) or a
-        future game. It does NOT change anything yet: it returns a read-back to confirm."""
-        return await rpc.mark_availability(self._tab(), self._gate, status, game, when)
+        """Start marking the signed-in person in or out of their next game (the one on their Account page,
+        that the IN/OUT toggle acts on). It cannot change any later game. Only call it after you know
+        whether they want in or out. It does NOT change anything yet: it returns a read-back to confirm."""
+        return await rpc.mark_availability(self._tab(), self._gate, status)
 
     @function_tool(name="post_to_board")
     async def post_to_board(
@@ -240,3 +228,13 @@ class MilkmanAgent(Agent):
     async def cancel_action(self, ctx: RunContext) -> str:
         """Drop the pending mark-out or board post when the person says no, cancel, or never mind."""
         return await rpc.cancel_action(self._tab(), self._gate)
+
+    @function_tool(name="end_session")
+    async def end_session(self, ctx: RunContext) -> ToolResult:
+        """End the conversation. Call it when the person says goodbye or that they are done ("bye",
+        "thanks, that's all", "that's it", "I'm good"). Say nothing yourself: a short goodbye is spoken
+        for you."""
+        if self._on_end:
+            self._on_end("user said goodbye", "Catch you later.")
+        # The goodbye above is the whole reply; the LLM must not add another.
+        return ToolResult("Session ending.", reply_required=False)

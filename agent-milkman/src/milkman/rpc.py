@@ -125,11 +125,10 @@ async def show_page(browser: BrowserCall, page: str) -> str:
     return spoken(await browser(MILKMAN_RPC["navigate"], {"page": page}))
 
 
-async def mark_availability(
-    browser: BrowserCall, gate: ConfirmGate, status: str, game: str, when: str | None
-) -> str:
+async def mark_availability(browser: BrowserCall, gate: ConfirmGate, status: str) -> str:
+    """Only the next game: the tab picks it (the Account page's IN/OUT game)."""
     gate.clear()
-    reply = await browser(MILKMAN_RPC["availabilityPrepare"], {"status": status, "game": game, "when": when})
+    reply = await browser(MILKMAN_RPC["availabilityPrepare"], {"status": status})
     if reply.get("ok") and reply.get("pendingId"):
         gate.arm(reply["pendingId"])
         return (

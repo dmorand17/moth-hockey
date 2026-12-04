@@ -31,7 +31,7 @@ Uses **bun** (see `bun.lock`). Use `bun install` / `bun add` rather than npm or 
 - `bun start` — run the production build
 - `bun run lint` — ESLint (flat config in `eslint.config.mjs`, extends `eslint-config-next/core-web-vitals` and `eslint-config-next/typescript`)
 - `bun run test` — `bun test` over `lib/` (the pure, DB-free modules). UI and DB behavior are verified in the browser against the local stack.
-- `just` — lists the `justfile` recipes, which wrap the above plus local Supabase commands (`db-start`, `db-reset`, `db-types`, `seed-sample`, `db-push`, …), Vercel env vars (`vercel-env`) and the voice agent in `agent/` (`dev-voice`, `agent-dev`, `agent-test`, `agent-deploy`, `agent-logs`, …).
+- `just` — lists the `justfile` recipes, which wrap the above plus local Supabase commands (`db-start`, `db-reset`, `db-types`, `seed-sample`, `db-push`, …), Vercel env vars (`vercel-env`), the voice scorekeeper agent in `agent/` (`dev-scorekeeper`, `test-scorekeeper`, `deploy-scorekeeper`, `logs-scorekeeper`, …) and the Milkman agent in `agent-milkman/` (`dev-milkman`, `test-milkman`, `deploy-milkman`, `logs-milkman`, …).
 
 ## Git Workflow
 

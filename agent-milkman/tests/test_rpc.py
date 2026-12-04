@@ -98,12 +98,10 @@ async def test_mark_availability_prepares_and_cannot_be_confirmed_without_a_spok
         }
     )
     gate = ConfirmGate()
-    out = await rpc.mark_availability(tab, gate, "out", "current", None)
+    out = await rpc.mark_availability(tab, gate, "out")
     assert out.startswith("CONFIRM: Mark you out")
-    assert tab.calls[0] == (
-        "milkman.availability.prepare",
-        {"status": "out", "game": "current", "when": None},
-    )
+    # Only in or out: the tab always uses the next game.
+    assert tab.calls[0] == ("milkman.availability.prepare", {"status": "out"})
 
     # The model tries to confirm in the same turn: refused, nothing sent to the tab.
     assert (await rpc.confirm_action(tab, gate)).startswith("NOT CONFIRMED")
@@ -128,15 +126,13 @@ async def test_post_to_board_relays_the_exact_text_and_needs_a_yes():
 async def test_asks_and_errors_are_relayed_and_a_new_prepare_drops_the_old_gate():
     tab = FakeTab(
         {
-            "milkman.availability.prepare": {"ok": False, "ask": "Which game: Dec 11 or Dec 18?"},
+            "milkman.availability.prepare": {"ok": False, "ask": "In or out?"},
             "milkman.board.prepare": {"ok": False, "error": "Only linked players can post to the board."},
         }
     )
     gate = ConfirmGate()
     gate.arm("old")
-    assert (
-        await rpc.mark_availability(tab, gate, "out", "future", None) == "ASK: Which game: Dec 11 or Dec 18?"
-    )
+    assert await rpc.mark_availability(tab, gate, "out") == "ASK: In or out?"
     gate.on_user_transcript("yes")
     assert gate.take_confirmed() is None
     assert await rpc.post_to_board(tab, gate, "hi") == "Only linked players can post to the board."
@@ -187,7 +183,7 @@ async def test_browser_call_sends_json_to_the_tab_and_survives_failures():
 
 async def test_agent_tools_without_a_bridge_say_so_instead_of_crashing():
     agent = MilkmanAgent(instructions="", call=None)
-    out = await agent.mark_availability(None, status="out", game="current", when=None)
+    out = await agent.mark_availability(None, status="out")
     assert "couldn't reach your browser tab" in out
 
 

@@ -13,16 +13,13 @@ describe("parseNavigate", () => {
 });
 
 describe("parseMarkAvailability", () => {
-  test("needs in or out, current or future, and trims and caps when", () => {
-    expect(parseMarkAvailability('{"status":"out","game":"current"}')).toEqual({ status: "out", game: "current", when: null });
-    expect(parseMarkAvailability('{"status":"in","game":"future","when":"  next week "}')).toEqual({
-      status: "in",
-      game: "future",
-      when: "next week",
-    });
-    expect(parseMarkAvailability(JSON.stringify({ status: "out", game: "future", when: "x".repeat(500) }))?.when?.length).toBe(80);
+  test("needs in or out, and flags a request for a later game", () => {
+    expect(parseMarkAvailability('{"status":"out"}')).toEqual({ status: "out", laterGame: false });
+    // An older agent still sends game: "current" or "future".
+    expect(parseMarkAvailability('{"status":"in","game":"current"}')).toEqual({ status: "in", laterGame: false });
+    expect(parseMarkAvailability('{"status":"out","game":"future","when":"next week"}')).toEqual({ status: "out", laterGame: true });
     expect(parseMarkAvailability('{"game":"current"}')).toBeNull();
-    expect(parseMarkAvailability('{"status":"out","game":"all"}')).toBeNull();
+    expect(parseMarkAvailability('{"status":"maybe"}')).toBeNull();
     expect(parseMarkAvailability("[]")).toBeNull();
   });
 });

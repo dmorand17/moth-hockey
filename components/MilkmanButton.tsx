@@ -3,8 +3,8 @@
 // "Ask the Milkman": a floating, voice-only assistant for signed-in users.
 // Tap to start a short session (mic on, agent greets, turn detection on the
 // agent side). Shows a LiveKit BarVisualizer and live captions of the answer;
-// there's no text input. The session ends on its own after ~60s without
-// activity or a hard cap of a few minutes (the agent enforces the same limits).
+// there's no text input. The agent ends the session when you say bye, after 30 s
+// without activity, or at a 3 minute cap; the tab's own timers are a backstop.
 // Docs: https://docs.livekit.io/reference/components/react/hook/usevoiceassistant/
 //       https://docs.livekit.io/reference/components/react/component/barvisualizer/
 
@@ -137,12 +137,14 @@ export function MilkmanButton() {
             type="button"
             onClick={() => void join()}
             disabled={status === "connecting"}
-            aria-label="Ask the Milkman"
-            className="inline-flex items-center gap-2 min-h-[48px] px-4 font-semibold text-[13px] tracking-[0.06em] border bg-board-3 text-ice border-ice/40 rounded-full shadow-lg hover:border-ice disabled:opacity-60"
+            className={`inline-flex items-center gap-2 h-14 pl-4 pr-5 font-semibold text-[13px] tracking-[0.06em] border bg-board-3 text-ice border-ice/40 rounded-full shadow-lg hover:border-ice disabled:opacity-60 ${status === "connecting" ? "animate-pulse" : ""}`}
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="h-5 w-5">
-              <rect x="9" y="3" width="6" height="11" rx="3" />
-              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+            {/* Milk carton, three-quarter view: top fin, gable roof, front and side panels, a drop on the front. */}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="h-7 w-7">
+              <path d="M9 2h6v2H9z" />
+              <path d="M6 10l3-6h6l3 6v10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z" />
+              <path d="M15 4l-3 6v11M6 10h12" />
+              <path d="M9 13.2c-.9 1.1-1.4 1.9-1.4 2.5a1.4 1.4 0 0 0 2.8 0c0-.6-.5-1.4-1.4-2.5z" />
             </svg>
             {status === "connecting" ? "CONNECTING…" : "ASK THE MILKMAN"}
           </button>

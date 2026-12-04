@@ -9,7 +9,7 @@
 // before it expires. The agent can only name an id, never supply the text or the
 // game again, so what runs is exactly what was read back.
 import type { ActionResult } from "@/lib/action-result";
-import { describeGame, pickAvailabilityGame, type MyGames } from "./availability";
+import { describeGame, nextGame, type MyGames } from "./availability";
 import {
   MAX_WRITES_PER_SESSION,
   MILKMAN_RPC,
@@ -64,22 +64,23 @@ export function createMilkmanRpc(deps: RpcDeps) {
 
   const availabilityPrepare = async (payload: string): Promise<RpcReply> => {
     const input = parseMarkAvailability(payload);
-    if (!input) return err("Tell me whether you want in or out, and whether that's the current game or a future game.");
+    if (!input) return err("Tell me whether you want in or out.");
+    if (input.laterGame) {
+      return err("I can only change your next game. For a later game, use that game's page in the app.");
+    }
     if (writes >= MAX_WRITES_PER_SESSION) return err("That's enough changes for one chat. Use the app for more.");
     const mine = await deps.listGames();
     if (!mine.ok) return err(mine.error);
-    // A live game is not "current": current is the Account page's next scheduled
+    // A live game is skipped: the next game is the Account page's next scheduled
     // game. Only if there is nothing upcoming does a live game mean you're locked.
     if (mine.games.length === 0 && mine.live) {
       return err(
         `Your game${mine.live.opponent ? ` against ${mine.live.opponent}` : ""} has already started, so your availability is locked.`,
       );
     }
-    const pick = pickAvailabilityGame(mine.games, input, new Date(now()));
-    if (pick.kind === "none") return err(pick.message);
-    if (pick.kind === "ask") return { ok: false, ask: pick.question };
+    const game = nextGame(mine.games);
+    if (!game) return err("You don't have any upcoming games.");
 
-    const game = pick.game;
     const text = describeGame(game, new Date(now()));
     const verb = input.status;
     if (game.mine === verb) return { ok: true, say: `You're already marked ${verb} for ${text}. Nothing to change.` };

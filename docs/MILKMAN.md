@@ -1,6 +1,6 @@
 # The Milkman (voice assistant)
 
-A voice-only assistant for **signed-in** members. Tap **Ask the Milkman**, say
+A voice-only assistant for **signed-in** members. Tap **Ask the Milkman** (the milk carton button), say
 "when is my next game?" or "who's leading in goals?", and hear a one- or two-sentence answer. It can also
 open pages in your tab, mark you in or out of a game, and post to the message board (see
 [Voice actions](#voice-actions-rpc-into-your-tab)). There is no text chat. The agent itself never writes
@@ -69,19 +69,18 @@ participant, and the room holds just you and the agent.
 | "Check the standings" | `/standings` page | Agent says the short answer (`standings` lookup) and opens the page via `show_page`. |
 | "Check the schedule" | `/schedule` page | Agent answers (`schedule` / `next_game`) and opens the page. |
 | "Show stats" | `/stats` page (and `/stats/all-time`) | Agent gives leaders (`stat_leaders` / `player_stats`) and opens `/stats`. |
-| "Mark me in" / "Mark me out" | Player self check-in: `setAvailability` in `app/account/actions.ts`, the IN/OUT toggle on Account and game pages | Agent asks "current game or a future game?" if needed, picks the game, reads back in or out and which game, waits for yes, then the tab calls `setAvailability({ status })`. |
+| "Mark me in" / "Mark me out" | Player self check-in: `setAvailability` in `app/account/actions.ts`, the IN/OUT toggle on Account and game pages | Only your next game. Agent reads back in or out and which game, waits for yes, then the tab calls `setAvailability({ status })`. Later games are set on their game page in the app. |
 | "Post to the message board" | Site board on the home page: `createPost` in `app/post-actions.ts` | Agent reads your words back verbatim, waits for yes, then the tab calls `createPost`. Then the tab opens the board. |
 
 - **Navigation allowlist.** `show_page` takes a page key (`standings`, `schedule`, `stats`, `board`), never a
   path. The tab maps keys to paths and ignores anything else.
-- **"Current" vs "future" game.** Availability has no "current game" concept in the data model; games are
-  `scheduled`, `live` or `final`, and availability locks once a game starts. **Current is exactly the game
-  the Account page shows as "Your next game"** (the one the IN/OUT toggle acts on): your team's earliest
-  still-scheduled game at or after now. **Future** is any later scheduled game. For a future game you can say
-  "next week", "December 18", "the Blue game" or "the second one"; if it is ambiguous the agent offers the
-  options. A live game does not steal "current"; only if you have no upcoming scheduled game (for example the
-  one on Account is already live) does the agent say availability is locked. Matching lives in
-  `lib/milkman/availability.ts`.
+- **Next game only.** Availability has no "current game" concept in the data model; games are
+  `scheduled`, `live` or `final`, and availability locks once a game starts. By voice you can change only
+  **the game the Account page shows as "Your next game"** (the one the IN/OUT toggle acts on): your team's
+  earliest still-scheduled game at or after now. Ask about a later game and the agent says to use that game's
+  page in the app; the tab also refuses a later-game request. A live game is skipped; only if you have no
+  upcoming scheduled game (for example the one on Account is already live) does the agent say availability
+  is locked. The pick lives in `lib/milkman/availability.ts`.
 - **The agent holds no write access.** Writes use the signed-in user's session through the existing server
   actions, so existing checks apply unchanged: you must be linked to a player, on a team in that game, and the
   game must still be scheduled; posts need a linked player, 1 to 2000 characters, and hit the database rate
@@ -110,14 +109,16 @@ greeting (`agent-milkman/src/milkman/config.py`, `instructions.py`). The greetin
 call), about 10 seconds: it says hi by first name, the name, and the areas (standings, schedule, stats,
 rosters, marking you in or out, posting to the board; the last two are left out when your account is not linked to
 a player). It is the same agent speech as before, so it behaves like any other agent turn for the clocks: the
-idle timer is restarted when it plays, so you still get the full 60 s to answer, and the 4 minute hard cap
-runs from session start regardless. The client panel shows the same limits.
+idle timer is restarted when it plays, so you still get the full 30 s to answer, and the 3 minute hard cap
+runs from session start regardless.
 
 ## Cost controls
 
 - Tap to start, no always-on listening. The agent greets with TTS only (no LLM call).
-- Agent leaves after **60 s** with nobody talking (`MILKMAN_IDLE_SECONDS`) and always after **4 min**
-  (`MILKMAN_MAX_SECONDS`). The browser enforces the same limits (`lib/milkman/config.ts`), and the room
+- Say "bye" (or "thanks, that's all") and the agent says a short goodbye and leaves (`end_session` tool).
+- Agent leaves after **30 s** with nobody talking (`MILKMAN_IDLE_SECONDS`) and always after **3 min**
+  (`MILKMAN_MAX_SECONDS`), with a short goodbye. The browser has backstop timers a few seconds longer
+  (35 s and 3 min 10 s, `lib/milkman/config.ts`) in case the agent doesn't leave, and the room
   closes 20 s after it empties and holds at most 2 participants.
 - Token route rate limit **per user id**: 5 sessions per 10 minutes and 20 per day
   (`lib/milkman/limit.ts`). It is in memory, so on Vercel each warm instance counts separately. Treat it as
@@ -156,9 +157,9 @@ App (Vercel):
 | Variable | Notes |
 | --- | --- |
 | `NEXT_PUBLIC_MILKMAN` | `1` turns the button and token route on. Unset in prod until you're ready. |
-| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | From the LiveKit Cloud project (shared with the voice scorekeeper if it's enabled). |
-| `MILKMAN_AGENT_NAME` | Optional, default `milkman`. |
-| `MILKMAN_TOOLS_SECRET` | Optional. Signs tool passes. Defaults to `LIVEKIT_API_SECRET`. |
+| `MILKMAN_LIVEKIT_URL`, `MILKMAN_LIVEKIT_API_KEY`, `MILKMAN_LIVEKIT_API_SECRET` | The Milkman's own LiveKit Cloud project, the one its agent is deployed to. Set all three or none: with only some set, the Milkman stays off rather than mix two projects. Unset, it uses `LIVEKIT_URL` / `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET`, the voice scorekeeper's project. |
+| `MILKMAN_AGENT_NAME` | Optional, default `milkman`. Must match the agent's `MILKMAN_AGENT_NAME`. |
+| `MILKMAN_TOOLS_SECRET` | Optional. Signs tool passes. Defaults to the Milkman's LiveKit API secret. |
 | `MILKMAN_TOOLS_URL` | Optional origin for the agent's tool calls. Defaults to the request origin. Set it to the production URL if sessions start from a domain the agent can't reach. |
 | `LIVEKIT_AGENT_DEPLOYMENT_TARGET` | Optional. App-side only. Set to `staging` on the Vercel staging / Preview environment so the token route dispatches the staging agent. Leave unset on production. Distinct from the container-side `LIVEKIT_AGENT_DEPLOYMENT` that LiveKit Cloud injects into the agent worker. |
 
@@ -170,8 +171,9 @@ Agent (`agent-milkman/`, LiveKit Cloud injects the `LIVEKIT_*` ones):
 
 ## Deploy
 
-1. Create or reuse a LiveKit Cloud project. Add the three `LIVEKIT_*` vars and `NEXT_PUBLIC_MILKMAN=1`
-   in Vercel (Preview first), and redeploy.
+1. Create a LiveKit Cloud project for the Milkman (or reuse the scorekeeper's). Add
+   `NEXT_PUBLIC_MILKMAN=1` in Vercel (Preview first), plus the three `MILKMAN_LIVEKIT_*` vars for a
+   separate project (a shared project uses the `LIVEKIT_*` ones), and redeploy.
 2. Deploy the agent (first time, from your machine):
    ```bash
    cd agent-milkman
@@ -207,5 +209,7 @@ bun run test                                  # includes lib/milkman/*
 cd agent-milkman && uv sync && uv run ruff check && uv run pytest
 uv run pytest -m llm                          # turn tests against LiveKit Inference (needs .env.local)
 ```
+
+Or from the repo root: `just dev` (the app; `NEXT_PUBLIC_MILKMAN=1` in `.env.local` shows the button), `just dev-milkman`, `just test-milkman`.
 
 The agent is a separate Python project (excluded from the root `tsconfig.json` and ESLint).

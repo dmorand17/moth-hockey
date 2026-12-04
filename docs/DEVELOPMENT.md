@@ -86,8 +86,11 @@ release tagging.
 own Supabase URL + publishable key scoped in Vercel. To add a var, run
 `just vercel-env NAME staging` (Preview, `staging` branch only) or
 `just vercel-env NAME prod` (Production). It prompts for the value and needs the
-repo linked once with `bunx vercel link`; pass `--force` to replace an existing
-value. A new value reaches a deployment on its next build. For the initial provisioning
+[Vercel CLI](https://vercel.com/docs/cli) (`vercel`) installed and the repo linked once
+with `vercel link`. The third argument is the type: `secret` (the default; the value
+can't be read back later) or `config` (readable later, for flags and URLs), e.g.
+`just vercel-env NEXT_PUBLIC_MILKMAN prod config`. Add `--force` after the type to
+replace an existing value: `just vercel-env NAME prod secret --force`. A new value reaches a deployment on its next build. For the initial provisioning
 runbook (Supabase projects, Vercel env vars, auth/SMTP, custom domain), see
 [`initial-build/DEPLOY.md`](./initial-build/DEPLOY.md).
 

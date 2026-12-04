@@ -7,7 +7,7 @@ linked player id and a signed tool pass. The agent greets, then listens with
 speech-to-text turn detection and answers using read-only tools that call the
 app's /api/milkman/tools routes, plus tools that ask the person's open tab to navigate
 or to run their own actions after confirmation (rpc.py). It leaves after IDLE seconds of quiet or MAX
-seconds in total, so a forgotten tab can't run up minutes.
+seconds in total, so a forgotten tab can't run up minutes, and when the person says bye (end_session).
 Docs: https://docs.livekit.io/agents/server/agent-dispatch/
       https://docs.livekit.io/agents/logic/turns/
 """
@@ -133,6 +133,8 @@ async def entrypoint(ctx: JobContext) -> None:
             call=call,
             browser=make_browser_call(ctx.room.local_participant, participant.identity),
             gate=gate,
+            # Bound below once the timers exist; the tool only runs after the session starts.
+            on_end=lambda why, farewell: end(why, farewell),
         ),
         room=ctx.room,
         room_options=room_io.RoomOptions(participant_identity=participant.identity),
@@ -180,8 +182,8 @@ async def entrypoint(ctx: JobContext) -> None:
 
     bump()
     # Static greeting through TTS only: no LLM call. It is the same agent speech that
-    # already bumps the idle clock above, so the 60 s idle window starts fresh when it
-    # plays; the 4 minute cap runs from session start regardless.
+    # already bumps the idle clock above, so the idle window starts fresh when it
+    # plays; the hard cap runs from session start regardless.
     session.say(greeting(meta.player_name, config.persona_name))
 
 

@@ -42,8 +42,8 @@ export type RpcReply =
 export type AvailabilityStatus = "in" | "out";
 export type MarkAvailabilityInput = {
   status: AvailabilityStatus;
-  game: "current" | "future";
-  when: string | null;
+  /** The agent asked for a game after the next one. Refused: only the next game can change. */
+  laterGame: boolean;
 };
 
 function parseObject(payload: string): Record<string, unknown> | null {
@@ -65,9 +65,8 @@ export function parseNavigate(payload: string): { page: PageKey } | null {
 export function parseMarkAvailability(payload: string): MarkAvailabilityInput | null {
   const o = parseObject(payload);
   if (!o || (o.status !== "in" && o.status !== "out")) return null;
-  if (o.game !== "current" && o.game !== "future") return null;
-  const when = typeof o.when === "string" ? o.when.trim().slice(0, 80) : "";
-  return { status: o.status, game: o.game, when: when || null };
+  // Older agents send game: "current" | "future" (and when); only "future" matters now.
+  return { status: o.status, laterGame: o.game === "future" };
 }
 
 /** Whitespace-normalized body, or an error the agent can speak. */

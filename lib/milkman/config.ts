@@ -28,9 +28,13 @@ export type MilkmanServerConfig = {
 
 export function milkmanServerConfig(env: Record<string, string | undefined> = process.env): MilkmanServerConfig | null {
   if (env.NEXT_PUBLIC_MILKMAN !== "1") return null;
-  const url = env.LIVEKIT_URL;
-  const apiKey = env.LIVEKIT_API_KEY;
-  const apiSecret = env.LIVEKIT_API_SECRET;
+  // The Milkman can live in its own LiveKit project. MILKMAN_LIVEKIT_* are a set: if any
+  // is given, all three are used together (never mixed with LIVEKIT_*); otherwise share
+  // the scorekeeper's project.
+  const own = env.MILKMAN_LIVEKIT_URL || env.MILKMAN_LIVEKIT_API_KEY || env.MILKMAN_LIVEKIT_API_SECRET;
+  const url = own ? env.MILKMAN_LIVEKIT_URL : env.LIVEKIT_URL;
+  const apiKey = own ? env.MILKMAN_LIVEKIT_API_KEY : env.LIVEKIT_API_KEY;
+  const apiSecret = own ? env.MILKMAN_LIVEKIT_API_SECRET : env.LIVEKIT_API_SECRET;
   if (!url || !apiKey || !apiSecret) return null;
   return {
     url,
@@ -46,9 +50,10 @@ export function milkmanServerConfig(env: Record<string, string | undefined> = pr
 export const MILKMAN_TOKEN_TTL = "2m";
 /** The tool pass must outlive the longest session (hard cap below) with slack. */
 export const MILKMAN_TOOL_PASS_SECONDS = 10 * 60;
-/** Client-side hard stop; the agent enforces its own (see agent-milkman). */
-export const MILKMAN_IDLE_MS = 60_000;
-export const MILKMAN_MAX_MS = 4 * 60_000;
+/** Client-side backstops. The agent ends first (30 s idle, 3 min cap, see agent-milkman) and says
+ *  goodbye; these run a few seconds later so they only fire if the agent didn't. */
+export const MILKMAN_IDLE_MS = 35_000;
+export const MILKMAN_MAX_MS = 3 * 60_000 + 10_000;
 
 /** Metadata the token route puts on the dispatch; the agent parses the same shape. */
 export type MilkmanMetadata = {

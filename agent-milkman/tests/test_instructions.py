@@ -37,10 +37,18 @@ def test_prompt_uses_the_persona_name():
     assert "You are Junior Milkman" in build_instructions("Doug Morand", NOW)
 
 
-def test_prompt_requires_current_vs_future_a_readback_and_a_yes():
+def test_prompt_allows_only_the_next_game_a_readback_and_a_yes():
     p = build_instructions("Doug Morand", NOW)
-    assert "Is that the current game or a future game?" in p
-    assert "read the message back word for word" in p.replace("\n", " ").lower() or "back word for word" in p
+    flat = " ".join(p.split())
+    assert "only their next game" in flat
+    assert "current game or a future game" not in flat
+    assert "read the message back word for word" in flat.lower()
     assert "Only after they clearly say yes" in p
     assert "cannot edit or delete posts" in p
     assert "cannot be marked in or out of games or post" in build_instructions(None, NOW)
+
+
+def test_prompt_ends_the_session_on_goodbye():
+    p = build_instructions("Doug Morand", NOW)
+    assert "end_session" in p
+    assert "bye" in p.lower()

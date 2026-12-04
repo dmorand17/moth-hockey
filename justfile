@@ -66,47 +66,80 @@ seed-sample count="5" *args:
 db-push target *args:
     scripts/supabase-push.sh {{target}} {{args}}
 
-# Add a Vercel env var to staging or prod; prompts for the value (e.g. `just vercel-env USAGE_INGEST_TOKEN staging --force`)
-vercel-env name target *args:
+# Add a Vercel env var to staging or prod; prompts for the value. type is secret (default,
+# can't be read back) or config (readable later; use it for flags and URLs).
+# e.g. `just vercel-env USAGE_INGEST_TOKEN staging`, `just vercel-env NEXT_PUBLIC_MILKMAN prod config --force`
+vercel-env name target type="secret" *args:
     #!/usr/bin/env bash
     set -euo pipefail
+    case "{{type}}" in
+        secret|config) ;;
+        *) echo "type must be secret or config" >&2; exit 1 ;;
+    esac
     case "{{target}}" in
-        staging) bunx vercel env add "{{name}}" --environment preview --git-branch staging {{args}} ;;
-        prod)    bunx vercel env add "{{name}}" --environment production {{args}} ;;
+        staging) vercel env add "{{name}}" --environment preview --git-branch staging --type "{{type}}" {{args}} ;;
+        prod)    vercel env add "{{name}}" --environment production --type "{{type}}" {{args}} ;;
         *)       echo "target must be staging or prod" >&2; exit 1 ;;
     esac
 
-# Dev server with the voice scorekeeper on (needs the LiveKit vars in .env.local)
-dev-voice:
-    NEXT_PUBLIC_VOICE_SCOREKEEPER=1 bun dev
-
 # Install the voice agent's dependencies
 [working-directory: 'agent']
-agent-install:
+install-scorekeeper:
     uv sync
 
 # Run the voice agent locally, waiting for dispatches (needs agent/.env.local)
 [working-directory: 'agent']
-agent-dev:
+dev-scorekeeper:
     uv run python -m moth_agent.main dev
 
 # Lint and test the voice agent
 [working-directory: 'agent']
-agent-test:
+test-scorekeeper:
     uv run ruff check && uv run ruff format --check && uv run pytest
 
 # Deploy the voice agent to LiveKit Cloud (production; disconnects active sessions)
 [confirm('Deploy the voice agent to production?')]
 [working-directory: 'agent']
-agent-deploy:
+deploy-scorekeeper:
     lk agent deploy
 
 # Show the voice agent's status on LiveKit Cloud
 [working-directory: 'agent']
-agent-status:
+status-scorekeeper:
     lk agent status
 
-# Tail the voice agent's logs (e.g. `just agent-logs --log-type build`)
+# Tail the voice agent's logs (e.g. `just logs-scorekeeper --log-type build`)
 [working-directory: 'agent']
-agent-logs *args:
+logs-scorekeeper *args:
+    lk agent logs {{args}}
+
+# Install the Milkman agent's dependencies
+[working-directory: 'agent-milkman']
+install-milkman:
+    uv sync
+
+# Run the Milkman agent locally, waiting for dispatches (needs agent-milkman/.env.local)
+[working-directory: 'agent-milkman']
+dev-milkman:
+    uv run python -m milkman.main dev
+
+# Lint and test the Milkman agent
+[working-directory: 'agent-milkman']
+test-milkman:
+    uv run ruff check && uv run ruff format --check && uv run pytest
+
+# Deploy the Milkman agent to LiveKit Cloud (production; disconnects active sessions)
+[confirm('Deploy the Milkman agent to production?')]
+[working-directory: 'agent-milkman']
+deploy-milkman:
+    lk agent deploy
+
+# Show the Milkman agent's status on LiveKit Cloud
+[working-directory: 'agent-milkman']
+status-milkman:
+    lk agent status
+
+# Tail the Milkman agent's logs (e.g. `just logs-milkman --log-type build`)
+[working-directory: 'agent-milkman']
+logs-milkman *args:
     lk agent logs {{args}}

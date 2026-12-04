@@ -9,7 +9,7 @@ pytestmark = pytest.mark.llm
 CFG = load_config({})
 
 
-async def run_turn(text, browser=None):
+async def run_turn(text, browser=None, ends=None):
     calls = []
 
     async def call(tool, args):
@@ -22,7 +22,12 @@ async def run_turn(text, browser=None):
         expressive=True,
     ) as session:
         await session.start(
-            MilkmanAgent(instructions=build_instructions("Doug Morand"), call=call, browser=browser)
+            MilkmanAgent(
+                instructions=build_instructions("Doug Morand"),
+                call=call,
+                browser=browser,
+                on_end=(lambda why, farewell: ends.append(why)) if ends is not None else None,
+            )
         )
         result = await session.run(user_input=text)
     said = " ".join(e.item.text_content or "" for e in result.events if e.type == "message")
@@ -52,14 +57,28 @@ class FakeTab:
         return {"ok": False, "error": "not in this test"}
 
 
-async def test_mark_availability_asks_current_or_future_before_calling_anything():
+async def test_mark_me_out_goes_straight_to_the_next_game():
     tab = FakeTab()
     _, said = await run_turn("Mark me out", browser=tab)
+    assert tab.calls == [("milkman.availability.prepare", {"status": "out"})]
+    assert "future" not in said.lower()
+
+
+async def test_a_later_game_is_declined_without_touching_the_tab():
+    tab = FakeTab()
+    _, said = await run_turn("Mark me out for the game on December 17", browser=tab)
     assert tab.calls == []
-    assert "current" in said.lower() and "future" in said.lower()
+    assert "next game" in said.lower()
 
 
 async def test_posting_never_confirms_in_the_same_turn():
     tab = FakeTab()
     await run_turn("Post to the message board: good game tonight everybody", browser=tab)
     assert "milkman.confirm" not in [m for m, _ in tab.calls]
+
+
+async def test_goodbye_ends_the_session():
+    ends = []
+    calls, _ = await run_turn("Thanks, that's all. Bye!", ends=ends)
+    assert calls == []
+    assert ends == ["user said goodbye"]

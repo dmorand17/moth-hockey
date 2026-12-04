@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { createNewSub, startGame, updateRoster } from "@/app/score/[gameId]/actions";
 import type { CheckInPlayer as VoiceCheckInPlayer, CheckInState } from "@/lib/milkman/checkin";
 import { registerCheckIn } from "@/lib/milkman/checkin-registry";
+import { describeChange, type CheckInChange } from "@/lib/milkman/checkin-change";
 
 export type Position = "forward" | "defense" | "goalie";
 
@@ -94,6 +95,20 @@ export function RosterCheckIn({
   const homeChecked = useMemo(() => home.filter((p) => checked.has(p.id)).length, [home, checked]);
   const awayChecked = useMemo(() => away.filter((p) => checked.has(p.id)).length, [away, checked]);
 
+  // The Milkman's last change: its rows flash, and a strip at the top offers an undo.
+  type Snapshot = { home: CheckInPlayer[]; away: CheckInPlayer[]; checked: Set<string> };
+  const [voiceChange, setVoiceChange] = useState<(CheckInChange & { before: Snapshot; at: number }) | null>(null);
+  const [flash, setFlash] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (!voiceChange) return;
+    const unflash = setTimeout(() => setFlash(new Set()), 1600);
+    const hide = setTimeout(() => setVoiceChange(null), 8000);
+    return () => {
+      clearTimeout(unflash);
+      clearTimeout(hide);
+    };
+  }, [voiceChange]);
+
   // Before the game, the Milkman can tick and untick this list by voice
   // (lib/milkman/checkin-registry). It changes the same unsaved state as a tap;
   // START GAME is still the only save.
@@ -135,10 +150,28 @@ export function RosterCheckIn({
         setHome(nextHome);
         setAway(nextAway);
         setChecked(nextChecked);
+        const listed = new Set([...l.home, ...l.away].map((p) => p.id));
+        const added = new Set([...nextHome, ...nextAway].filter((p) => !listed.has(p.id)).map((p) => p.id));
+        const change = describeChange(l.checked, nextChecked, [...nextHome, ...nextAway], added);
+        if (change) {
+          setVoiceChange({ ...change, before: { home: l.home, away: l.away, checked: l.checked }, at: Date.now() });
+          setFlash(new Set(change.ids));
+        }
       },
       dirty: () => signature() !== opened,
     });
   }, [mode, homeTeam.id, homeTeam.name, awayTeam.id, awayTeam.name]);
+
+  const undoVoiceChange = () => {
+    if (!voiceChange) return;
+    const { before } = voiceChange;
+    latest.current = { ...latest.current, ...before };
+    setHome(before.home);
+    setAway(before.away);
+    setChecked(before.checked);
+    setVoiceChange(null);
+    setFlash(new Set());
+  };
 
   const canStart =
     homeGoalies >= 1 && awayGoalies >= 1 && homeChecked > 0 && awayChecked > 0 && !pending;
@@ -252,6 +285,7 @@ export function RosterCheckIn({
         players={away}
         checked={checked}
         locked={locked}
+        flash={flash}
         onToggle={toggle}
         addableSubs={addableSubs.filter((p) => !usedSubIds.has(p.id))}
         onAddExistingSub={(id, name, pos) => onAddExistingSub("away", id, name, pos)}
@@ -264,6 +298,7 @@ export function RosterCheckIn({
         players={home}
         checked={checked}
         locked={locked}
+        flash={flash}
         onToggle={toggle}
         addableSubs={addableSubs.filter((p) => !usedSubIds.has(p.id))}
         onAddExistingSub={(id, name, pos) => onAddExistingSub("home", id, name, pos)}
@@ -273,6 +308,24 @@ export function RosterCheckIn({
 
       {error && (
         <div className="panel-bare p-3 text-goal text-[13px]">{error}</div>
+      )}
+
+      {voiceChange && (
+        <div
+          key={voiceChange.at}
+          role="status"
+          className="fixed top-3 inset-x-3 md:left-auto md:w-[420px] z-40 flex items-center gap-3 rounded-[2px] border border-ice/50 bg-board-2 shadow-2xl pl-3 pr-1 py-1"
+        >
+          <span className="text-[11px] font-semibold tracking-[0.14em] text-ice shrink-0">MILKMAN</span>
+          <span className="flex-1 min-w-0 text-[14px] text-ink leading-snug py-1.5">{voiceChange.text}</span>
+          <button
+            type="button"
+            onClick={undoVoiceChange}
+            className="shrink-0 min-h-[44px] px-3 font-semibold text-[13px] tracking-[0.1em] text-ice hover:text-ink"
+          >
+            UNDO
+          </button>
+        </div>
       )}
 
       <div data-checkin-actions className="sticky bottom-[calc(var(--bottom-nav-h)+12px)] md:bottom-3 z-10">
@@ -381,6 +434,7 @@ function TeamRoster({
   players,
   checked,
   locked,
+  flash,
   onToggle,
   addableSubs,
   onAddExistingSub,
@@ -392,6 +446,8 @@ function TeamRoster({
   players: CheckInPlayer[];
   checked: Set<string>;
   locked: Set<string>;
+  /** Rows the Milkman just changed by voice, highlighted for a moment. */
+  flash: ReadonlySet<string>;
   onToggle: (id: string) => void;
   addableSubs: { id: string; name: string }[];
   onAddExistingSub: (id: string, name: string, position: Position) => void;
@@ -424,7 +480,7 @@ function TeamRoster({
           const isChecked = checked.has(p.id);
           const isLocked = locked.has(p.id);
           return (
-            <li key={p.id}>
+            <li key={p.id} className={`transition-colors duration-700 ${flash.has(p.id) ? "bg-ice/15" : ""}`}>
               <button
                 type="button"
                 onClick={() => onToggle(p.id)}

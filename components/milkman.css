@@ -15,6 +15,10 @@
   max-height: min(78dvh, 640px);
   animation: milkman-rise 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+/* A live call keeps one height, so the panel doesn't grow line by line. */
+.milkman-panel:has(.milkman-chat) {
+  height: min(78dvh, 640px);
+}
 @media (max-width: 767px) {
   .milkman-root.milkman-open {
     left: 0;
@@ -54,32 +58,19 @@ body:has([data-checkin-actions]) .milkman-root {
     bottom: 88px;
   }
 }
+/* A call on the check-in screen shrinks to the last few lines, so the roster the
+   Milkman is changing stays in view (changed rows also flash on the list). */
+body:has([data-checkin-actions]) .milkman-panel:has(.milkman-chat) {
+  height: auto;
+}
+body:has([data-checkin-actions]) .milkman-viz {
+  display: none;
+}
+body:has([data-checkin-actions]) .milkman-chat {
+  flex: none;
+  max-height: 7.5rem;
+}
 /* Hidden on the immersive live-scoring screen. */
 body.chrome-off .milkman-root {
   display: none;
-}
-.milkman-meter.lk-audio-bar-visualizer {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  width: 40px;
-  height: 32px;
-}
-.milkman-meter .lk-audio-bar {
-  display: block;
-  width: 4px;
-  border-radius: 2px;
-  background: var(--ink-faint);
-  opacity: 0.45;
-}
-.milkman-meter .lk-audio-bar.lk-highlighted,
-.milkman-meter[data-lk-va-state="speaking"] .lk-audio-bar.lk-highlighted,
-.milkman-meter[data-lk-va-state="listening"] .lk-audio-bar.lk-highlighted {
-  background: var(--ice);
-  opacity: 1;
-}
-.milkman-meter[data-lk-va-state="thinking"] .lk-audio-bar.lk-highlighted {
-  background: var(--gold);
-  opacity: 1;
 }

@@ -89,7 +89,9 @@ participant, and the room holds just you and the agent.
   aloud. There is no profanity or moderation filter on the board today; admins can edit and delete posts.
 - **Two steps, enforced in code.** `mark_availability` and `post_to_board` only *prepare*: the tab validates, stores
   one pending action (90 s, single use) and returns a read-back, and the tab shows "Waiting for your yes" in
-  the panel. `confirm_action` sends only the pending id, so what runs is exactly what was read back.
+  the panel, with **YES, DO IT** and **CANCEL** buttons for a loud rink. The buttons send "Yes." or "Cancel that."
+  as typed chat on the `lk.chat` topic (the agent's default text input), so a tap goes through the same
+  `confirm_action` path and code gate as a spoken yes. `confirm_action` sends only the pending id, so what runs is exactly what was read back.
   The agent also gates `confirm_action` in code: the next final thing you say after the read-back must be a
   short clear yes ("yes", "go ahead", "post it"). Anything else cancels it ("yes, but make it Thursday" is not
   a yes). The model cannot confirm in the same turn it prepared.
@@ -125,6 +127,10 @@ does the agent get the check-in tools (`CheckInMilkmanAgent` in `tools.py`) and 
   first."
 - **It won't leave unsaved changes.** While the list differs from when the screen opened, `show_page` is
   refused: "Tap Start game first, or I'd lose your check-in changes."
+- **You can see and undo each change.** The rows a voice command changed flash, and a strip at the top of the
+  screen says what changed ("Garvin Smith → OUT") with **UNDO** for 8 seconds (`lib/milkman/checkin-change.ts`).
+  During a call on this screen the panel shrinks to the last few lines of the conversation, so the roster stays
+  in view (`milkman.css`).
 - **Starting the game hangs up the Milkman.** The live screen (`HideChrome`) fires `moth:immersive`, and
   `MilkmanButton` leaves the room, so the Milkman's mic is never open next to the voice scorekeeper.
 - The session limits are unchanged (30 s idle, 3 min cap, 5 sessions per 10 minutes). During a long check-in,
@@ -158,12 +164,27 @@ runs from session start regardless.
   Answers are 1 to 2 sentences, so TTS usage stays small. Typical session: well under 2 minutes of agent time.
 
 
-## Session log
+## The live panel
 
-Admins (and everyone in local dev) get a **Session log** under the live panel: both sides' words as the
-transcripts arrive, every tool the agent ran with its arguments and result, and every request the agent made to
-the tab with its reply, in time order. After the session ends it stays as **Last session log** until the next
-Start. The tab sees transcripts and its own requests directly. Lookups run in the agent, so after each batch of
+During a call the panel reads like a chat: the Agents UI bar visualizer on top
+(`components/agents-ui/agent-audio-visualizer-bar.tsx`, added with
+`bunx shadcn add @agents-ui/agent-audio-visualizer-bar`, kept as shipped and skipped by lint), then the
+conversation (your words, as speech-to-text heard them, in bubbles on the right; the Milkman's as plain text),
+then **END CALL**. The header says whether the Milkman is listening, thinking or speaking.
+
+Admins (and everyone in local dev) also see, inline and muted, every tool the agent ran with its arguments and
+result, and every request the agent made to the tab with its reply. After the session ends it stays as
+**Last conversation** until the next Start.
+
+**When a call ends** the panel says why ("Ended after 30 seconds of quiet", "Ended at the 3-minute limit",
+"You said bye", "You ended the call", "Lost the connection") and lists what it changed ("Opened stats.",
+"12 Morand out for Blue."), or "Nothing was changed." The agent sets its reason on its participant attribute
+`milkman.end` just before it leaves (`END_ATTRIBUTE` in `main.py` and `lib/milkman/ended.ts`; a test keeps them
+in step).
+
+### How the admin log is built
+
+The tab sees transcripts and its own requests directly. Lookups run in the agent, so after each batch of
 tool calls the agent sends a summary to the person's tab on the `milkman.log` text stream topic
 (`agent-milkman/src/milkman/debuglog.py`, outputs cut to 400 characters). The tab builds the log in
 `lib/milkman/log.ts`. Nothing is stored: closing the tab loses it. Voices to try are in

@@ -159,6 +159,7 @@ async function LiveView({ game }: { game: GameRow }) {
   type AppRow = {
     team_id: string;
     is_sub: boolean;
+    position: Position | null;
     player: { id: string; first_name: string; last_name: string };
   };
   type EventRow = {
@@ -185,11 +186,11 @@ async function LiveView({ game }: { game: GameRow }) {
   ] = await Promise.all([
     supabase
       .from("game_appearances")
-      .select("team_id, is_sub, player:player_id(id, first_name, last_name)")
+      .select("team_id, is_sub, position, player:player_id(id, first_name, last_name)")
       .eq("game_id", game.id),
     supabase
       .from("team_players")
-      .select("player_id, position, jersey_number")
+      .select("team_id, player_id, position, jersey_number, player:player_id(first_name, last_name)")
       .eq("season_id", game.season_id)
       .in("team_id", [game.home_team_id, game.away_team_id]),
     supabase
@@ -205,10 +206,8 @@ async function LiveView({ game }: { game: GameRow }) {
       .order("period", { ascending: false })
       .order("clock_seconds", { ascending: true })
       .order("created_at", { ascending: false }),
-    // Voice adds subs by name from everyone in the league.
-    voiceOn
-      ? supabase.from("players").select("id, first_name, last_name")
-      : Promise.resolve({ data: [] as { id: string; first_name: string; last_name: string }[] }),
+    // Subs come from everyone in the league (the lineup sheet, and voice by name).
+    supabase.from("players").select("id, first_name, last_name"),
   ]);
   if (appsErr) throw appsErr;
   if (tpsErr) throw tpsErr;
@@ -221,7 +220,15 @@ async function LiveView({ game }: { game: GameRow }) {
   // row for either of these teams; fall back to "forward" so the picker still works.
   const posByPlayer = new Map<string, Position>();
   const numberByPlayer = new Map<string, number | null>();
-  for (const t of (tps ?? []) as { player_id: string; position: Position; jersey_number: number | null }[]) {
+  type TpRow = {
+    team_id: string;
+    player_id: string;
+    position: Position;
+    jersey_number: number | null;
+    player: { first_name: string; last_name: string };
+  };
+  const tpRows = (tps ?? []) as unknown as TpRow[];
+  for (const t of tpRows) {
     posByPlayer.set(t.player_id, t.position);
     numberByPlayer.set(t.player_id, t.jersey_number);
   }
@@ -232,13 +239,27 @@ async function LiveView({ game }: { game: GameRow }) {
       .map((a) => ({
         id: a.player.id,
         name: `${a.player.first_name} ${a.player.last_name}`,
-        position: posByPlayer.get(a.player.id) ?? ("forward" as Position),
+        // This game's position (a sub in goal) beats the season-roster one.
+        position: a.position ?? posByPlayer.get(a.player.id) ?? ("forward" as Position),
         isSub: a.is_sub,
         number: numberByPlayer.get(a.player.id) ?? null,
       }));
 
   const homeRoster = buildRoster(game.home_team_id);
   const awayRoster = buildRoster(game.away_team_id);
+
+  // Rostered players who aren't in this game's lineup (left out at check-in, or taken out).
+  const inGame = new Set(aRows.map((a) => a.player.id));
+  const buildBench = (teamId: string) =>
+    tpRows
+      .filter((t) => t.team_id === teamId && !inGame.has(t.player_id))
+      .map((t) => ({
+        id: t.player_id,
+        name: `${t.player.first_name} ${t.player.last_name}`,
+        position: t.position,
+        isSub: false,
+        number: t.jersey_number,
+      }));
 
   const events = evRows.map((e) => ({
     id: e.id,
@@ -262,18 +283,6 @@ async function LiveView({ game }: { game: GameRow }) {
   return (
     <div className="space-y-2">
       <HideChrome />
-      <div className="flex items-center justify-between gap-3 -mt-1">
-        <Link href="/score" className="eyebrow text-[11px] text-ink-faint hover:text-ink min-h-[44px] flex items-center">
-          ← Games
-        </Link>
-        <ScoreHelp voiceEnabled={voiceOn} />
-        <Link
-          href={`/score/${game.id}/roster`}
-          className="eyebrow text-[11px] text-ink-faint hover:text-ice min-h-[44px] flex items-center"
-        >
-          Edit lineup →
-        </Link>
-      </div>
       <InstallHint />
       <LiveScoring
         game={{
@@ -287,8 +296,18 @@ async function LiveView({ game }: { game: GameRow }) {
           shootoutHomeGoals: game.shootout_home_goals ?? 0,
           shootoutAwayGoals: game.shootout_away_goals ?? 0,
         }}
+        header={
+          <>
+            <Link href="/score" className="eyebrow text-[11px] text-ink-faint hover:text-ink min-h-[44px] flex items-center">
+              ← Games
+            </Link>
+            <ScoreHelp voiceEnabled={voiceOn} />
+          </>
+        }
         homeRoster={homeRoster}
         awayRoster={awayRoster}
+        homeBench={buildBench(game.home_team_id)}
+        awayBench={buildBench(game.away_team_id)}
         events={events}
         voiceEnabled={voiceOn}
         leaguePlayers={(allPlayers ?? []).map((p) => ({ id: p.id, name: `${p.first_name} ${p.last_name}` }))}

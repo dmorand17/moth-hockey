@@ -10,6 +10,7 @@ Project docs live in `docs/` — [`docs/README.md`](docs/README.md) is the index
 - [`docs/DATABASE.md`](docs/DATABASE.md) — schema, enums, RLS, helper functions, and triggers (built from the migrations).
 - [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) — dev workflow, the Supabase migrations loop, and conventions.
 - [`docs/LOCAL-TESTING.md`](docs/LOCAL-TESTING.md) — run locally and sign in as the seeded test users (magic link via Mailpit).
+- [`PRODUCT.md`](PRODUCT.md) — who the app is for, its voice (locker-room wit, never in errors or scoring), and the product principles. Read it before design or copy work.
 - [`docs/initial-build/`](docs/initial-build/) — build plans: `PLAN.md` (master source of truth), `MULTI-ROLE.md`, `MOBILE-PLAN.md`, `DEPLOY.md`.
 
 ### Keep docs current

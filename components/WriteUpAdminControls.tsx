@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { WriteUp } from "@/components/WriteUpCard";
@@ -132,17 +132,31 @@ export function WriteUpAdminControls({
   );
 }
 
-// Shown to admins in place of the write-up card when a game has none yet.
-export function GenerateWriteUpButton({ gameId, kind }: { gameId: string; kind: WriteUp["kind"] }) {
+// Shown to admins in place of the write-up card when a game has none yet:
+// the empty state (title + detail) with the Generate action inside.
+export function GenerateWriteUpButton({
+  gameId,
+  kind,
+  title,
+  children,
+}: {
+  gameId: string;
+  kind: WriteUp["kind"];
+  title: string;
+  children?: ReactNode;
+}) {
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   return (
-    <div className="panel p-4 flex flex-wrap items-center justify-between gap-3">
-      <p className="text-[14px] text-ink-dim">No {kind} yet.</p>
+    <div className="panel-bare px-4 py-5 sm:px-6 space-y-3">
+      <div>
+        <p className="text-[16px] font-semibold text-ink">{title}</p>
+        {children && <div className="mt-1 text-[14px] leading-5 text-ink-faint">{children}</div>}
+      </div>
       <button
         type="button"
         disabled={pending}
-        className={btn}
+        className="min-h-11 px-4 rounded-md border border-ice/40 bg-ice/10 text-ice text-[13px] font-semibold uppercase tracking-[0.06em] hover:bg-ice/20 transition-colors disabled:opacity-50"
         onClick={() =>
           startTransition(async () => {
             const res = await generateWriteUp({ gameId, kind });

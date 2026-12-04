@@ -1,0 +1,405 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T18:51:19.330220Z",
+  "title": "Design System: M.O.T.H Hockey",
+  "extensions": {
+    "colorMeta": {
+      "board-black": {
+        "role": "neutral",
+        "displayName": "Board Black",
+        "canonical": "#0b0d10",
+        "tonalRamp": [
+          "#030405",
+          "#060608",
+          "#08090b",
+          "#0a0c0e",
+          "#303134",
+          "#6d6e70",
+          "#aaaaab",
+          "#dadbdb"
+        ]
+      },
+      "board-2": {
+        "role": "neutral",
+        "displayName": "Board 2",
+        "canonical": "#13161b",
+        "tonalRamp": [
+          "#060708",
+          "#0a0b0e",
+          "#0d0f13",
+          "#111418",
+          "#36393d",
+          "#717376",
+          "#acadaf",
+          "#dcdcdd"
+        ]
+      },
+      "board-3": {
+        "role": "neutral",
+        "displayName": "Board 3",
+        "canonical": "#1a1e25",
+        "tonalRamp": [
+          "#08090b",
+          "#0d0f12",
+          "#12151a",
+          "#171b21",
+          "#3c4046",
+          "#76787c",
+          "#afb0b3",
+          "#ddddde"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "#262b34",
+        "tonalRamp": [
+          "#0b0d10",
+          "#13161a",
+          "#1b1e24",
+          "#22272f",
+          "#474b52",
+          "#7d8085",
+          "#b3b5b8",
+          "#dedfe1"
+        ]
+      },
+      "rule-strong": {
+        "role": "neutral",
+        "displayName": "Rule Strong",
+        "canonical": "#3a4150",
+        "tonalRamp": [
+          "#111418",
+          "#1d2028",
+          "#292e38",
+          "#343a48",
+          "#585e6a",
+          "#898d96",
+          "#babcc2",
+          "#e1e2e5"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#f4f6f8",
+        "tonalRamp": [
+          "#494a4a",
+          "#7a7b7c",
+          "#abacae",
+          "#dcdddf",
+          "#f6f7f9",
+          "#f8fafb",
+          "#fbfcfd",
+          "#fdfefe"
+        ]
+      },
+      "ink-dim": {
+        "role": "neutral",
+        "displayName": "Ink Dim",
+        "canonical": "#c3c9d4",
+        "tonalRamp": [
+          "#3b3c40",
+          "#62646a",
+          "#888d94",
+          "#b0b5bf",
+          "#ccd1da",
+          "#dbdfe5",
+          "#eaecf0",
+          "#f6f7f9"
+        ]
+      },
+      "ink-faint": {
+        "role": "neutral",
+        "displayName": "Ink Faint",
+        "canonical": "#9aa3b2",
+        "tonalRamp": [
+          "#2e3135",
+          "#4d5259",
+          "#6c727d",
+          "#8b93a0",
+          "#a9b1be",
+          "#c2c8d1",
+          "#dcdfe4",
+          "#f0f1f3"
+        ]
+      },
+      "rink-ice": {
+        "role": "primary",
+        "displayName": "Rink Ice",
+        "canonical": "#7ce3f0",
+        "tonalRamp": [
+          "#254448",
+          "#3e7278",
+          "#579fa8",
+          "#70ccd8",
+          "#90e7f2",
+          "#b0eef6",
+          "#d1f5fa",
+          "#ebfbfd"
+        ]
+      },
+      "goal-lamp-red": {
+        "role": "secondary",
+        "displayName": "Goal Lamp Red",
+        "canonical": "#ff3838",
+        "tonalRamp": [
+          "#4d1111",
+          "#801c1c",
+          "#b22727",
+          "#e63232",
+          "#ff5656",
+          "#ff8888",
+          "#ffb9b9",
+          "#ffe1e1"
+        ]
+      },
+      "captains-gold": {
+        "role": "secondary",
+        "displayName": "Captain's Gold",
+        "canonical": "#fbbf24",
+        "tonalRamp": [
+          "#4b390b",
+          "#7e6012",
+          "#b08619",
+          "#e2ac20",
+          "#fcc945",
+          "#fdd97c",
+          "#fee9b2",
+          "#fef5de"
+        ]
+      },
+      "win-green": {
+        "role": "tertiary",
+        "displayName": "Win Green",
+        "canonical": "#34d399",
+        "tonalRamp": [
+          "#103f2e",
+          "#1a6a4c",
+          "#24946b",
+          "#2fbe8a",
+          "#52daa8",
+          "#85e5c2",
+          "#b8f0db",
+          "#e1f8f0"
+        ]
+      },
+      "loss-red": {
+        "role": "tertiary",
+        "displayName": "Loss Red",
+        "canonical": "#f87171",
+        "tonalRamp": [
+          "#4a2222",
+          "#7c3838",
+          "#ae4f4f",
+          "#df6666",
+          "#f98686",
+          "#fbaaaa",
+          "#fdcdcd",
+          "#feeaea"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display-lg": {
+        "displayName": "Display Large",
+        "purpose": "Page titles; 56/64 on desktop."
+      },
+      "display": {
+        "displayName": "Display",
+        "purpose": "Section titles; GOAL uses Bebas 23px 0.14em."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Prose headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default text."
+      },
+      "table": {
+        "displayName": "Table",
+        "purpose": "Data table rows, tabular figures."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Eyebrows and chips, uppercase."
+      }
+    },
+    "shadows": [
+      {
+        "name": "swatch-outline",
+        "value": "inset 0 0 0 1px rgb(255 255 255 / 0.22)",
+        "purpose": "Keeps dark team colors visible on the board. Not a depth shadow."
+      }
+    ],
+    "motion": [
+      {
+        "name": "rise",
+        "value": "420ms cubic-bezier(0.2, 0.7, 0.2, 1)",
+        "purpose": "Page content entrance, 4px rise with 60ms staggers."
+      },
+      {
+        "name": "slow-save-dim",
+        "value": "opacity 150ms cubic-bezier(0.23, 1, 0.32, 1) 150ms",
+        "purpose": "Live-screen controls dim only if a save is slow."
+      },
+      {
+        "name": "live-pulse",
+        "value": "1.4s ease-in-out infinite",
+        "purpose": "Live dot pulse."
+      },
+      {
+        "name": "header-slide",
+        "value": "transform 0.2s ease",
+        "purpose": "Phone header hides on scroll down."
+      },
+      {
+        "name": "milkman-away",
+        "value": "transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 200ms",
+        "purpose": "Milkman pill hides on scroll down; opacity only under reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main action: full-width Rink Ice fill.",
+      "html": "<button class=\"ds-btn-primary\">Save</button>",
+      "css": ".ds-btn-primary{background:#7ce3f0;color:#0b0d10;font:700 16px/1.2 Inter,system-ui,sans-serif;min-height:44px;padding:0 20px;border:0;border-radius:6px;cursor:pointer;transition:filter .15s}.ds-btn-primary:hover{filter:brightness(1.1)}.ds-btn-primary:focus-visible{outline:2px solid #7ce3f0;outline-offset:2px}"
+    },
+    {
+      "name": "Ice Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ice-ghost",
+      "description": "Default secondary action.",
+      "html": "<button class=\"ds-btn-ghost\">EDIT LINEUP</button>",
+      "css": ".ds-btn-ghost{background:rgba(124,227,240,.1);color:#7ce3f0;border:1px solid rgba(124,227,240,.4);border-radius:4px;min-height:44px;padding:0 16px;font:600 13px/1 Inter,system-ui,sans-serif;letter-spacing:.06em;cursor:pointer;transition:background-color .15s}.ds-btn-ghost:hover{background:rgba(124,227,240,.2)}.ds-btn-ghost:focus-visible{outline:2px solid #7ce3f0;outline-offset:2px}"
+    },
+    {
+      "name": "GOAL Button",
+      "kind": "custom",
+      "refersTo": "button-goal",
+      "description": "Team-colored scoring button with PENALTY beneath.",
+      "html": "<div class=\"ds-goal-col\"><button class=\"ds-goal\">GOAL</button><button class=\"ds-pen\">PENALTY</button></div>",
+      "css": ".ds-goal-col{display:grid;gap:8px;width:180px;padding:12px;background:#13161b;border:1px solid #262b34;border-radius:8px}.ds-goal{min-height:72px;background:#2563eb;color:#fff;border:1px solid #2563eb;border-radius:2px;font:400 23px/1 'Bebas Neue',Impact,sans-serif;letter-spacing:.14em;cursor:pointer;transition:transform .1s}.ds-goal:active{transform:scale(.99)}.ds-goal:focus-visible,.ds-pen:focus-visible{outline:2px solid #7ce3f0;outline-offset:2px}.ds-pen{min-height:44px;background:rgba(11,13,16,.4);color:#f4f6f8;border:1px solid rgba(37,99,235,.4);border-radius:2px;font:600 14px/1 Inter,system-ui,sans-serif;letter-spacing:.06em;cursor:pointer}"
+    },
+    {
+      "name": "Status Chips",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "LIVE, FINAL and result chips.",
+      "html": "<div class=\"ds-chips\"><span class=\"ds-chip ds-live\"><span class=\"ds-dot\"></span>LIVE</span><span class=\"ds-chip ds-final\">FINAL</span><span class=\"ds-chip ds-win\">W</span><span class=\"ds-chip\">SCHEDULED</span></div>",
+      "css": ".ds-chips{display:flex;gap:8px;flex-wrap:wrap}.ds-chip{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:6px;font:700 12px/16px Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;background:#1a1e25;border:1px solid #3a4150;color:#c3c9d4}.ds-live{color:#ff3838;border-color:rgba(255,56,56,.4);background:rgba(255,56,56,.08)}.ds-final{color:#7ce3f0;border-color:rgba(124,227,240,.3);background:rgba(124,227,240,.06)}.ds-win{color:#34d399;border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.08)}.ds-dot{width:7px;height:7px;border-radius:999px;background:#ff3838;animation:ds-pulse 1.4s ease-in-out infinite}@keyframes ds-pulse{50%{opacity:.45}}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Board 3 field with Rink Ice focus.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-eyebrow\">Player name</span><input class=\"ds-input\" placeholder=\"Jordan Lee\"></label>",
+      "css": ".ds-field{display:block;width:280px}.ds-eyebrow{font:600 12px/16px Inter,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#c3c9d4}.ds-input{margin-top:6px;width:100%;min-height:44px;padding:0 12px;background:#1a1e25;border:1px solid #3a4150;border-radius:6px;color:#f4f6f8;font:16px Inter,system-ui,sans-serif}.ds-input::placeholder{color:#9aa3b2}.ds-input:focus{outline:2px solid #7ce3f0;outline-offset:0;border-color:#7ce3f0}"
+    },
+    {
+      "name": "Panel with Team Badges",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Flat Board 2 panel; teams shown by a 4px color bar.",
+      "html": "<div class=\"ds-panel\"><div class=\"ds-eyebrow\">Final</div><div class=\"ds-row\"><span class=\"ds-team\"><i style=\"background:#2563eb\"></i>Blue</span><b>3</b></div><div class=\"ds-row\"><span class=\"ds-team\"><i style=\"background:#facc15\"></i>Yellow</span><b>2</b></div></div>",
+      "css": ".ds-panel{width:280px;padding:16px;background:#13161b;border:1px solid #262b34;border-radius:8px;color:#f4f6f8;font:15px Inter,system-ui,sans-serif}.ds-panel .ds-eyebrow{font:600 12px/16px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#c3c9d4;margin-bottom:8px}.ds-row{display:flex;justify-content:space-between;align-items:center;min-height:32px}.ds-row b{font-variant-numeric:tabular-nums;font-weight:700;font-size:18px}.ds-team{display:inline-flex;align-items:center;gap:10px;font-weight:500}.ds-team i{width:4px;height:20px;border-radius:1px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}"
+    },
+    {
+      "name": "Bottom Nav",
+      "kind": "nav",
+      "refersTo": "",
+      "description": "Phone tab bar; active tab in Rink Ice with a 2px top bar.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-tab ds-active\">Home</a><a class=\"ds-tab\">Standings</a><a class=\"ds-tab\">Schedule</a><a class=\"ds-tab\">Stats</a><a class=\"ds-tab\">More</a></nav>",
+      "css": ".ds-nav{display:grid;grid-template-columns:repeat(5,1fr);width:390px;background:rgba(11,13,16,.95);border-top:1px solid #262b34;backdrop-filter:blur(12px)}.ds-tab{position:relative;display:grid;place-items:center;min-height:56px;font:600 11px Inter,system-ui,sans-serif;color:#c3c9d4;text-decoration:none;cursor:pointer}.ds-tab:hover{color:#f4f6f8}.ds-active{color:#7ce3f0}.ds-active::before{content:'';position:absolute;top:0;left:16px;right:16px;height:2px;background:#7ce3f0}.ds-tab:focus-visible{outline:2px solid #7ce3f0;outline-offset:-2px}"
+    },
+    {
+      "name": "Milkman Pill",
+      "kind": "button",
+      "refersTo": "",
+      "description": "The single floating action: solid Rink Ice, carton icon, 48px, fully round, cut out by a 2px Board Black ring.",
+      "html": "<button class=\"ds-milkman\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 2h6v2H9z\"/><path d=\"M6 10l3-6h6l3 6v10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z\"/><path d=\"M15 4l-3 6v11M6 10h12\"/></svg>Milkman</button>",
+      "css": ".ds-milkman{display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 16px 0 14px;background:#7ce3f0;color:#0b0d10;border:0;border-radius:999px;box-shadow:0 0 0 2px #0b0d10;font:700 15px Inter,system-ui,sans-serif;cursor:pointer;transition:filter .15s}.ds-milkman svg{width:24px;height:24px}.ds-milkman:hover{filter:brightness(1.1)}.ds-milkman:focus-visible{outline:2px solid #7ce3f0;outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Rink Scoreboard",
+    "overview": "The app is the board hanging over the ice: a dark arena, lit numbers, and team colors worn like jerseys. Everything reads at a glance from a phone at the boards, in bad light, with cold hands. Scores, clocks and stats are the brightest things on any screen; chrome stays dark and quiet so the numbers carry.\n\nIt is flat and border-drawn. Surfaces step up in three near-black tones and are separated by 1px rules, never by shadows. Display type is Bebas Neue in short uppercase lockups, like scoreboard lettering; everything you read or tap is Inter with tabular figures. One cold accent, Rink Ice, marks what you can act on. Goal Lamp Red is reserved for goals and anything live.\n\nIt rejects four looks outright: a light or white theme, the generic SaaS dashboard (soft-shadow card grids, gradient blobs, pastel charts), pro-league broadcast gloss (bevels, glossy textures, logos as decoration), and the playful or cartoon register (mascots, bubbly shapes, emoji as UI).",
+    "keyCharacteristics": [
+      "Dark only: three board tones (#0b0d10, #13161b, #1a1e25) separated by 1px rules.",
+      "Bebas Neue for headlines and the GOAL button; Inter with tabular numbers for everything else.",
+      "One action accent (Rink Ice); red means goal or live, nothing else.",
+      "Team colors identify teams everywhere, as a thin bar beside the name or the fill of that team's GOAL button.",
+      "Big tap targets: 44px minimum, 52px for primary actions, 72px for GOAL."
+    ],
+    "rules": [
+      {
+        "name": "The Goal Lamp Rule",
+        "body": "Red means a goal or something live. If it isn't a goal or live, it isn't red; errors use Loss Red on a border or text, never a red fill.",
+        "section": "colors"
+      },
+      {
+        "name": "The Jersey Rule",
+        "body": "A team's own color identifies that team: a 4px swatch bar next to its name (with a faint white inset outline so dark team colors still show), or the fill of its GOAL button, with text color picked for contrast. Never recolor app chrome with a team color.",
+        "section": "colors"
+      },
+      {
+        "name": "The Lockup Rule",
+        "body": "Bebas is for short uppercase lockups only: page and section titles, GOAL. Never for sentences, buttons other than GOAL, or headings inside prose.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "Every number that can sit in a column or tick on a clock uses tabular figures.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Board Rule",
+        "body": "Depth is a darker or lighter board, or a stronger rule. If you reach for a box-shadow, use the next board tone instead.",
+        "section": "elevation"
+      },
+      {
+        "name": "The One Floating Action",
+        "body": "The Milkman pill is the only floating control and the only fully round button: solid Rink Ice, Board Black text, 48px, a 2px Board Black ring instead of a shadow. It hides while the page scrolls down and returns on scroll up or at the top or bottom of the page, never during a call.",
+        "section": "components"
+      },
+      {
+        "name": "The Monospace Exception",
+        "body": "No system monospace anywhere except the admin-only voice log, where raw tool names and payloads are code.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "**Do** keep every screen dark: Board Black page, Board 2 panels, Board 3 fields.",
+      "**Do** separate surfaces with 1px Rule or Rule Strong borders and tonal steps.",
+      "**Do** use Rink Ice for whatever the user can act on, and a 2px Rink Ice focus outline on every control.",
+      "**Do** show a team with its own color as a 4px bar or the fill of its GOAL button.",
+      "**Do** set numbers in tabular figures and keep tap targets at 44px or more (52px primary, 72px GOAL).",
+      "**Do** design at 390px first."
+    ],
+    "donts": [
+      "**Don't** add a light or white theme, or white cards.",
+      "**Don't** build generic SaaS dashboard looks: soft-shadow card grids, gradient blobs, pastel charts.",
+      "**Don't** add pro-league broadcast gloss: bevels, glossy textures, team logos as decoration.",
+      "**Don't** go playful or cartoon: mascots, bubbly rounded shapes, emoji as UI.",
+      "**Don't** use Goal Lamp Red for anything that isn't a goal or live.",
+      "**Don't** use box-shadows for depth.",
+      "**Don't** set sentences, ordinary buttons or prose headings in Bebas Neue."
+    ]
+  }
+}

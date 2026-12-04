@@ -138,7 +138,7 @@ export function RosterEditor({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between min-h-[24px]">
-        <h4 className="eyebrow text-[11px]">
+        <h4 className="eyebrow text-[12px]">
           ROSTER · {rows.length} players
           {dirty && <span className="text-ice ml-1">· {changeCount} pending</span>}
         </h4>
@@ -148,7 +148,7 @@ export function RosterEditor({
               type="button"
               onClick={handleDiscard}
               disabled={pending}
-              className="eyebrow text-[10px] text-ink-faint hover:text-ink-dim disabled:opacity-50"
+              className="eyebrow text-[12px] text-ink-faint hover:text-ink-dim disabled:opacity-50"
             >
               discard
             </button>
@@ -156,7 +156,7 @@ export function RosterEditor({
               type="button"
               onClick={handleSave}
               disabled={pending}
-              className="px-2.5 py-1 bg-ice/10 hover:bg-ice/20 border border-ice/40 text-ice font-semibold tracking-[0.1em] text-[11px] rounded transition-colors shrink-0 disabled:opacity-50"
+              className="px-2.5 py-1 bg-ice/10 hover:bg-ice/20 border border-ice/40 text-ice font-semibold tracking-[0.1em] text-[12px] rounded transition-colors shrink-0 disabled:opacity-50"
             >
               {pending ? "SAVING…" : `SAVE ${changeCount}`}
             </button>
@@ -164,7 +164,7 @@ export function RosterEditor({
         )}
       </div>
 
-      {error && <p className="text-goal text-[12px]">{error}</p>}
+      {error && <p className="text-loss text-[12px]">{error}</p>}
 
       {rows.length > 0 && (
         <ul className="border border-rule rounded divide-y divide-rule/50">
@@ -179,7 +179,7 @@ export function RosterEditor({
                   {player.is_captain && (
                     <span
                       title="Team captain"
-                      className="inline-flex items-center justify-center h-4 w-4 rounded-full border border-[#fbbf24] text-[#fbbf24] text-[9px] font-bold shrink-0"
+                      className="inline-flex items-center justify-center h-4 w-4 rounded-full border border-[#fbbf24] text-[#fbbf24] text-[12px] font-bold shrink-0"
                     >
                       C
                     </span>
@@ -187,7 +187,7 @@ export function RosterEditor({
                   <span className="truncate">
                     {player.first_name} {player.last_name}
                   </span>
-                  {isNew && <span className="eyebrow text-[9px] text-ice">NEW</span>}
+                  {isNew && <span className="eyebrow text-[12px] text-ice">NEW</span>}
                 </span>
                 <select
                   value={player.position}
@@ -199,7 +199,7 @@ export function RosterEditor({
                   <option value="goalie">Goalie</option>
                 </select>
                 <label className="flex items-center gap-0.5">
-                  <span className="eyebrow text-[10px] text-ink-faint">#</span>
+                  <span className="eyebrow text-[12px] text-ink-faint">#</span>
                   <input
                     type="number"
                     value={player.jersey_number ?? ""}
@@ -213,7 +213,7 @@ export function RosterEditor({
                 <button
                   type="button"
                   onClick={() => removeRow(player.player_id)}
-                  className="text-goal/50 hover:text-goal text-[13px] transition-colors px-1 leading-none"
+                  className="text-loss/50 hover:text-loss text-[13px] transition-colors px-1 leading-none"
                   aria-label="Remove player"
                 >
                   ✕
@@ -250,7 +250,7 @@ export function RosterEditor({
             type="button"
             onClick={addRow}
             disabled={!addPlayerId}
-            className="px-2.5 py-1 bg-ice/10 hover:bg-ice/20 border border-ice/40 text-ice font-semibold tracking-[0.1em] text-[11px] rounded transition-colors shrink-0 disabled:opacity-50"
+            className="px-2.5 py-1 bg-ice/10 hover:bg-ice/20 border border-ice/40 text-ice font-semibold tracking-[0.1em] text-[12px] rounded transition-colors shrink-0 disabled:opacity-50"
           >
             ADD
           </button>

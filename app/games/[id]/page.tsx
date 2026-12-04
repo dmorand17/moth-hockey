@@ -15,7 +15,7 @@ import { GenerateWriteUpButton, WriteUpAdminControls } from "@/components/WriteU
 import { loadPreviewSource, type Db } from "@/lib/write-ups/data";
 import type { PreviewSource } from "@/lib/write-ups/prompt";
 import { BoxScore } from "@/components/BoxScore";
-import { GameTabs } from "@/components/GameTabs";
+import { GameTabs, type GameTab } from "@/components/GameTabs";
 import { EmptyState } from "@/components/EmptyState";
 import { buildBoxScore, resolvePosition, type LineupPlayer, type Position, type TeamBox } from "@/lib/box-score";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -505,7 +505,7 @@ export default async function GamePage({
 
       <GameTabs
         label="Game details"
-        tabs={[
+        tabs={orderTabs(isLive, [
           {
             id: "recap",
             label: isScheduled ? "Preview" : "Recap",
@@ -523,13 +523,21 @@ export default async function GamePage({
                   />
                 )}
                 {isFinal && recapWriteUp && <WriteUpCard writeUp={recapWriteUp} admin={adminSlot(recapWriteUp)} />}
-                {viewerIsAdmin && isScheduled && !previewWriteUp && <GenerateWriteUpButton gameId={id} kind="preview" />}
-                {viewerIsAdmin && isFinal && !recapWriteUp && <GenerateWriteUpButton gameId={id} kind="recap" />}
-                {!(isScheduled ? previewWriteUp : isFinal ? recapWriteUp : null) && (
-                  <EmptyState title={isScheduled ? "No preview yet." : isLive ? "Game in progress." : "No recap for this game yet."}>
-                    {isScheduled ? "Check the matchup below." : "The box score and play-by-play have the details."}
-                  </EmptyState>
-                )}
+                {!(isScheduled ? previewWriteUp : isFinal ? recapWriteUp : null) &&
+                  (viewerIsAdmin && !isLive ? (
+                    // One card for admins: the empty state with Generate inside.
+                    <GenerateWriteUpButton
+                      gameId={id}
+                      kind={isScheduled ? "preview" : "recap"}
+                      title={isScheduled ? "No preview yet." : "No recap for this game yet."}
+                    >
+                      {isScheduled ? "Check the matchup below." : "The box score and play-by-play have the details."}
+                    </GenerateWriteUpButton>
+                  ) : (
+                    <EmptyState title={isScheduled ? "No preview yet." : isLive ? "Game in progress." : "No recap for this game yet."}>
+                      {isScheduled ? "Check the matchup below." : "The box score and play-by-play have the details."}
+                    </EmptyState>
+                  ))}
                 {previewSource && (
                   <section className="space-y-4">
                     <SectionHeader eyebrow="Preview" title="Matchup" />
@@ -610,7 +618,7 @@ export default async function GamePage({
                           )}
                         </div>
                         <span className="inline-flex items-center gap-1.5 text-[13px] leading-4 text-ink-faint text-right max-w-[6.5rem] sm:max-w-none">
-                          <span aria-hidden className="swatch h-2 w-2 rounded-full" style={{ background: team.color }} />
+                          <span aria-hidden className="swatch w-1 h-4 shrink-0 rounded-[1px]" style={{ background: team.color }} />
                           {team.name}
                         </span>
                       </li>
@@ -626,10 +634,18 @@ export default async function GamePage({
             ),
           },
           { id: "discussion", label: "Discussion", shortLabel: "Chat", content: discussionSection },
-        ]}
+        ])}
       />
     </div>
   );
+}
+
+// Live games open on the action: Plays, Box, Chat, then Recap. Otherwise the
+// order is as given (Recap/Preview first).
+function orderTabs(isLive: boolean, tabs: GameTab[]): GameTab[] {
+  if (!isLive) return tabs;
+  const order = ["play-by-play", "box-score", "discussion", "recap"];
+  return [...tabs].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 }
 
 function toManagedPlayers(avail: TeamAvail): ManagedPlayer[] {

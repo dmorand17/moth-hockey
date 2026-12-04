@@ -80,9 +80,9 @@ export function NeedsLinkingEditor({
         </button>
       </div>
 
-      {error && <p role="alert" className="text-goal text-sm">{error}</p>}
+      {error && <p role="alert" className="text-loss text-sm">{error}</p>}
 
-      <ul className="border border-goal/30 rounded divide-y divide-rule/50">
+      <ul className="border border-loss/30 rounded divide-y divide-rule/50">
         {accounts.map((acct) => {
           const d = draft[acct.user_id] ?? { playerId: "", role: acct.role ?? "player" };
           const isCaptain = acct.role === "team_captain";
@@ -100,7 +100,7 @@ export function NeedsLinkingEditor({
                   {acct.full_name || acct.email}
                 </span>
                 {acct.full_name && (
-                  <span className="block font-mono text-[11px] text-ink-faint truncate">
+                  <span className="block font-mono text-[12px] text-ink-faint truncate">
                     {acct.email}
                   </span>
                 )}

@@ -64,7 +64,7 @@ export function LineupEditor({
               />
               <span className="font-semibold text-[17px] tracking-[0.06em] truncate">{team.name}</span>
             </div>
-            <span className="eyebrow text-[10px] text-ink-dim shrink-0">
+            <span className="eyebrow text-[12px] text-ink-dim shrink-0">
               {lineup.length} in · {lineup.filter((p) => p.position === "goalie").length} G
             </span>
           </header>
@@ -106,21 +106,21 @@ export function LineupEditor({
                     <span className="digit text-[17px] leading-none w-7 shrink-0 text-ink tabular-nums">{p.number ?? ""}</span>
                     <span className="flex-1 truncate text-[14px]">{p.name}</span>
                     {locked && (
-                      <span className="eyebrow text-[10px] text-ink-faint" aria-hidden>
+                      <span className="eyebrow text-[12px] text-ink-faint" aria-hidden>
                         🔒
                       </span>
                     )}
-                    <span className={`eyebrow text-[10px] ${p.position === "goalie" ? "text-ice" : "text-ink-faint"}`}>
+                    <span className={`eyebrow text-[12px] ${p.position === "goalie" ? "text-ice" : "text-ink-faint"}`}>
                       {p.position === "goalie" ? "G" : p.position === "defense" ? "D" : "F"}
                     </span>
-                    {p.isSub && <span className="eyebrow text-[10px] text-goal">SUB</span>}
+                    {p.isSub && <span className="eyebrow text-[12px] text-ink">SUB</span>}
                   </button>
                 </li>
               );
             })}
           </ul>
           {error?.teamId === team.id && (
-            <p role="alert" className="text-[13px] text-goal">
+            <p role="alert" className="text-[13px] text-loss">
               {error.text}
             </p>
           )}

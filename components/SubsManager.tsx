@@ -54,7 +54,7 @@ export function SubsManager({
               >
                 {s.name}
               </Link>
-              <span className="chip text-[10px]" title={s.position}>
+              <span className="chip text-[12px]" title={s.position}>
                 SUB · {POS_SHORT[s.position]}
               </span>
               <button
@@ -62,7 +62,7 @@ export function SubsManager({
                 disabled={pending}
                 onClick={() => handle(() => removeGameSub({ gameId, playerId: s.id }))}
                 aria-label={`Remove ${s.name} as a sub`}
-                className="min-w-[36px] min-h-[28px] px-2 eyebrow text-[10px] rounded border border-rule bg-board-3 text-ink-faint hover:border-goal hover:text-goal disabled:opacity-50"
+                className="min-w-[36px] min-h-[28px] px-2 eyebrow text-[12px] rounded border border-rule bg-board-3 text-ink-faint hover:border-loss hover:text-loss disabled:opacity-50"
               >
                 ✕
               </button>

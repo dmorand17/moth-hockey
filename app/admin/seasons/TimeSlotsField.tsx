@@ -54,7 +54,7 @@ export function TimeSlotsField({
               onClick={() => remove(i)}
               disabled={slots.length <= 1}
               aria-label={`Remove time slot ${i + 1}`}
-              className="min-h-11 min-w-11 text-ink-faint hover:text-goal transition-colors disabled:opacity-30 disabled:hover:text-ink-faint disabled:cursor-not-allowed"
+              className="min-h-11 min-w-11 text-ink-faint hover:text-loss transition-colors disabled:opacity-30 disabled:hover:text-ink-faint disabled:cursor-not-allowed"
             >
               ✕
             </button>
@@ -71,7 +71,7 @@ export function TimeSlotsField({
       </button>
 
       {gamesPerNight > 0 && (
-        <p className={`text-[12px] leading-relaxed ${mismatch ? "text-goal/90" : "text-ink-faint"}`}>
+        <p className={`text-[12px] leading-relaxed ${mismatch ? "text-loss/90" : "text-ink-faint"}`}>
           With {teamCount} teams,{" "}
           {hasBye ? "one team byes each week and " : ""}
           <strong>

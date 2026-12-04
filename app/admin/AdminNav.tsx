@@ -46,7 +46,7 @@ export function AdminNav() {
           {current.label}
         </span>
         <span
-          className={`text-ink-faint text-[10px] transition-transform duration-150 ${
+          className={`text-ink-faint text-[12px] transition-transform duration-150 ${
             open ? "rotate-180" : ""
           }`}
         >

@@ -18,10 +18,11 @@ import { RecapSummary } from "@/components/recap/RecapSummary";
 import { SummaryAdmin } from "@/components/recap/SummaryAdmin";
 import { ShareButton } from "@/components/recap/ShareButton";
 import { getBoardViewer, getSessionIfRole } from "@/lib/auth";
-import { getRecapSummary, getSeasonMedia, getSeasonRecap } from "@/lib/queries";
+import { getRecapSeasons, getRecapSummary, getSeasonMedia, getSeasonRecap } from "@/lib/queries";
 import { mediaKind, mediaPrefix, splitHero } from "@/lib/media";
 import { computeRecap } from "@/lib/recap-summary/facts";
 import { jumpLinks } from "@/lib/season-recap";
+import { seasonSlug } from "@/lib/seasons";
 
 type Params = Promise<{ slug: string }>;
 
@@ -57,6 +58,9 @@ export default async function SeasonRecapPage({ params }: { params: Params }) {
   const championRow = r.standings?.find((s) => s.team_id === r.championTeamId);
   const final = path.find((g) => g.playoff_round === "final");
   const title = `${r.season.name} Season Recap`;
+  // /recap can land on last season while the header picker shows this one,
+  // so a past season says so and points at the season under way.
+  const current = r.season.is_current ? null : (await getRecapSeasons()).find((s) => s.is_current);
 
   const hero = (
     <section className="rise space-y-4">
@@ -64,6 +68,14 @@ export default async function SeasonRecapPage({ params }: { params: Params }) {
         <div>
           <p className="eyebrow">Season recap</p>
           <h1 className="font-display text-[40px] leading-[44px] md:text-[56px] md:leading-[64px] tracking-[0.02em]">{r.season.name}</h1>
+          {current && (
+            <p className="text-[14px] text-ink-dim">
+              Past season.{" "}
+              <Link href={`/seasons/${seasonSlug(current.name)}/recap`} className="inline-flex items-center min-h-11 font-semibold text-ice hover:text-ink">
+                {current.name} so far <span aria-hidden className="ml-1">→</span>
+              </Link>
+            </p>
+          )}
         </div>
         <ShareButton title={title} />
       </div>

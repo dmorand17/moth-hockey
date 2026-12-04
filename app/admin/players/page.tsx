@@ -31,7 +31,7 @@ export default async function AdminPlayersPage() {
       <section>
         <details className="group">
           <summary className="flex items-center gap-2 cursor-pointer list-none select-none min-h-9">
-            <span className="text-ink-faint text-[10px] transition-transform duration-150 group-open:rotate-90 inline-block shrink-0">
+            <span className="text-ink-faint text-[12px] transition-transform duration-150 group-open:rotate-90 inline-block shrink-0">
               ▶
             </span>
             <h2 className="font-display text-xl tracking-[0.04em] text-ink">
@@ -72,7 +72,7 @@ export default async function AdminPlayersPage() {
       <section>
         <details className="group">
           <summary className="flex items-center gap-2 cursor-pointer list-none select-none min-h-9">
-            <span className="text-ink-faint text-[10px] transition-transform duration-150 group-open:rotate-90 inline-block shrink-0">
+            <span className="text-ink-faint text-[12px] transition-transform duration-150 group-open:rotate-90 inline-block shrink-0">
               ▶
             </span>
             <h2 className="font-display text-xl tracking-[0.04em] text-ink">
@@ -104,7 +104,7 @@ export default async function AdminPlayersPage() {
       {/* Accounts awaiting a player link */}
       {unlinkedAccounts.length > 0 && (
         <section className="space-y-2">
-          <h2 className="font-display text-xl tracking-[0.04em] text-goal">
+          <h2 className="font-display text-xl tracking-[0.04em] text-loss">
             ⚠ NEEDS LINKING{" "}
             <span className="eyebrow text-ink-faint align-middle">
               {unlinkedAccounts.length}

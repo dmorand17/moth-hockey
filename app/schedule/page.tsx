@@ -99,6 +99,7 @@ export default async function SchedulePage({
           weeks={weeks}
           teams={teamList}
           initialTeam={teamParam && teamMap.has(teamParam) ? teamParam : "all"}
+          now={new Date().toISOString()}
         />
       )}
     </div>

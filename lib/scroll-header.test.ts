@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { headerVisible } from "./scroll-header";
+import { headerVisible, pillVisible } from "./scroll-header";
 
 describe("headerVisible", () => {
   test("shows header at or above the top", () => {
@@ -31,5 +31,18 @@ describe("headerVisible at the bottom of the page", () => {
 
   test("a real upward scroll from the bottom still shows it", () => {
     expect(headerVisible(990, 900, false, 8, 990)).toBe(true);
+  });
+});
+
+describe("pillVisible", () => {
+  test("stays away while the page rests mid-scroll", () => {
+    expect(pillVisible(100, 400, true, 2000)).toBe(false);
+    expect(pillVisible(400, 400, false, 2000)).toBe(false);
+  });
+
+  test("comes back on scrolling up, at the top and at the bottom", () => {
+    expect(pillVisible(400, 300, false, 2000)).toBe(true);
+    expect(pillVisible(40, 0, false, 2000)).toBe(true);
+    expect(pillVisible(1900, 2000, false, 2000)).toBe(true);
   });
 });

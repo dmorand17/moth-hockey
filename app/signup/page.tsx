@@ -89,7 +89,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
       <p className="mt-5 text-[14px] text-ink-dim text-center">
         Already have an account?{" "}
         <Link href="/login" className="text-ice hover:underline min-h-11 inline-flex items-center">
-          Log in
+          Sign in
         </Link>
       </p>
     </div>

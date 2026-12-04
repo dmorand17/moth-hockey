@@ -7,7 +7,7 @@ import { NavLink } from "@/components/NavLink";
 import { AuthMenu } from "@/components/AuthMenu";
 import { BottomNav, MobileHeaderController } from "@/components/MobileChrome";
 import { getAuthSession } from "@/lib/auth";
-import { MilkmanButton } from "@/components/MilkmanButton";
+import { CartonIcon, MilkmanButton } from "@/components/MilkmanButton";
 import { milkmanFlagOn } from "@/lib/milkman/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
@@ -121,7 +121,7 @@ export default async function RootLayout({
           : []),
         { href: "/account", label: "Account" },
       ]
-    : [{ href: "/login", label: "Log in" }];
+    : [{ href: "/login", label: "Sign in" }];
 
   return (
     <html
@@ -169,8 +169,8 @@ export default async function RootLayout({
               ))}
             </nav>
 
-            {/* Auth slot — a hamburger menu (Admin / Scorekeeper / Account),
-                same row as the brand on every breakpoint. */}
+            {/* Auth slot: on desktop a hamburger menu (Admin / Scorekeeper / Account);
+                on phones an account link, since the More sheet holds the rest. */}
             <div className="flex items-center gap-2 shrink-0">
               {seasons.length > 1 && (
                 <HeaderSeasonPicker seasons={seasons} cookieSeasonId={cookieJar.get(SEASON_COOKIE)?.value} />
@@ -192,25 +192,13 @@ export default async function RootLayout({
               {seasonLabel}
             </div>
             <div className="text-[14px] text-ink-faint inline-flex items-center gap-1.5">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.5}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-                className="h-4 w-4 shrink-0"
-              >
-                <path d="M10 1.5H14V5.7A2 2 0 0 0 14.55 7.08L15.65 8.26A2.8 2.8 0 0 1 16.4 10.2V20A1.5 1.5 0 0 1 14.9 21.5H9.1A1.5 1.5 0 0 1 7.6 20V10.2A2.8 2.8 0 0 1 8.35 8.26L9.45 7.08A2 2 0 0 0 10 5.7Z" />
-                <path d="M7.6 13H16.4" />
-              </svg>
+              <CartonIcon className="h-4 w-4 shrink-0" />
               Powered by the Milkman
             </div>
           </div>
         </footer>
         <MobileHeaderController />
-        <BottomNav authLinks={authLinks} />
+        <BottomNav authLinks={authLinks} milkman={milkmanOn} signedIn={Boolean(session)} />
         {milkmanOn && (
           <MilkmanButton
             firstName={linkedPlayer?.first_name ?? null}

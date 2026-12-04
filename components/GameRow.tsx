@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PlayoffChip } from "./PlayoffChip";
 import { StatusChip } from "./Chips";
 import { formatDate } from "@/lib/format";
+import { isAwaitingResult } from "@/lib/game-status";
 
 type Team = { name: string; slug: string; color: string };
 
@@ -32,6 +33,14 @@ function Bar({ team }: { team: Team | null }) {
       style={{ background: team?.color ?? "var(--rule-strong)" }}
     />
   );
+}
+
+// The status chip, except a scheduled game whose start time has passed reads
+// "Awaiting result" instead of a puck-drop time.
+function GameStatus({ status, scheduled_at, decided_in }: Pick<Props, "status" | "scheduled_at" | "decided_in">) {
+  if (isAwaitingResult({ status, scheduled_at }, new Date()))
+    return <span className="chip whitespace-normal! text-right">Awaiting result</span>;
+  return <StatusChip status={status} decidedIn={decided_in} scheduledAt={scheduled_at} />;
 }
 
 function teamTone(side: Side, isFinal: boolean) {
@@ -76,9 +85,7 @@ export function GameRow({
   const awayName = away_team?.name ?? "TBD";
   const homeName = home_team?.name ?? "TBD";
 
-  const status_ = (
-    <StatusChip status={status} decidedIn={decided_in} scheduledAt={scheduled_at} />
-  );
+  const status_ = <GameStatus status={status} decided_in={decided_in} scheduled_at={scheduled_at} />;
   const playoff = kind === "playoff" && <PlayoffChip round={playoff_round} size="sm" />;
 
   return (
@@ -151,7 +158,8 @@ export function GameRow({
 }
 
 // Compact card for horizontal strips (home "Scores" on phones). Same props
-// as GameRow; always shows the date.
+// as GameRow; always shows the date. 260px wide so, after the 16px gutter,
+// the next card peeks in by its team names, not mid-score.
 export function GameCard(props: Props) {
   const { id, scheduled_at, status, home_team, away_team, home_score, away_score, decided_in, kind, playoff_round } = props;
   const isFinal = status === "final";
@@ -163,11 +171,11 @@ export function GameCard(props: Props) {
   return (
     <Link
       href={`/games/${id}`}
-      className="panel block w-[200px] shrink-0 p-3 hover:bg-board-hover hover:border-rule-strong transition-colors"
+      className="panel block w-[260px] shrink-0 p-3 hover:bg-board-hover hover:border-rule-strong transition-colors"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-[12px] text-ink-faint">{formatDate(scheduled_at)}</span>
-        <StatusChip status={status} decidedIn={decided_in} scheduledAt={scheduled_at} />
+        <GameStatus status={status} decided_in={decided_in} scheduled_at={scheduled_at} />
       </div>
       {kind === "playoff" && (
         <div className="mt-1.5">
@@ -182,6 +190,45 @@ export function GameCard(props: Props) {
               {side.team?.name ?? "TBD"}
             </span>
             {showScore && <span className={`digit text-[17px] ${scoreTone(side)}`}>{side.score ?? 0}</span>}
+          </div>
+        ))}
+      </div>
+    </Link>
+  );
+}
+
+// Full-width card for a game in progress (home, phones): big scores, the LIVE
+// chip with period and clock.
+export function LiveScoreCard({
+  id,
+  home_team,
+  away_team,
+  home_score,
+  away_score,
+  liveDetail,
+}: Pick<Props, "id" | "home_team" | "away_team" | "home_score" | "away_score"> & { liveDetail?: string }) {
+  const sides = [
+    { team: away_team, score: away_score },
+    { team: home_team, score: home_score },
+  ];
+  return (
+    <Link
+      href={`/games/${id}`}
+      className="scoreboard block p-4 hover:bg-board-hover transition-colors"
+      aria-label={`Live: ${away_team?.name ?? "TBD"} ${away_score ?? 0}, ${home_team?.name ?? "TBD"} ${home_score ?? 0}`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <StatusChip status="live" liveDetail={liveDetail} />
+        <span className="text-[14px] font-semibold text-ice">
+          Follow live <span aria-hidden>→</span>
+        </span>
+      </div>
+      <div className="mt-3 space-y-2">
+        {sides.map((side, i) => (
+          <div key={i} className="flex items-center gap-3">
+            <span aria-hidden className="swatch w-1 h-6 shrink-0 rounded-[1px]" style={{ background: side.team?.color ?? "var(--rule-strong)" }} />
+            <span className="flex-1 min-w-0 truncate text-[18px] font-semibold text-ink">{side.team?.name ?? "TBD"}</span>
+            <span className="digit text-[32px] leading-none text-ink">{side.score ?? 0}</span>
           </div>
         ))}
       </div>

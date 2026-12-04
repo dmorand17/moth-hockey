@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { SectionHeader } from "./SectionHeader";
 import { Disclosure } from "./Disclosure";
-import { ScrollFade } from "./ScrollFade";
+import { statsFilterSummary, type KindFilter, type PositionFilter } from "@/lib/stats-filter";
 import {
   SkaterTable,
   GoalieTable,
@@ -68,9 +68,6 @@ type Props = {
   // Historical (past-season) inputs — already aggregated, no events.
   precomputed?: { skaters: PrecomputedSkater[]; goalies: PrecomputedGoalie[] };
 };
-
-type PositionFilter = "all" | "forward" | "defense";
-type KindFilter = "all" | "regular" | "playoff";
 
 export function StatsExplorer({
   seasonName,
@@ -249,11 +246,10 @@ export function StatsExplorer({
           }
         />
         <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <LeaderTile label="Points" leader={leaders.points} stat={leaders.points?.points ?? 0} />
           <LeaderTile label="Goals" leader={leaders.goals} stat={leaders.goals?.goals ?? 0} />
           <LeaderTile label="Assists" leader={leaders.assists} stat={leaders.assists?.assists ?? 0} />
-          <LeaderTile label="Points" leader={leaders.points} stat={leaders.points?.points ?? 0} />
         </div>
-        {recap && <RecapCard recap={recap} />}
       </div>
 
       <FilterBar
@@ -306,16 +302,7 @@ function Legend({ children }: { children: ReactNode }) {
   );
 }
 
-function FilterBar({
-  teams,
-  position,
-  setPosition,
-  kind,
-  setKind,
-  teamId,
-  setTeamId,
-  showKind,
-}: {
+type FilterProps = {
   teams: Team[];
   position: PositionFilter;
   setPosition: (p: PositionFilter) => void;
@@ -324,7 +311,75 @@ function FilterBar({
   teamId: string;
   setTeamId: (id: string) => void;
   showKind: boolean;
-}) {
+};
+
+// Phones get one "Filter · <summary>" button that opens a bottom sheet, so
+// the table starts near the top; wider screens keep the inline toolbar.
+function FilterBar(props: FilterProps) {
+  const { teams, position, kind, teamId, showKind } = props;
+  const dialog = useRef<HTMLDialogElement>(null);
+  const close = () => dialog.current?.close();
+  const summary = statsFilterSummary({ position, kind, teamId, showKind, teams });
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => dialog.current?.showModal()}
+        className="rise delay-1 sm:hidden flex w-full items-center gap-2 min-h-11 px-3 rounded-md border border-rule-strong bg-board-2 text-left text-[15px] hover:bg-board-3 transition-colors"
+      >
+        <span className="font-semibold text-ink">Filter</span>
+        <span aria-hidden className="text-rule-strong">·</span>
+        <span className="min-w-0 flex-1 truncate text-ink-dim">{summary}</span>
+        <span aria-hidden className="text-ink-faint">▾</span>
+      </button>
+
+      {/* Native modal dialog: Escape, focus trap and focus restore come free. */}
+      <dialog
+        ref={dialog}
+        aria-label="Filter stats"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) close();
+        }}
+        className="sm:hidden m-0 mt-auto w-full max-w-none bg-transparent p-0 backdrop:bg-black/60"
+      >
+        <div className="rounded-t-xl border-t border-rule-strong bg-board-2 px-4 pt-2 pb-[calc(16px+env(safe-area-inset-bottom))]">
+          <div aria-hidden className="mx-auto mb-3 h-1 w-10 rounded-full bg-rule-strong" />
+          <div className="flex flex-col gap-4">
+            <FilterFields {...props} />
+          </div>
+          <button
+            type="button"
+            onClick={close}
+            className="mt-5 w-full min-h-[52px] rounded-md bg-ice text-board text-[16px] font-bold hover:brightness-110 transition"
+          >
+            Show stats
+          </button>
+        </div>
+      </dialog>
+
+      <div
+        role="toolbar"
+        aria-label="Filter stats"
+        className="rise delay-1 hidden sm:flex panel-bare p-3 sm:px-4 flex-wrap items-center gap-x-5 gap-y-3"
+      >
+        <FilterFields {...props} />
+      </div>
+    </>
+  );
+}
+
+function FilterFields({
+  teams,
+  position,
+  setPosition,
+  kind,
+  setKind,
+  teamId,
+  setTeamId,
+  showKind,
+}: FilterProps) {
   const hasActiveFilter = position !== "all" || (showKind && kind !== "all") || teamId !== "all";
 
   const resetAll = () => {
@@ -334,66 +389,61 @@ function FilterBar({
   };
 
   return (
-    <div role="toolbar" aria-label="Filter stats" className="rise delay-1 panel-bare py-3">
-      <ScrollFade className="px-3 sm:px-4">
-      {/* Phones: one swipeable row; wraps from sm. */}
-      <div className="flex flex-nowrap sm:flex-wrap items-center gap-x-5 gap-y-3 w-max sm:w-auto">
-        <FilterField label="Position">
-          <SegmentedFilter<PositionFilter>
-            value={position}
-            onChange={setPosition}
+    <>
+      <FilterField label="Position">
+        <SegmentedFilter<PositionFilter>
+          value={position}
+          onChange={setPosition}
+          options={[
+            { value: "all", label: "All" },
+            { value: "forward", label: "Forwards" },
+            { value: "defense", label: "Defense" },
+          ]}
+        />
+      </FilterField>
+      {showKind && (
+        <FilterField label="Games">
+          <SegmentedFilter<KindFilter>
+            value={kind}
+            onChange={setKind}
             options={[
               { value: "all", label: "All" },
-              { value: "forward", label: "Forwards" },
-              { value: "defense", label: "Defense" },
+              { value: "regular", label: "Regular" },
+              { value: "playoff", label: "Playoffs" },
             ]}
           />
         </FilterField>
-        {showKind && (
-          <FilterField label="Games">
-            <SegmentedFilter<KindFilter>
-              value={kind}
-              onChange={setKind}
-              options={[
-                { value: "all", label: "All" },
-                { value: "regular", label: "Regular" },
-                { value: "playoff", label: "Playoffs" },
-              ]}
-            />
-          </FilterField>
-        )}
-        <FilterField label="Team">
-          <select
-            value={teamId}
-            onChange={(e) => setTeamId(e.target.value)}
-            aria-label="Team"
-            className={`border text-[14px] font-semibold px-3 rounded-md min-h-[44px] max-w-[200px] sm:max-w-[220px] transition-colors ${
-              teamId === "all" ? "bg-board-2 border-rule-strong text-ink" : "bg-ice border-ice text-board"
-            }`}
-          >
-            <option value="all">All teams</option>
-            {teams.map((t) => (
-              <option key={t.id} value={t.id}>{t.name}</option>
-            ))}
-          </select>
-        </FilterField>
-        <button
-          type="button"
-          onClick={resetAll}
-          disabled={!hasActiveFilter}
-          className="ml-auto px-3 text-[14px] font-semibold min-h-[44px] rounded-md text-ice hover:text-ink disabled:text-ink-faint disabled:opacity-60 transition-colors"
+      )}
+      <FilterField label="Team">
+        <select
+          value={teamId}
+          onChange={(e) => setTeamId(e.target.value)}
+          aria-label="Team"
+          className={`border text-[16px] sm:text-[14px] font-semibold px-3 rounded-md min-h-[44px] max-w-[220px] transition-colors ${
+            teamId === "all" ? "bg-board-2 border-rule-strong text-ink" : "bg-ice border-ice text-board"
+          }`}
         >
-          Reset
-        </button>
-      </div>
-      </ScrollFade>
-    </div>
+          <option value="all">All teams</option>
+          {teams.map((t) => (
+            <option key={t.id} value={t.id}>{t.name}</option>
+          ))}
+        </select>
+      </FilterField>
+      <button
+        type="button"
+        onClick={resetAll}
+        disabled={!hasActiveFilter}
+        className="self-start -ml-3 sm:self-auto sm:ml-auto px-3 text-[14px] font-semibold min-h-[44px] rounded-md text-ice hover:text-ink disabled:text-ink-faint disabled:opacity-60 transition-colors"
+      >
+        Reset
+      </button>
+    </>
   );
 }
 
 function FilterField({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="inline-flex items-center gap-2" role="group" aria-label={label}>
+    <div className="flex flex-col items-start gap-1.5 sm:inline-flex sm:flex-row sm:items-center sm:gap-2" role="group" aria-label={label}>
       <span className="eyebrow">{label}</span>
       {children}
     </div>
@@ -415,7 +465,7 @@ function LeaderTile({ label, leader, stat }: { label: string; leader: Skater | n
           </Link>
           {leader.team && (
             <div className="flex items-start gap-1.5 min-w-0">
-              <span aria-hidden className="swatch mt-1 h-2 w-2 shrink-0 rounded-full" style={{ background: leader.team.color }} />
+              <span aria-hidden className="swatch mt-px h-3.5 w-1 shrink-0 rounded-[1px]" style={{ background: leader.team.color }} />
               <span className="text-[12px] sm:text-[13px] leading-4 text-ink-faint">{leader.team.name}</span>
             </div>
           )}
@@ -461,35 +511,4 @@ function SegmentedFilter<T extends string>({
   );
 }
 
-export type StatsRecapLink = {
-  href: string;
-  seasonName: string;
-  champion: { name: string; color: string } | null;
-  inProgress: boolean;
-};
-
-// Slim link to the season recap, where award winners now live.
-function RecapCard({ recap }: { recap: StatsRecapLink }) {
-  return (
-    <Link
-      href={recap.href}
-      className="panel mt-3 flex items-center gap-3 p-4 hover:bg-board-hover hover:border-rule-strong transition-colors"
-    >
-      <span className="min-w-0 flex-1">
-        <span className="eyebrow block">Season recap</span>
-        <span className="mt-0.5 block text-[15px] font-semibold text-ink">{recap.seasonName}</span>
-        {recap.champion ? (
-          <span className="flex items-center gap-1.5 text-[14px] text-ink-dim">
-            <span aria-hidden className="swatch h-2 w-2 rounded-full" style={{ background: recap.champion.color }} />
-            Champions: {recap.champion.name}
-          </span>
-        ) : (
-          <span className="block text-[14px] text-ink-dim">
-            {recap.inProgress ? "In progress — current leaders" : "Awards, standings and highlights"}
-          </span>
-        )}
-      </span>
-      <span aria-hidden className="text-[18px] text-ink-faint">→</span>
-    </Link>
-  );
-}
+export type StatsRecapLink = { href: string };

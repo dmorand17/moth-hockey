@@ -244,7 +244,7 @@ export function PlayerFilters({
           >
             COLUMNS
             <span
-              className={`text-ink-faint text-[10px] transition-transform duration-150 ${
+              className={`text-ink-faint text-[12px] transition-transform duration-150 ${
                 columnsOpen ? "rotate-180" : ""
               }`}
             >
@@ -306,7 +306,7 @@ export function PlayerFilters({
             <li key={player.id}>
               <details className="group">
                 <summary className="flex items-center gap-2 px-3 py-2 cursor-pointer list-none select-none hover:bg-board-3 transition-colors">
-                  <span className="text-ink-faint text-[10px] transition-transform duration-150 group-open:rotate-90 inline-block shrink-0">
+                  <span className="text-ink-faint text-[12px] transition-transform duration-150 group-open:rotate-90 inline-block shrink-0">
                     ▶
                   </span>
                   <span className="text-ink text-[13px] truncate flex-1 min-w-0">
@@ -319,11 +319,11 @@ export function PlayerFilters({
                         className="h-2.5 w-2.5 rounded-sm shrink-0"
                         style={{ background: player.current_team.color }}
                       />
-                      <span className="text-ink-faint text-[11px] hidden sm:inline">
+                      <span className="text-ink-faint text-[12px] hidden sm:inline">
                         {player.current_team.name}
                       </span>
                       {player.jersey_number != null && (
-                        <span className="font-mono text-[11px] text-ink-faint">
+                        <span className="font-mono text-[12px] text-ink-faint">
                           #{player.jersey_number}
                         </span>
                       )}
@@ -333,11 +333,11 @@ export function PlayerFilters({
                   )}
 
                   {player.account ? (
-                    <span className="chip chip-linked text-[9px] px-1.5 py-0.5 shrink-0">
+                    <span className="chip chip-linked text-[12px] px-1.5 py-0.5 shrink-0">
                       LINKED
                     </span>
                   ) : (
-                    <span className="chip chip-live text-[9px] px-1.5 py-0.5 shrink-0">
+                    <span className="chip chip-live text-[12px] px-1.5 py-0.5 shrink-0">
                       NOT LINKED
                     </span>
                   )}
@@ -370,7 +370,7 @@ export function PlayerFilters({
                         className={`mt-1 w-full ${rowInputCls}`}
                       />
                     </label>
-                    <SubmitButton className="px-2.5 py-1 min-h-8 bg-ice/10 hover:bg-ice/20 border border-ice/40 text-ice font-semibold tracking-[0.1em] text-[11px] rounded transition-colors shrink-0">
+                    <SubmitButton className="px-2.5 py-1 min-h-8 bg-ice/10 hover:bg-ice/20 border border-ice/40 text-ice font-semibold tracking-[0.1em] text-[12px] rounded transition-colors shrink-0">
                       SAVE
                     </SubmitButton>
                   </ActionForm>
@@ -382,7 +382,7 @@ export function PlayerFilters({
                     <span className="eyebrow text-ink-faint">Account</span>
                     {player.account ? (
                       <div className="space-y-2">
-                        <div className="font-mono text-[11px] text-ink-dim truncate">
+                        <div className="font-mono text-[12px] text-ink-dim truncate">
                           {player.account.email}
                         </div>
                         <div className="flex flex-wrap items-center gap-3">
@@ -393,7 +393,7 @@ export function PlayerFilters({
                               value={player.account.user_id}
                             />
                             <input type="hidden" name="player_id" value="" />
-                            <SubmitButton className="px-2.5 py-1 min-h-8 text-goal border border-goal/40 hover:bg-goal/10 font-semibold tracking-[0.1em] text-[11px] rounded transition-colors">
+                            <SubmitButton className="px-2.5 py-1 min-h-8 text-loss border border-loss/40 hover:bg-loss/10 font-semibold tracking-[0.1em] text-[12px] rounded transition-colors">
                               UNLINK
                             </SubmitButton>
                           </ActionForm>
@@ -453,13 +453,13 @@ export function PlayerFilters({
 
                   {/* Per-player action error */}
                   {playerErrors.get(player.id) && (
-                    <p className="text-goal text-[12px]">{playerErrors.get(player.id)}</p>
+                    <p className="text-loss text-[12px]">{playerErrors.get(player.id)}</p>
                   )}
 
                   {/* Danger zone — collapsed by default (rarely used) */}
                   <details className="group/dz border-t border-rule/50 pt-3">
-                    <summary className="flex items-center gap-1.5 cursor-pointer list-none select-none eyebrow text-ink-faint hover:text-goal transition-colors min-h-9">
-                      <span className="text-[10px] transition-transform duration-150 group-open/dz:rotate-90 inline-block">
+                    <summary className="flex items-center gap-1.5 cursor-pointer list-none select-none eyebrow text-ink-faint hover:text-loss transition-colors min-h-9">
+                      <span className="text-[12px] transition-transform duration-150 group-open/dz:rotate-90 inline-block">
                         ▶
                       </span>
                       Danger zone
@@ -473,7 +473,7 @@ export function PlayerFilters({
                         type="button"
                         onClick={() => handleDelete(player)}
                         disabled={actionPending}
-                        className="block px-2.5 py-1 min-h-8 text-goal border border-goal/40 hover:bg-goal/10 font-semibold tracking-[0.1em] text-[11px] rounded transition-colors disabled:opacity-50"
+                        className="block px-2.5 py-1 min-h-8 text-loss border border-loss/40 hover:bg-loss/10 font-semibold tracking-[0.1em] text-[12px] rounded transition-colors disabled:opacity-50"
                       >
                         DELETE PLAYER
                       </button>
@@ -503,7 +503,7 @@ export function PlayerFilters({
                           type="button"
                           onClick={() => handleMerge(player)}
                           disabled={actionPending || !mergeTargets.get(player.id)}
-                          className="px-2.5 py-1 min-h-8 text-goal border border-goal/40 hover:bg-goal/10 font-semibold tracking-[0.1em] text-[11px] rounded transition-colors disabled:opacity-50"
+                          className="px-2.5 py-1 min-h-8 text-loss border border-loss/40 hover:bg-loss/10 font-semibold tracking-[0.1em] text-[12px] rounded transition-colors disabled:opacity-50"
                         >
                           MERGE
                         </button>

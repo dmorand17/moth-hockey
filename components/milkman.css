@@ -1,13 +1,28 @@
-/* "Ask the Milkman" floating voice assistant. Kept out of globals.css. */
+/* The Milkman floating voice assistant. Kept out of globals.css. */
 .milkman-root {
   position: fixed;
   right: 16px;
   bottom: calc(76px + env(safe-area-inset-bottom)); /* clear the mobile bottom nav */
   z-index: 40;
+  transition:
+    transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 200ms ease,
+    visibility 0s;
+}
+/* Scrolling down: the pill drops out of the way (and out of the tab order). */
+.milkman-root[data-away] {
+  transform: translateY(calc(100% + 24px));
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    transform 200ms ease-in,
+    opacity 200ms ease-in,
+    visibility 0s 200ms;
 }
 /* Room under the page (footer included) for the closed pill, so it never sits on the last row. */
 body:not(.chrome-off):has(.milkman-root) {
-  padding-bottom: calc(var(--bottom-nav-h) + 84px);
+  padding-bottom: calc(var(--bottom-nav-h) + 76px);
 }
 @media (min-width: 768px) {
   .milkman-root {
@@ -15,7 +30,7 @@ body:not(.chrome-off):has(.milkman-root) {
     bottom: calc(24px + env(safe-area-inset-bottom));
   }
   body:not(.chrome-off):has(.milkman-root) {
-    padding-bottom: 96px;
+    padding-bottom: 88px;
   }
 }
 /* Open panel: a bottom sheet on phones (and on any screen too short for the card), a card on desktop. */
@@ -83,6 +98,11 @@ body:not(.chrome-off):has(.milkman-root) {
 @media (prefers-reduced-motion: reduce) {
   .milkman-panel {
     animation: none;
+  }
+  /* Fade only; no sliding. */
+  .milkman-root,
+  .milkman-root[data-away] {
+    transform: none;
   }
 }
 /* On the check-in screen, sit above the sticky START GAME button. */

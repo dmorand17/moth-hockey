@@ -102,4 +102,4 @@ def greeting(player_name: str | None) -> str:
     """Spoken once at session start, straight through TTS (no LLM call): one short line, then the
     person leads. The panel in the tab lists what the Milkman can do."""
     first = player_name.split(" ")[0] if player_name else None
-    return f"Hey{f' {first}' if first else ''}, Virtual Milkman here. What can I do for you?"
+    return f"Hey{f' {first}' if first else ''}, the Milkman here. What can I do for you?"

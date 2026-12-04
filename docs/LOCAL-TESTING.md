@@ -142,10 +142,10 @@ connect to LiveKit Cloud. Each needs its own `.env.local` with `LIVEKIT_URL`, `L
 3. Try them:
    - **Scorekeeper:** sign in as admin or scorekeeper, open a game's scoring page (`/score/<gameId>`),
      hold the talk button and say "Goal Blue twelve". The goal appears in the event log.
-   - **Milkman:** sign in as the player, tap **Ask the Milkman** (bottom right), then **Start a conversation**, and ask "When's my next game?" or
+   - **Milkman:** sign in as the player, tap **Milkman** (bottom right, or More → Ask the Milkman), then **Start a conversation**, and ask "When's my next game?" or
      "Mark me out" (then say yes; the IN/OUT toggle changes).
    - **Check-in by voice:** sign in as admin or scorekeeper, open a scheduled game's `/score/<gameId>`, tap
-     **Ask the Milkman** and say "Blue twelve is out" (use a real team and number), "add sub <a league
+     **Milkman** and say "Blue twelve is out" (use a real team and number), "add sub <a league
      player> for <team> at forward", then "that's everyone". The list changes as you speak and nothing
      is saved until you tap **Start game**, which also hangs up the Milkman.
    - **Live lineup:** on the live screen tap **Edit lineup**. Switches save right away. With voice on,

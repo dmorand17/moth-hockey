@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 import { headerVisible } from "@/lib/scroll-header";
+import { signOut } from "@/app/account/actions";
+import { MILKMAN_OPEN_EVENT, MORE_OPEN_EVENT } from "@/components/MilkmanButton";
 
 const MOBILE = "(max-width: 767px)";
 
@@ -101,17 +103,27 @@ const isActive = (pathname: string, href: string, exact?: boolean) =>
   exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 
 // Fixed bottom tab bar for phones (<768px). "More" opens a sheet with the
-// remaining destinations and the same account links the header menu has.
-export function BottomNav({ authLinks }: { authLinks: AuthLink[] }) {
+// remaining destinations, roughly by how often they're used: the Milkman,
+// Scorekeeper, Season recap, Admin, Account, the About pages, then Sign in or out.
+// On phones this sheet replaces the header's account menu.
+export function BottomNav({ authLinks, milkman, signedIn }: { authLinks: AuthLink[]; milkman: boolean; signedIn: boolean }) {
   const pathname = usePathname();
   const dialog = useRef<HTMLDialogElement>(null);
+  const role = (href: string) => authLinks.filter((l) => l.href === href);
+  const roleLinks = authLinks.filter((l) => !["/score", "/account", "/login"].includes(l.href));
   const moreLinks = [
-    { href: "/about", label: "About" },
+    ...role("/score"),
     { href: "/recap", label: "Season recap" },
-    ...authLinks,
+    ...roleLinks,
+    ...role("/account"),
+    { href: "/about/league", label: "About" },
+    { href: "/about/rules", label: "Rules" },
+    { href: "/about/faq", label: "FAQ" },
+    ...role("/login"),
   ];
-  const moreActive = moreLinks.some((l) => isActive(pathname, l.href));
+  const moreActive = moreLinks.some((l) => isActive(pathname, l.href)) || pathname === "/about";
   const close = () => dialog.current?.close();
+  const row = "flex w-full items-center justify-between min-h-[52px] text-[16px] font-semibold";
 
   const item =
     "relative flex flex-col items-center justify-center gap-0.5 h-14 text-[12px] font-semibold transition-colors";
@@ -144,7 +156,10 @@ export function BottomNav({ authLinks }: { authLinks: AuthLink[] }) {
             <button
               type="button"
               aria-haspopup="dialog"
-              onClick={() => dialog.current?.showModal()}
+              onClick={() => {
+                window.dispatchEvent(new Event(MORE_OPEN_EVENT));
+                dialog.current?.showModal();
+              }}
               className={`${item} w-full ${moreActive ? `text-ice ${activeBar}` : "text-ink-dim hover:text-ink"}`}
             >
               {icon(
@@ -172,6 +187,23 @@ export function BottomNav({ authLinks }: { authLinks: AuthLink[] }) {
         <div className="rounded-t-xl border-t border-rule-strong bg-board-2 px-4 pt-2 pb-[calc(16px+env(safe-area-inset-bottom))]">
           <div aria-hidden className="mx-auto mb-2 h-1 w-10 rounded-full bg-rule-strong" />
           <ul className="divide-y divide-rule">
+            {milkman && (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    close();
+                    window.dispatchEvent(new Event(MILKMAN_OPEN_EVENT));
+                  }}
+                  className={`${row} text-ink`}
+                >
+                  Ask the Milkman
+                  <span aria-hidden className="text-ink-faint">
+                    →
+                  </span>
+                </button>
+              </li>
+            )}
             {moreLinks.map((l) => {
               const active = isActive(pathname, l.href);
               return (
@@ -180,9 +212,7 @@ export function BottomNav({ authLinks }: { authLinks: AuthLink[] }) {
                     href={l.href}
                     onClick={close}
                     aria-current={active ? "page" : undefined}
-                    className={`flex items-center justify-between min-h-[52px] text-[16px] font-semibold ${
-                      active ? "text-ice" : "text-ink"
-                    }`}
+                    className={`${row} ${active ? "text-ice" : "text-ink"}`}
                   >
                     {l.label}
                     <span aria-hidden className="text-ink-faint">
@@ -192,6 +222,15 @@ export function BottomNav({ authLinks }: { authLinks: AuthLink[] }) {
                 </li>
               );
             })}
+            {signedIn && (
+              <li>
+                <form action={signOut}>
+                  <button type="submit" className={`${row} text-ink-dim hover:text-ink`}>
+                    Sign out
+                  </button>
+                </form>
+              </li>
+            )}
           </ul>
           <button
             type="button"

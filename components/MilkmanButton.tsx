@@ -1,7 +1,7 @@
 "use client";
 
-// "Ask the Milkman": a floating, voice-only assistant for signed-in users.
-// The pill opens a panel with an intro; "Start a conversation" (or a tapped example)
+// The Milkman: a floating, voice-only assistant for signed-in users.
+// The pill (the app's one floating action) opens a panel with an intro; "Start a conversation" (or a tapped example)
 // starts a short session (mic on, agent greets, turn detection on the agent side).
 // While live, the header shows the agent's bars and the body reads like a chat;
 // there's no text input. The agent ends the session when you say bye, after 30 s
@@ -39,6 +39,7 @@ import {
 import { activeCheckIn } from "@/lib/milkman/checkin-registry";
 import { END_ATTRIBUTE, doneLine, endedMessage, type EndReason } from "@/lib/milkman/ended";
 import { startErrorMessage } from "@/lib/milkman/mic-error";
+import { pillVisible } from "@/lib/scroll-header";
 import { callWarning } from "@/lib/milkman/countdown";
 import { listMyUpcomingGames, preflightBoardPost } from "@/app/milkman-actions";
 import { setAvailability } from "@/app/account/actions";
@@ -47,6 +48,11 @@ import "./milkman.css";
 
 type Status = "idle" | "connecting" | "live" | "error";
 type Clock = () => { startedAt: number; lastActivity: number };
+
+/** Dispatch on window to open the Milkman panel from elsewhere (the phone More sheet). */
+export const MILKMAN_OPEN_EVENT = "moth:milkman-open";
+/** Dispatched when the phone More sheet opens, so the panel steps aside for it. */
+export const MORE_OPEN_EVENT = "moth:more-open";
 
 export function MilkmanButton({
   firstName,
@@ -79,8 +85,8 @@ export function MilkmanButton({
   const [muted, setMuted] = useState(false);
   // A tapped example, said for you once the Milkman has greeted.
   const [firstAsk, setFirstAsk] = useState<string | null>(null);
-  // Scrolled down the page: the pill shrinks to its icon.
-  const [scrolled, setScrolled] = useState(false);
+  // Scrolling down the page hides the pill; scrolling up, the top or the bottom brings it back.
+  const [away, setAway] = useState(false);
   const doneRef = useRef<string[]>([]);
   const router = useRouter();
   const roomRef = useRef<Room | null>(null);
@@ -226,8 +232,24 @@ export function MilkmanButton({
     return () => window.removeEventListener("moth:immersive", onImmersive);
   }, [leave]);
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 120);
-    onScroll();
+    const onOpen = () => setOpen(true);
+    window.addEventListener(MILKMAN_OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(MILKMAN_OPEN_EVENT, onOpen);
+  }, []);
+  // See pillVisible (lib/scroll-header.ts): no coming back on a pause, so the
+  // pill doesn't land on the numbers someone stopped to read.
+  useEffect(() => {
+    let prevY = window.scrollY;
+    let visible = true;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const maxY = document.documentElement.scrollHeight - window.innerHeight;
+      const next = pillVisible(prevY, y, visible, maxY);
+      prevY = y;
+      if (next === visible) return;
+      visible = next;
+      setAway(!next);
+    };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
@@ -239,6 +261,24 @@ export function MilkmanButton({
     if (!live) setEnded(null);
     requestAnimationFrame(() => pillRef.current?.focus());
   };
+  // Out of a call, a tap anywhere outside the panel closes it. During a call it
+  // stays open so the person can use the pages behind it.
+  useEffect(() => {
+    if (!open || live || status === "connecting") return;
+    const onDown = (e: PointerEvent) => {
+      if (panelRef.current?.contains(e.target as Node)) return;
+      setOpen(false);
+      setEnded(null);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [open, live, status]);
+  // The phone More sheet opens over everything: collapse to the pill first.
+  useEffect(() => {
+    const onMore = () => setOpen(false);
+    window.addEventListener(MORE_OPEN_EVENT, onMore);
+    return () => window.removeEventListener(MORE_OPEN_EVENT, onMore);
+  }, []);
   // Focus moves into the panel when it opens. It isn't modal: the Milkman opens
   // pages behind it, and the person can keep using them.
   useEffect(() => {
@@ -259,7 +299,7 @@ export function MilkmanButton({
       }}
       style={{ outline: "none" }}
       data-compact={live && compact ? "" : undefined}
-      className="milkman-panel bg-board-2 border border-rule-strong shadow-2xl flex flex-col"
+      className="milkman-panel bg-board-2 border border-rule-strong flex flex-col"
     >
       <header
         onTouchStart={(e) => (swipeFrom.current = e.touches[0].clientY)}
@@ -275,7 +315,7 @@ export function MilkmanButton({
         </span>
         <div className="min-w-0 flex-1">
           <h2 id={titleId} className="font-semibold text-[16px] leading-tight">
-            Virtual Milkman
+            The Milkman
           </h2>
           <p className="text-[12px] text-ink-dim inline-flex items-center gap-1.5">
             {(live || status === "connecting") && (
@@ -350,7 +390,7 @@ export function MilkmanButton({
             </ul>
           </div>
           {error && (
-            <p role="alert" className="text-[13px] text-goal-glow text-pretty">
+            <p role="alert" className="text-[13px] text-loss text-pretty">
               {error}
             </p>
           )}
@@ -358,7 +398,7 @@ export function MilkmanButton({
             type="button"
             onClick={() => void join()}
             disabled={status === "connecting"}
-            className={`w-full min-h-[52px] inline-flex items-center justify-center gap-2 rounded-lg bg-ice text-board font-semibold text-[14px] tracking-[0.08em] uppercase hover:brightness-110 disabled:opacity-70 ${status === "connecting" ? "motion-safe:animate-pulse" : ""}`}
+            className={`w-full min-h-[52px] inline-flex items-center justify-center gap-2 rounded-md bg-ice text-board font-semibold text-[14px] tracking-[0.08em] uppercase hover:brightness-110 disabled:opacity-70 ${status === "connecting" ? "motion-safe:animate-pulse" : ""}`}
           >
             <MicIcon className="h-5 w-5" />
             {status === "connecting" ? "Connecting…" : ended ? "Start again" : "Start a conversation"}
@@ -367,21 +407,23 @@ export function MilkmanButton({
             <button
               type="button"
               onClick={() => void leave()}
-              className="w-full min-h-[44px] rounded-lg text-ink-dim font-semibold text-[13px] tracking-[0.08em] uppercase hover:text-ink"
+              className="w-full min-h-[44px] rounded-md text-ink-dim font-semibold text-[13px] tracking-[0.08em] uppercase hover:text-ink"
             >
               Cancel
             </button>
           ) : (
             <>
-              <p className="text-[12px] text-ink-faint text-center">Uses your microphone. Or tap one to ask it:</p>
+              <p className="text-[12px] text-ink-faint text-center">Uses your microphone. Or tap a question to start with it:</p>
               <div className="flex flex-wrap gap-2">
                 {tappable.map((item) => (
                   <button
                     key={item.example}
                     type="button"
                     onClick={() => void join(item.example)}
-                    className="min-h-[44px] px-3.5 rounded-lg border border-ice/40 text-ice text-[13px] hover:border-ice"
+                    aria-label={`Start with this question: ${item.example}`}
+                    className="min-h-[44px] pl-3 pr-3.5 inline-flex items-center gap-1.5 rounded-md border border-ice/40 text-ice text-[13px] hover:border-ice"
                   >
+                    <MicIcon className="h-4 w-4 shrink-0" />
                     “{item.example}”
                   </button>
                 ))}
@@ -396,11 +438,12 @@ export function MilkmanButton({
     </section>
   );
 
-  // The pill: a pending yes takes over (gold), then a live call; scrolled down the page it's just the carton.
+  // The pill: a pending yes takes over (gold), then a live call. It steps aside while
+  // the page scrolls down, but never during a call.
   const confirming = Boolean(pendingLabel && live);
-  const iconOnly = scrolled && !live;
+  const hidden = away && !live && status !== "connecting";
   const content = (
-    <div className={`milkman-root ${open ? "milkman-open" : ""}`}>
+    <div className={`milkman-root ${open ? "milkman-open" : ""}`} data-away={!open && hidden ? "" : undefined}>
       {open ? (
         panel
       ) : (
@@ -409,24 +452,23 @@ export function MilkmanButton({
           type="button"
           onClick={() => setOpen(true)}
           aria-expanded={false}
-          aria-label={iconOnly ? "Ask the Milkman" : undefined}
-          className={`inline-flex items-center justify-center gap-2 h-14 font-semibold text-[13px] tracking-[0.08em] border bg-board-3 rounded-full shadow-lg ${
-            iconOnly ? "w-14" : "pl-4 pr-5"
-          } ${confirming ? "text-gold border-gold/60 hover:border-gold" : "text-ice border-ice/40 hover:border-ice"}`}
+          className={`inline-flex items-center justify-center gap-2 h-12 pl-3.5 pr-4 rounded-full ring-2 ring-board font-bold text-[15px] text-board hover:brightness-110 ${
+            confirming ? "bg-gold" : "bg-ice"
+          }`}
         >
-          <CartonIcon className="h-7 w-7" />
+          <CartonIcon className="h-6 w-6" />
           {confirming ? (
             <>
-              <span className="h-2 w-2 rounded-full bg-gold motion-safe:animate-pulse" aria-hidden />
-              CONFIRM?
+              <span className="h-2 w-2 rounded-full bg-board motion-safe:animate-pulse" aria-hidden />
+              Confirm?
             </>
           ) : live ? (
             <>
-              <span className="h-2 w-2 rounded-full bg-ice motion-safe:animate-pulse" aria-hidden />
-              ON THE LINE
+              <span className="h-2 w-2 rounded-full bg-board motion-safe:animate-pulse" aria-hidden />
+              On the line
             </>
-          ) : iconOnly ? null : (
-            "ASK THE MILKMAN"
+          ) : (
+            "Milkman"
           )}
         </button>
       )}
@@ -469,8 +511,8 @@ function MicOffIcon({ className }: { className?: string }) {
   );
 }
 
-/** Milk carton, three-quarter view: top fin, gable roof, front and side panels, a drop on the front. */
-function CartonIcon({ className }: { className?: string }) {
+/** Milk carton, three-quarter view: top fin, gable roof, front and side panels, a drop on the front. The Milkman's one icon. */
+export function CartonIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={className}>
       <path d="M9 2h6v2H9z" />
@@ -507,7 +549,7 @@ function StepsLine({ steps }: { steps: LogEntry[] }) {
           </span>
           <span>
             {steps.length} {steps.length === 1 ? "step" : "steps"}
-            {failed > 0 && <span className="text-goal-glow"> · {failed} failed</span>}
+            {failed > 0 && <span className="text-loss"> · {failed} failed</span>}
           </span>
         </summary>
         <ol className="mt-1 mb-1 ml-[5px] pl-3 border-l border-rule space-y-1">
@@ -520,7 +562,7 @@ function StepsLine({ steps }: { steps: LogEntry[] }) {
   );
 }
 
-const stepDot = (s: LogEntry) => (s.error ? "bg-goal" : s.kind === "tool" ? "bg-gold" : "bg-ice");
+const stepDot = (s: LogEntry) => (s.error ? "bg-loss" : s.kind === "tool" ? "bg-gold" : "bg-ice");
 
 function StepRow({ step }: { step: LogEntry }) {
   const [whole, setWhole] = useState(false);
@@ -538,7 +580,7 @@ function StepRow({ step }: { step: LogEntry }) {
           <span className="sr-only">{step.kind === "tool" ? "Agent tool" : "Tab request"}: </span>
           <span className="font-mono text-ink-dim break-words">{step.text.replace(/^milkman\./, "")}</span>
           {result && (
-            <span className={`block break-words ${whole ? "" : "line-clamp-2"} ${step.error ? "text-goal-glow" : "text-ink-faint"}`}>{result}</span>
+            <span className={`block break-words ${whole ? "" : "line-clamp-2"} ${step.error ? "text-loss" : "text-ink-faint"}`}>{result}</span>
           )}
         </span>
       </button>
@@ -589,7 +631,7 @@ function PendingConfirm({ pending, answer }: { pending: string; answer: (text: s
           type="button"
           disabled={sent}
           onClick={() => tap("Yes.")}
-          className="min-h-[48px] rounded-lg bg-ice text-board font-semibold text-[13px] tracking-[0.08em] uppercase disabled:opacity-60"
+          className="min-h-[48px] rounded-md bg-ice text-board font-semibold text-[13px] tracking-[0.08em] uppercase disabled:opacity-60"
         >
           Yes, do it
         </button>
@@ -597,7 +639,7 @@ function PendingConfirm({ pending, answer }: { pending: string; answer: (text: s
           type="button"
           disabled={sent}
           onClick={() => tap("Cancel that.")}
-          className="min-h-[48px] rounded-lg border border-rule-strong text-ink font-semibold text-[13px] tracking-[0.08em] uppercase disabled:opacity-60"
+          className="min-h-[48px] rounded-md border border-rule-strong text-ink font-semibold text-[13px] tracking-[0.08em] uppercase disabled:opacity-60"
         >
           Cancel
         </button>
@@ -686,7 +728,7 @@ function MilkmanLive({
                 <span className="sr-only">You: </span>
                 {e.text}
               </span>
-              {e.id === lastYou && <span className="text-[11px] text-ink-faint">What the Milkman heard. Wrong? Just say it again.</span>}
+              {e.id === lastYou && <span className="text-[12px] text-ink-faint">What the Milkman heard. Wrong? Just say it again.</span>}
             </li>
           ) : e.kind === "milkman" ? (
             <li key={e.id} className="text-[13px] text-ink leading-relaxed">
@@ -707,7 +749,7 @@ function MilkmanLive({
         {pending && <PendingConfirm key={pending} pending={pending} answer={answer} />}
         <StartAudio
           label="Tap to hear the Milkman"
-          className="w-full min-h-[44px] font-semibold text-[13px] tracking-[0.08em] uppercase border bg-board-3 text-ice border-ice/40 rounded-lg"
+          className="w-full min-h-[44px] font-semibold text-[13px] tracking-[0.08em] uppercase border bg-board-3 text-ice border-ice/40 rounded-md"
         />
         <div className={`grid grid-cols-[48px_1fr] gap-2 ${pending ? "pt-3 border-t border-rule" : ""}`}>
           <button
@@ -715,14 +757,14 @@ function MilkmanLive({
             onClick={onMute}
             aria-pressed={muted}
             aria-label={muted ? "Unmute your microphone" : "Mute your microphone"}
-            className={`grid place-items-center h-12 w-12 rounded-lg border ${muted ? "border-gold/60 bg-gold/10 text-gold" : "border-rule-strong text-ink-dim hover:text-ink"}`}
+            className={`grid place-items-center h-12 w-12 rounded-md border ${muted ? "border-gold/60 bg-gold/10 text-gold" : "border-rule-strong text-ink-dim hover:text-ink"}`}
           >
             {muted ? <MicOffIcon className="h-5 w-5" /> : <MicIcon className="h-5 w-5" />}
           </button>
           <button
             type="button"
             onClick={onLeave}
-            className="min-h-[48px] inline-flex items-center justify-center gap-2 rounded-lg bg-goal/15 text-goal-glow font-semibold text-[13px] tracking-[0.08em] uppercase hover:bg-goal/25"
+            className="min-h-[48px] inline-flex items-center justify-center gap-2 rounded-md bg-loss/15 text-loss font-semibold text-[13px] tracking-[0.08em] uppercase hover:bg-loss/25"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="h-4 w-4">
               <path d="M10.7 13.3a13 13 0 0 1-2.6-3.7L10 8l-2-5H4a2 2 0 0 0-2 2 17 17 0 0 0 4.6 10.4M3 21L21 3M13.5 16.1c1 .6 2 1.1 3.1 1.4L18 16l5 2v4a2 2 0 0 1-2 2 17 17 0 0 1-6.1-1.4" />

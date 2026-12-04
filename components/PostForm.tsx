@@ -7,9 +7,9 @@ import { createPost } from "@/app/post-actions";
 import { BODY_MAX } from "@/lib/board";
 
 const pill =
-  "min-h-11 px-4 rounded-full text-[14px] font-semibold border border-rule-strong text-ink-dim hover:text-ink hover:bg-board-3 transition-colors disabled:opacity-50";
+  "min-h-11 px-4 rounded-md text-[14px] font-semibold border border-rule-strong text-ink-dim hover:text-ink hover:bg-board-3 transition-colors disabled:opacity-50";
 const postPill =
-  "min-h-11 px-5 rounded-full text-[14px] font-bold bg-ice text-board hover:brightness-110 transition disabled:opacity-40 disabled:hover:brightness-100";
+  "min-h-11 px-5 rounded-md text-[14px] font-bold bg-ice text-board hover:brightness-110 transition disabled:opacity-40 disabled:hover:brightness-100";
 
 // Show the remaining-characters count only once it matters (X-style).
 const COUNT_FROM = BODY_MAX - 200;
@@ -63,7 +63,7 @@ export function PostForm({
         <span className="text-[12px] text-ink-faint hidden sm:inline">Markdown ok · ⌘↵ to post</span>
         <span className="ml-auto flex items-center gap-2">
           {length >= COUNT_FROM && (
-            <span className={`text-[12px] tnum ${over ? "text-goal font-bold" : "text-ink-faint"}`}>
+            <span className={`text-[12px] tnum ${over ? "text-loss font-bold" : "text-ink-faint"}`}>
               {BODY_MAX - length}
             </span>
           )}

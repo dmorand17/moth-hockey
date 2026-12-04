@@ -179,30 +179,6 @@ function StatTable<T extends Row>({
 
   return (
     <div ref={top} style={{ scrollMarginTop: "calc(var(--header-h) + 12px)" }}>
-      {/* Mobile sort chips */}
-      <div className="sm:hidden mb-3 flex items-center gap-2 overflow-x-auto pb-1" role="group" aria-label={`Sort ${noun}`}>
-        <span className="eyebrow shrink-0">Sort</span>
-        {cols
-          .filter((c) => !c.secondary || moreCols)
-          .map((c) => {
-            const active = sortKey === c.key;
-            return (
-              <button
-                key={c.key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => sortBy(c.key, c.defaultDir)}
-                className={`shrink-0 inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-3 rounded-full border text-[14px] font-semibold transition-colors ${
-                  active ? "bg-ice text-board border-ice" : "border-rule-strong text-ink-dim hover:text-ink"
-                }`}
-              >
-                {c.label}
-                {active && <span aria-label={dir === "desc" ? "descending" : "ascending"}>{dir === "desc" ? "↓" : "↑"}</span>}
-              </button>
-            );
-          })}
-      </div>
-
       <DataTable caption={`${caption}. Column headers sort the table.`} scroll={moreCols} dense={false}>
           <thead>
             <tr>

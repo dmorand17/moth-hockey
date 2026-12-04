@@ -138,7 +138,7 @@ export function BoxScore({ box, home, away }: { box: { home: TeamBox; away: Team
                 active ? "bg-ice text-board" : "text-ink-dim hover:text-ink hover:bg-board-3"
               } ${i > 0 ? "border-l border-rule-strong" : ""}`}
             >
-              <span aria-hidden className="swatch h-2.5 w-2.5 rounded-full" style={{ background: t.color }} />
+              <span aria-hidden className="swatch w-1 h-4 shrink-0 rounded-[1px]" style={{ background: t.color }} />
               {t.name}
             </button>
           );

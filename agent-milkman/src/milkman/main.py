@@ -1,0 +1,142 @@
+"""The Milkman: a short, read-only voice Q&A session for signed-in MOTH members.
+
+Flow: the app's token route (signed-in users only) dispatches this agent by
+name into a fresh room `milkman-<uuid>` with metadata carrying the user's id,
+linked player id and a signed tool pass. The agent greets, then listens with
+speech-to-text turn detection and answers using read-only tools that call the
+app's /api/milkman/tools routes. It leaves after IDLE seconds of quiet or MAX
+seconds in total, so a forgotten tab can't run up minutes.
+Docs: https://docs.livekit.io/agents/server/agent-dispatch/
+      https://docs.livekit.io/agents/logic/turns/
+"""
+
+import asyncio
+import logging
+import time
+
+from livekit import rtc
+from livekit.agents import (
+    AgentServer,
+    AgentSession,
+    AgentStateChangedEvent,
+    JobContext,
+    UserStateChangedEvent,
+    cli,
+    inference,
+    room_io,
+)
+
+from .config import load_config
+from .instructions import build_instructions, greeting
+from .metadata import parse_metadata
+from .tools import MilkmanAgent, call_tool
+from .usage import report_session_usage
+
+logger = logging.getLogger("milkman")
+config = load_config()
+
+# Time for the farewell to play before the agent leaves.
+FAREWELL_GRACE_SECONDS = 2.5
+
+server = AgentServer()
+
+
+@server.rtc_session(agent_name=config.agent_name)
+async def entrypoint(ctx: JobContext) -> None:
+    meta = parse_metadata(ctx.job.metadata)
+    if not meta:
+        # Only the app's token route can dispatch us with valid metadata.
+        logger.warning("missing or invalid dispatch metadata; leaving")
+        ctx.shutdown("invalid metadata")
+        return
+
+    await ctx.connect()
+    participant = await ctx.wait_for_participant()
+
+    session = AgentSession(
+        stt=inference.STT(model=config.stt_model, language=config.stt_language),
+        llm=inference.LLM(model=config.llm_model),
+        tts=inference.TTS(model=config.tts_model, voice=config.tts_voice),
+        turn_handling={"turn_detection": "stt"},
+        # The LLM may add delivery tags (emotion, pacing) that the TTS renders;
+        # they are stripped from transcripts.
+        expressive=True,
+    )
+
+    # Report this session's usage to the app's cost tracker (docs/COSTS.md).
+    started_at = time.monotonic()
+
+    async def report_usage() -> None:
+        if not config.usage_ingest_url or not config.usage_ingest_token:
+            return
+        res = await report_session_usage(
+            url=config.usage_ingest_url,
+            token=config.usage_ingest_token,
+            source="milkman",
+            session_id=f"{ctx.room.name}:{ctx.job.id}",
+            game_id=None,
+            user_id=meta.user_id,
+            session_seconds=time.monotonic() - started_at,
+            model_usage=session.usage.model_usage,
+        )
+        if not res.ok:
+            logger.warning("usage report failed: %s", res)
+
+    ctx.add_shutdown_callback(report_usage)
+
+    async def call(tool: str, args: dict) -> str:
+        return await call_tool(meta, tool, args, config.tool_timeout)
+
+    await session.start(
+        agent=MilkmanAgent(instructions=build_instructions(meta.player_name), call=call),
+        room=ctx.room,
+        room_options=room_io.RoomOptions(participant_identity=participant.identity),
+    )
+
+    # Cost controls: idle timeout (reset by anyone talking) and a hard cap.
+    loop = asyncio.get_running_loop()
+    idle: asyncio.TimerHandle | None = None
+    ended = False
+
+    def end(why: str, farewell: str | None) -> None:
+        nonlocal ended
+        if ended:
+            return
+        ended = True
+        if idle:
+            idle.cancel()
+        cap.cancel()
+        if farewell:
+            session.say(farewell, allow_interruptions=False)
+        loop.call_later(FAREWELL_GRACE_SECONDS if farewell else 0, ctx.shutdown, why)
+
+    def bump() -> None:
+        nonlocal idle
+        if idle:
+            idle.cancel()
+        idle = loop.call_later(config.idle_seconds, end, "idle", "Okay, catch you later.")
+
+    cap = loop.call_later(config.max_seconds, end, "max duration", "That's my time. Tap me again anytime.")
+
+    @session.on("user_state_changed")
+    def on_user_state(ev: UserStateChangedEvent) -> None:
+        if ev.new_state == "speaking":
+            bump()
+
+    @session.on("agent_state_changed")
+    def on_agent_state(ev: AgentStateChangedEvent) -> None:
+        if ev.new_state in ("speaking", "thinking"):
+            bump()
+
+    @ctx.room.on("participant_disconnected")
+    def on_left(p: rtc.RemoteParticipant) -> None:
+        if p.identity == participant.identity:
+            end("user left", None)
+
+    bump()
+    # Static greeting through TTS only: no LLM call.
+    session.say(greeting(meta.player_name))
+
+
+if __name__ == "__main__":
+    cli.run_app(server)

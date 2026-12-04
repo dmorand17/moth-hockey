@@ -48,7 +48,7 @@ uv run ruff check && uv run pytest         # unit tests (no network)
 uv run pytest -m llm                       # turn tests against LiveKit Inference (needs .env.local)
 ```
 
-The same commands are `just agent-install`, `just agent-dev` and `just agent-test` from the repo root.
+The same commands are `just install-scorekeeper`, `just dev-scorekeeper` and `just test-scorekeeper` from the repo root.
 
 Run the app with `NEXT_PUBLIC_VOICE_SCOREKEEPER=1` and the same LiveKit project vars, start a game,
 and tap **Start** under **Use your voice**.

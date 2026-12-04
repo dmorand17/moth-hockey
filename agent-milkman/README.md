@@ -1,13 +1,13 @@
 # The Milkman agent
 
-Read-only voice Q&A agent for the MOTH site, built with
+Voice agent for the MOTH site (league Q&A, plus mark-out and board posts via the open tab), built with
 [LiveKit Agents for Python](https://docs.livekit.io/agents/) (uv project, Python 3.13). Separate project, outside the
 Next.js build. Full design, cost controls and deploy steps: [`docs/MILKMAN.md`](../docs/MILKMAN.md).
 
 The app's `/api/milkman/token` route (signed-in users only) dispatches this agent by name (`milkman`)
 into a fresh room. The agent greets, listens with speech-to-text turn detection, and answers with tools
 (`src/milkman/tools.py`) that call the app's read-only `/api/milkman/tools/<name>` routes with a signed pass from
-the dispatch metadata. It has no database key and no app secrets. It leaves after 60 s idle or 4 min total.
+the dispatch metadata. It has no database key and no app secrets. It leaves when you say bye (`end_session`), after 30 s idle, or after 3 min total. It can also ask the person's open tab, over LiveKit RPC (`src/milkman/rpc.py`), to open a page or to prepare a write (mark out, post to the board) that the tab runs as the signed-in user after a spoken yes heard by speech-to-text (`ConfirmGate`). It never writes itself.
 
 ## Configuration
 
@@ -18,10 +18,11 @@ the dispatch metadata. It has no database key and no app secrets. It leaves afte
 | `MILKMAN_STT_MODEL` / `MILKMAN_STT_LANGUAGE` | `deepgram/nova-3` / `en` | LiveKit Inference model string. |
 | `MILKMAN_LLM_MODEL` | `openai/gpt-4.1-mini` | |
 | `MILKMAN_TTS_MODEL` / `MILKMAN_TTS_VOICE` | `fishaudio/s2.1-pro` / `536d3a5e000945adb7038665781a4aca` | Fish Audio on LiveKit Inference, with expressive mode on. |
-| `MILKMAN_IDLE_SECONDS` | `60` | Leave after this long with nobody talking. |
-| `MILKMAN_MAX_SECONDS` | `240` | Hard cap per session. |
+| `MILKMAN_IDLE_SECONDS` | `30` | Leave after this long with nobody talking. |
+| `MILKMAN_MAX_SECONDS` | `180` | Hard cap per session. |
 | `MILKMAN_TOOL_TIMEOUT_MS` | `8000` | Timeout for each data-route call. |
 | `USAGE_INGEST_URL` / `USAGE_INGEST_TOKEN` | | Cost tracker ([`docs/COSTS.md`](../docs/COSTS.md)). Usage is reported only when both are set. |
+| `MILKMAN_PERSONA_NAME` | `Junior Milkman` | What the assistant calls itself in the greeting and prompt. Ideas: Half & Half, Milk Duds, Skim, Cream of the Crop. |
 
 ## Local development
 
@@ -36,6 +37,9 @@ uv run ruff check && uv run pytest         # unit tests (no network)
 uv run pytest -m llm                       # turn tests against LiveKit Inference
 ```
 
+The same commands are `just install-milkman`, `just dev-milkman` and `just test-milkman` from the repo root, and
+`just dev` runs the app; set `NEXT_PUBLIC_MILKMAN=1` in its `.env.local` to show the button.
+
 ## Deploy to LiveKit Cloud
 
 ```bash
@@ -45,6 +49,8 @@ lk agent deploy                      # later production changes (manual)
 lk agent deploy --deployment staging # staging copy (also run by CI)
 lk agent logs
 ```
+
+`just deploy-milkman` (production, asks first), `just status-milkman` and `just logs-milkman` wrap these.
 
 Commit the `livekit.toml` that `lk agent create` writes (the GitHub Action needs the agent id, or
 you can set the optional `LIVEKIT_MILKMAN_AGENT_ID` repo secret). Full design and env vars:

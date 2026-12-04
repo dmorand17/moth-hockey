@@ -64,7 +64,18 @@ def test_tool_names_match_the_apps_tool_names():
     names = sorted(re.findall(r'"([a-z_]+)"', block))
     assert sorted(TOOL_DEFS) == names
     agent = MilkmanAgent(instructions="", call=None)
-    assert sorted(t.info.name for t in agent.tools) == names
+    # The lookups match the app's read-only tools; the rest act through the browser tab (rpc.py).
+    assert sorted(t.info.name for t in agent.tools) == sorted(
+        [
+            *names,
+            "show_page",
+            "mark_availability",
+            "post_to_board",
+            "confirm_action",
+            "cancel_action",
+            "end_session",
+        ]
+    )
 
 
 def test_schemas_keep_the_typescript_limits():
@@ -86,3 +97,19 @@ async def test_tools_drop_unsaid_args():
     agent = MilkmanAgent(instructions="", call=call)
     assert await agent.next_game(SimpleNamespace(), team="Giants", player=None) == "ok"
     assert calls == [("next_game", {"team": "Giants"})]
+
+
+async def test_end_session_says_goodbye_once_and_skips_an_llm_reply():
+    ends = []
+    agent = MilkmanAgent(
+        instructions="", call=None, on_end=lambda why, farewell: ends.append((why, farewell))
+    )
+    result = await agent.end_session(SimpleNamespace())
+    assert ends == [("user said goodbye", "Catch you later.")]
+    # The farewell is spoken by on_end; the LLM must not add a second reply.
+    assert result.reply_required is False
+
+
+async def test_end_session_without_a_handler_is_harmless():
+    agent = MilkmanAgent(instructions="", call=None)
+    assert (await agent.end_session(SimpleNamespace())).reply_required is False

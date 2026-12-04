@@ -1,11 +1,13 @@
-"""The Milkman: a short, read-only voice Q&A session for signed-in MOTH members.
+"""The Milkman: a short voice session for signed-in MOTH members: league Q&A, opening pages,
+and (with a spoken yes) marking out and posting, via RPC into their open tab.
 
 Flow: the app's token route (signed-in users only) dispatches this agent by
 name into a fresh room `milkman-<uuid>` with metadata carrying the user's id,
 linked player id and a signed tool pass. The agent greets, then listens with
 speech-to-text turn detection and answers using read-only tools that call the
-app's /api/milkman/tools routes. It leaves after IDLE seconds of quiet or MAX
-seconds in total, so a forgotten tab can't run up minutes.
+app's /api/milkman/tools routes, plus tools that ask the person's open tab to navigate
+or to run their own actions after confirmation (rpc.py). It leaves after IDLE seconds of quiet or MAX
+seconds in total, so a forgotten tab can't run up minutes, and when the person says bye (end_session).
 Docs: https://docs.livekit.io/agents/server/agent-dispatch/
       https://docs.livekit.io/agents/logic/turns/
 """
@@ -22,6 +24,7 @@ from livekit.agents import (
     AgentStateChangedEvent,
     CloseEvent,
     JobContext,
+    UserInputTranscribedEvent,
     UserStateChangedEvent,
     cli,
     inference,
@@ -31,6 +34,8 @@ from livekit.agents import (
 from .config import load_config
 from .instructions import build_instructions, greeting
 from .metadata import parse_metadata
+from .models import resolve_models
+from .rpc import ConfirmGate, make_browser_call
 from .tools import MilkmanAgent, call_tool
 from .usage import report_session_usage
 
@@ -78,10 +83,11 @@ async def entrypoint(ctx: JobContext) -> None:
     await ctx.connect()
     participant = await ctx.wait_for_participant()
 
+    models = resolve_models(meta.models, config)
     session = AgentSession(
-        stt=inference.STT(model=config.stt_model, language=config.stt_language),
-        llm=inference.LLM(model=config.llm_model),
-        tts=inference.TTS(model=config.tts_model, voice=config.tts_voice),
+        stt=inference.STT(model=models.stt, language=models.stt_language),
+        llm=inference.LLM(model=models.llm),
+        tts=inference.TTS(model=models.tts, voice=models.tts_voice),
         turn_handling={"turn_detection": "stt"},
         # The LLM may add delivery tags (emotion, pacing) that the TTS renders;
         # they are stripped from transcripts.
@@ -112,8 +118,24 @@ async def entrypoint(ctx: JobContext) -> None:
     async def call(tool: str, args: dict) -> str:
         return await call_tool(meta, tool, args, config.tool_timeout)
 
+    # Writes go through the person's own browser tab, and only after a spoken yes
+    # that this gate heard from speech-to-text (see rpc.py).
+    gate = ConfirmGate()
+
+    @session.on("user_input_transcribed")
+    def on_transcript(ev: UserInputTranscribedEvent) -> None:
+        if ev.is_final:
+            gate.on_user_transcript(ev.transcript)
+
     await session.start(
-        agent=MilkmanAgent(instructions=build_instructions(meta.player_name), call=call),
+        agent=MilkmanAgent(
+            instructions=build_instructions(meta.player_name, persona=config.persona_name),
+            call=call,
+            browser=make_browser_call(ctx.room.local_participant, participant.identity),
+            gate=gate,
+            # Bound below once the timers exist; the tool only runs after the session starts.
+            on_end=lambda why, farewell: end(why, farewell),
+        ),
         room=ctx.room,
         room_options=room_io.RoomOptions(participant_identity=participant.identity),
     )
@@ -159,8 +181,10 @@ async def entrypoint(ctx: JobContext) -> None:
             end("user left", None)
 
     bump()
-    # Static greeting through TTS only: no LLM call.
-    session.say(greeting(meta.player_name))
+    # Static greeting through TTS only: no LLM call. It is the same agent speech that
+    # already bumps the idle clock above, so the idle window starts fresh when it
+    # plays; the hard cap runs from session start regardless.
+    session.say(greeting(meta.player_name, config.persona_name))
 
 
 if __name__ == "__main__":

@@ -375,7 +375,7 @@
       },
       {
         "name": "The One Floating Action",
-        "body": "The Milkman pill is the only floating control and the only fully round button: solid Rink Ice, Board Black text, 48px, a 2px Board Black ring instead of a shadow. It hides while the page scrolls down and returns on scroll up or stop, never during a call.",
+        "body": "The Milkman pill is the only floating control and the only fully round button: solid Rink Ice, Board Black text, 48px, a 2px Board Black ring instead of a shadow. It hides while the page scrolls down and returns on scroll up or at the top or bottom of the page, never during a call.",
         "section": "components"
       },
       {

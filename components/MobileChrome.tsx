@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 import { headerVisible } from "@/lib/scroll-header";
 import { signOut } from "@/app/account/actions";
-import { MILKMAN_OPEN_EVENT } from "@/components/MilkmanButton";
+import { MILKMAN_OPEN_EVENT, MORE_OPEN_EVENT } from "@/components/MilkmanButton";
 
 const MOBILE = "(max-width: 767px)";
 
@@ -156,7 +156,10 @@ export function BottomNav({ authLinks, milkman, signedIn }: { authLinks: AuthLin
             <button
               type="button"
               aria-haspopup="dialog"
-              onClick={() => dialog.current?.showModal()}
+              onClick={() => {
+                window.dispatchEvent(new Event(MORE_OPEN_EVENT));
+                dialog.current?.showModal();
+              }}
               className={`${item} w-full ${moreActive ? `text-ice ${activeBar}` : "text-ink-dim hover:text-ink"}`}
             >
               {icon(

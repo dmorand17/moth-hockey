@@ -184,8 +184,10 @@ plain text), then a reminder of what to say, any pending yes, and a **mute** but
 - **After the Milkman opens a page** the call shrinks to its last few lines so the page shows; a header button
   switches between that and the whole conversation (`data-compact` in `milkman.css`).
 - **Collapsed**, the pill says ON THE LINE, or CONFIRM? in gold while a yes is waiting. The closed pill
-  slides away while you scroll down and comes back when you scroll up or stop, so it doesn't sit on the page; the page
+  slides away while you scroll down and comes back when you scroll up or reach the top or bottom of the page, so it doesn't sit on the page; the page
   bottom also has room for it so it never covers the last row.
+- **Closing:** out of a call, tapping anywhere outside the panel closes it. During a call it stays open so you
+  can use the pages behind it. Opening the phone More sheet collapses it to the pill.
 - **On a phone** the panel is a bottom sheet you can swipe down from its header. A phone on its side gets the
   sheet too (the card needs at least 600px of height).
 

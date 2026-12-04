@@ -83,17 +83,17 @@ dev-voice:
 # Install the voice agent's dependencies
 [working-directory: 'agent']
 agent-install:
-    pnpm install
+    uv sync
 
 # Run the voice agent locally, waiting for dispatches (needs agent/.env.local)
 [working-directory: 'agent']
 agent-dev:
-    pnpm dev
+    uv run python -m moth_agent.main dev
 
-# Typecheck and test the voice agent
+# Lint and test the voice agent
 [working-directory: 'agent']
 agent-test:
-    pnpm typecheck && pnpm test
+    uv run ruff check && uv run ruff format --check && uv run pytest
 
 # Deploy the voice agent to LiveKit Cloud (production; disconnects active sessions)
 [confirm('Deploy the voice agent to production?')]

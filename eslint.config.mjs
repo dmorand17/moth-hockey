@@ -20,7 +20,7 @@ const eslintConfig = defineConfig([
     "agent-milkman/**",
     // Local git worktrees: other checkouts of this repo, linted from their own root.
     ".worktrees/**",
-    // The voice agent is its own package with its own tsconfig (agent/).
+    // The voice agent is its own Python project (agent/).
     "agent/**",
   ]),
 ]);

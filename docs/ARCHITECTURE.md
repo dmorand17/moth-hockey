@@ -62,7 +62,7 @@ lib/
 proxy.ts              Next 16 middleware (refreshes the auth cookie per request)
 scripts/              dev-lan.sh, supabase-push.sh, reset-staging.sh, local/ seed helpers
 vercel.json           Vercel cron schedule (daily /api/cron/write-ups)
-agent/                voice scorekeeper agent (LiveKit Agents, Node.js), its own package + Dockerfile;
+agent/                voice scorekeeper agent (LiveKit Agents, Python/uv), its own project + Dockerfile;
                       deployed to LiveKit Cloud, not Vercel
 supabase/             migrations/, seed.sql, config.toml (local stack), templates/ (auth
                       emails), reset-staging.sql, seed-spring-2025.sql

@@ -23,6 +23,7 @@ from livekit.agents import (
     AgentSession,
     AgentStateChangedEvent,
     CloseEvent,
+    FunctionToolsExecutedEvent,
     JobContext,
     UserInputTranscribedEvent,
     UserStateChangedEvent,
@@ -32,6 +33,7 @@ from livekit.agents import (
 )
 
 from .config import load_config
+from .debuglog import LOG_TOPIC, tool_log_message
 from .instructions import build_instructions, greeting
 from .metadata import parse_metadata
 from .models import resolve_models
@@ -126,6 +128,20 @@ async def entrypoint(ctx: JobContext) -> None:
     def on_transcript(ev: UserInputTranscribedEvent) -> None:
         if ev.is_final:
             gate.on_user_transcript(ev.transcript)
+
+    # The session log in the tab (admins see it): what each tool was called with and returned.
+    log_sends: set[asyncio.Task] = set()
+
+    @session.on("function_tools_executed")
+    def on_tools(ev: FunctionToolsExecutedEvent) -> None:
+        msg = tool_log_message([(c.name, c.arguments, o.output, o.is_error) for c, o in ev.zipped()])
+        task = asyncio.create_task(
+            ctx.room.local_participant.send_text(
+                msg, topic=LOG_TOPIC, destination_identities=[participant.identity]
+            )
+        )
+        log_sends.add(task)
+        task.add_done_callback(log_sends.discard)
 
     await session.start(
         agent=MilkmanAgent(

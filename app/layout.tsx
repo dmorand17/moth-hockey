@@ -215,6 +215,7 @@ export default async function RootLayout({
           <MilkmanButton
             firstName={linkedPlayer?.first_name ?? null}
             canScore={session?.role === "admin" || session?.role === "scorekeeper"}
+            showLog={session?.role === "admin" || process.env.NODE_ENV === "development"}
           />
         )}
         {/* Bottom, above the nav: at the top a toast covers the live scoreboard

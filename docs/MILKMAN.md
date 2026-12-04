@@ -130,6 +130,17 @@ runs from session start regardless.
   Answers are 1 to 2 sentences, so TTS usage stays small. Typical session: well under 2 minutes of agent time.
 
 
+## Session log
+
+Admins (and everyone in local dev) get a **Session log** under the live panel: both sides' words as the
+transcripts arrive, every tool the agent ran with its arguments and result, and every request the agent made to
+the tab with its reply, in time order. After the session ends it stays as **Last session log** until the next
+Start. The tab sees transcripts and its own requests directly. Lookups run in the agent, so after each batch of
+tool calls the agent sends a summary to the person's tab on the `milkman.log` text stream topic
+(`agent-milkman/src/milkman/debuglog.py`, outputs cut to 400 characters). The tab builds the log in
+`lib/milkman/log.ts`. Nothing is stored: closing the tab loses it. Voices to try are in
+[MILKMAN-VOICES.md](./MILKMAN-VOICES.md).
+
 ## Model settings
 
 Admins pick the Milkman's STT, STT language, LLM, TTS and TTS voice on **`/admin/ai`** (also in the

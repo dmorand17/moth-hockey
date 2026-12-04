@@ -16,11 +16,14 @@ import {
   RoomAudioRenderer,
   RoomContext,
   StartAudio,
+  useRoomContext,
+  useTranscriptions,
   useVoiceAssistant,
 } from "@livekit/components-react";
 import { MILKMAN_IDLE_MS, MILKMAN_MAX_MS } from "@/lib/milkman/config";
 import { createMilkmanRpc } from "@/lib/milkman/rpc-handlers";
 import { milkmanIntro } from "@/lib/milkman/intro";
+import { MILKMAN_LOG_TOPIC, mergeLog, rpcEntry, toolEntries, transcriptEntry, type LogEntry } from "@/lib/milkman/log";
 import { listMyUpcomingGames, preflightBoardPost } from "@/app/milkman-actions";
 import { setAvailability } from "@/app/account/actions";
 import { createPost } from "@/app/post-actions";
@@ -28,7 +31,20 @@ import "./milkman.css";
 
 type Status = "idle" | "connecting" | "live" | "error";
 
-export function MilkmanButton({ firstName, canScore }: { firstName: string | null; canScore: boolean }) {
+export function MilkmanButton({
+  firstName,
+  canScore,
+  showLog,
+}: {
+  firstName: string | null;
+  canScore: boolean;
+  /** Admins (and local dev) see the session log: both sides' words, tool calls and tab requests. */
+  showLog: boolean;
+}) {
+  const [log, setLog] = useState<LogEntry[]>([]);
+  const addLog = useCallback((entries: LogEntry[]) => {
+    if (entries.length > 0) setLog((prev) => mergeLog(prev, entries));
+  }, []);
   // Tapping the pill only opens the panel; Start a conversation is what connects.
   const [open, setOpen] = useState(false);
   const pillRef = useRef<HTMLButtonElement>(null);
@@ -68,6 +84,7 @@ export function MilkmanButton({ firstName, canScore }: { firstName: string | nul
 
   const join = useCallback(async () => {
     setError(null);
+    setLog([]);
     setStatus("connecting");
     try {
       const res = await fetch("/api/milkman/token", { method: "POST" });
@@ -105,9 +122,16 @@ export function MilkmanButton({ firstName, canScore }: { firstName: string | nul
           const caller = next.remoteParticipants.get(data.callerIdentity);
           if (!caller?.isAgent) return JSON.stringify({ ok: false, error: "Not allowed." });
           bumpIdle();
-          return JSON.stringify(await rpc.handle(method, data.payload));
+          const reply = await rpc.handle(method, data.payload);
+          addLog([rpcEntry(crypto.randomUUID(), Date.now(), method, data.payload, reply)]);
+          return JSON.stringify(reply);
         });
       }
+
+      // What the agent's tools were called with and returned (see lib/milkman/log.ts).
+      next.registerTextStreamHandler(MILKMAN_LOG_TOPIC, async (reader) => {
+        addLog(toolEntries(await reader.readAll(), reader.info.id, reader.info.timestamp));
+      });
 
       await next.connect(body.serverUrl, body.token);
       await next.startAudio();
@@ -122,7 +146,7 @@ export function MilkmanButton({ firstName, canScore }: { firstName: string | nul
       setError(e instanceof Error ? e.message : "Couldn't start the Milkman.");
       setStatus("error");
     }
-  }, [bumpIdle, leave, router]);
+  }, [addLog, bumpIdle, leave, router]);
 
   useEffect(() => () => void leave(), [leave]);
 
@@ -178,7 +202,10 @@ export function MilkmanButton({ firstName, canScore }: { firstName: string | nul
       </header>
       <div className="p-3 space-y-3 overflow-y-auto">
         {live ? (
-          <MilkmanLive onLeave={() => void leave()} pending={pendingLabel} />
+          <>
+            <MilkmanLive onLeave={() => void leave()} pending={pendingLabel} onTranscripts={showLog ? addLog : undefined} />
+            {showLog && <SessionLog log={log} />}
+          </>
         ) : (
           <>
             <div className="milkman-bubble bg-board-3 border border-rule rounded-lg rounded-tl-[4px] px-3 py-2.5 space-y-1.5 text-[14px] leading-snug text-ink">
@@ -206,6 +233,7 @@ export function MilkmanButton({ firstName, canScore }: { firstName: string | nul
               {status === "connecting" ? "Connecting…" : "Start a conversation"}
             </button>
             <p className="text-[12px] text-ink-faint text-center">Uses your microphone.</p>
+            {showLog && log.length > 0 && <SessionLog log={log} title="Last session log" />}
             <div className="border-t border-rule pt-3 space-y-2 text-[13px] text-ink-faint">
               <p className="flex items-center gap-2">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="h-4 w-4 shrink-0">
@@ -275,8 +303,43 @@ function MicIcon({ className }: { className?: string }) {
   );
 }
 
-function MilkmanLive({ onLeave, pending }: { onLeave: () => void; pending: string | null }) {
+function SessionLog({ log, title = "Session log" }: { log: LogEntry[]; title?: string }) {
+  const who = { you: "You", milkman: "Milkman", tool: "Tool", tab: "Tab" } as const;
+  return (
+    <details className="border-t border-rule pt-2 text-[12px]">
+      <summary className="eyebrow text-[10px] text-ink-faint cursor-pointer min-h-[32px] flex items-center">
+        {title} ({log.length})
+      </summary>
+      <ol className="mt-1 space-y-1.5 max-h-[40dvh] overflow-y-auto font-mono break-words">
+        {log.map((e) => (
+          <li key={e.id} className={e.error ? "text-goal" : e.kind === "you" || e.kind === "milkman" ? "text-ink" : "text-ink-dim"}>
+            <span className="text-ink-faint">
+              {new Date(e.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })} {who[e.kind]}:
+            </span>{" "}
+            {e.text}
+            {e.detail && <div className="pl-3 text-ink-faint">→ {e.detail}</div>}
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+function MilkmanLive({
+  onLeave,
+  pending,
+  onTranscripts,
+}: {
+  onLeave: () => void;
+  pending: string | null;
+  onTranscripts?: (entries: LogEntry[]) => void;
+}) {
   const { state, audioTrack, agentTranscriptions } = useVoiceAssistant();
+  const room = useRoomContext();
+  const transcripts = useTranscriptions();
+  useEffect(() => {
+    onTranscripts?.(transcripts.map((t) => transcriptEntry(t, room.localParticipant.identity)));
+  }, [transcripts, onTranscripts, room]);
   const caption = agentTranscriptions[agentTranscriptions.length - 1]?.text?.trim() ?? "";
   const label =
     state === "speaking"

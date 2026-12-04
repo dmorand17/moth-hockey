@@ -10,12 +10,16 @@
 // game again, so what runs is exactly what was read back.
 import type { ActionResult } from "@/lib/action-result";
 import { describeGame, nextGame, type MyGames } from "./availability";
+import { addSub, setOwnStatus, setStatus, summary, type CheckInResult } from "./checkin";
+import type { CheckInBridge } from "./checkin-registry";
 import {
   MAX_WRITES_PER_SESSION,
   MILKMAN_RPC,
   PAGE_PATHS,
   PENDING_TTL_MS,
   parseBoardPost,
+  parseCheckinAddSub,
+  parseCheckinSet,
   parseConfirm,
   parseMarkAvailability,
   parseNavigate,
@@ -34,6 +38,10 @@ export type RpcDeps = {
   setAvailability(gameId: string, status: "in" | "out"): Promise<ActionResult>;
   /** `createPost({ body, gameId: null })` from app/post-actions. */
   post(body: string): Promise<ActionResult>;
+  /** The open check-in screen, if any (see checkin-registry). */
+  checkIn?(): CheckInBridge | null;
+  /** The signed-in person's linked player, for "mark me out" during check-in. */
+  myPlayerId?: string | null;
   /** Shows what is waiting for a yes (or null when nothing is). */
   onPending?(label: string | null): void;
   now?(): number;
@@ -55,9 +63,18 @@ export function createMilkmanRpc(deps: RpcDeps) {
     deps.onPending?.(p ? p.label : null);
   };
 
+  const OFF_SCREEN = "Open the game's check-in screen on the Score page first.";
+  const checkIn = () => deps.checkIn?.() ?? null;
+  // Check-in changes are unsaved ticks on the open screen: no spoken yes, no write cap.
+  const applyCheckIn = (bridge: CheckInBridge, r: CheckInResult): RpcReply => {
+    if (r.next) bridge.apply(r.next);
+    return r.reply;
+  };
+
   const navigate = async (payload: string): Promise<RpcReply> => {
     const input = parseNavigate(payload);
     if (!input) return err("I can show standings, schedule, stats, or the message board.");
+    if (checkIn()?.dirty()) return err("Tap Start game first, or I'd lose your check-in changes.");
     deps.navigate(PAGE_PATHS[input.page]);
     return { ok: true, say: `Opened ${input.page === "board" ? "the message board" : input.page}.` };
   };
@@ -65,6 +82,9 @@ export function createMilkmanRpc(deps: RpcDeps) {
   const availabilityPrepare = async (payload: string): Promise<RpcReply> => {
     const input = parseMarkAvailability(payload);
     if (!input) return err("Tell me whether you want in or out.");
+    // On the check-in screen, "mark me out" means your row in its list.
+    const bridge = checkIn();
+    if (bridge) return applyCheckIn(bridge, setOwnStatus(bridge.read(), deps.myPlayerId ?? null, input.status));
     if (input.laterGame) {
       return err("I can only change your next game. For a later game, use that game's page in the app.");
     }
@@ -133,6 +153,27 @@ export function createMilkmanRpc(deps: RpcDeps) {
     return { ok: true, say: p.done };
   };
 
+  const checkinRead = async (): Promise<RpcReply> => {
+    const bridge = checkIn();
+    return bridge ? { ok: true, say: summary(bridge.read()) } : err(OFF_SCREEN);
+  };
+
+  const checkinSet = async (payload: string): Promise<RpcReply> => {
+    const bridge = checkIn();
+    if (!bridge) return err(OFF_SCREEN);
+    const input = parseCheckinSet(payload);
+    if (!input) return err("Tell me who, and whether they're in or out.");
+    return applyCheckIn(bridge, setStatus(bridge.read(), input));
+  };
+
+  const checkinAddSub = async (payload: string): Promise<RpcReply> => {
+    const bridge = checkIn();
+    if (!bridge) return err(OFF_SCREEN);
+    const input = parseCheckinAddSub(payload);
+    if (!input) return err("Who's the sub?");
+    return applyCheckIn(bridge, addSub(bridge.read(), input));
+  };
+
   const cancel = async (): Promise<RpcReply> => {
     setPending(null);
     return { ok: true, say: "Cancelled." };
@@ -144,6 +185,9 @@ export function createMilkmanRpc(deps: RpcDeps) {
     [MILKMAN_RPC.boardPrepare]: boardPrepare,
     [MILKMAN_RPC.confirm]: confirm,
     [MILKMAN_RPC.cancel]: cancel,
+    [MILKMAN_RPC.checkinRead]: checkinRead,
+    [MILKMAN_RPC.checkinSet]: checkinSet,
+    [MILKMAN_RPC.checkinAddSub]: checkinAddSub,
   };
 
   /** Never throws: a failed action becomes a spoken error. */

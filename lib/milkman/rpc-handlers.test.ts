@@ -3,6 +3,8 @@ import { fail, ok } from "@/lib/action-result";
 import type { MyGames, UpcomingGame } from "./availability";
 import { createMilkmanRpc, type RpcDeps } from "./rpc-handlers";
 import { MAX_WRITES_PER_SESSION, MILKMAN_RPC, PENDING_TTL_MS, type RpcReply } from "./rpc";
+import { summary, type CheckInState } from "./checkin";
+import type { CheckInBridge } from "./checkin-registry";
 
 const game = (id: string, iso: string, opponent: string, mine: UpcomingGame["mine"] = null): UpcomingGame => ({ id, scheduled_at: iso, opponent, location: null, mine });
 const T0 = new Date("2026-12-04T15:00:00Z").getTime();
@@ -168,5 +170,103 @@ describe("pending lifecycle and caps", () => {
     const s = setup({ listGames: async () => { throw new Error("boom"); } });
     expect(await s.rpc.handle("milkman.hack", "{}")).toMatchObject({ ok: false });
     expect(await s.call(MILKMAN_RPC.availabilityPrepare, { status: "out" })).toMatchObject({ ok: false, error: "Something went wrong on my end." });
+  });
+});
+
+describe("check-in", () => {
+  const OFF = { ok: false, error: "Open the game's check-in screen on the Score page first." };
+  function bridgeFor(dirty = false) {
+    let current: CheckInState = {
+      home: { team: { id: "blue", name: "Blue" }, players: [
+        { id: "doug", name: "Doug Morand", number: 12, position: "forward", isSub: false },
+        { id: "iggy", name: "Iggy Iglesias", number: 30, position: "goalie", isSub: false },
+      ] },
+      away: { team: { id: "yellow", name: "Yellow" }, players: [{ id: "joon", name: "Joon Park", number: 1, position: "goalie", isSub: false }] },
+      checked: new Set(["doug", "iggy", "joon"]),
+      addable: [{ id: "jordan", name: "Jordan Lee" }],
+    };
+    const applied: CheckInState[] = [];
+    const bridge: CheckInBridge = {
+      read: () => current,
+      apply: (next) => (applied.push(next), (current = next)),
+      dirty: () => dirty || applied.length > 0,
+    };
+    return { bridge, applied, state: () => current };
+  }
+
+  test("every check-in method needs the screen open", async () => {
+    const s = setup({ checkIn: () => null });
+    expect(await s.call(MILKMAN_RPC.checkinRead, {})).toEqual(OFF);
+    expect(await s.call(MILKMAN_RPC.checkinSet, { player: "twelve", status: "out" })).toEqual(OFF);
+    expect(await s.call(MILKMAN_RPC.checkinAddSub, { team: "Blue", player: "Jordan Lee", position: "forward" })).toEqual(OFF);
+  });
+
+  test("read says the summary", async () => {
+    const b = bridgeFor();
+    const s = setup({ checkIn: () => b.bridge });
+    expect(await s.call(MILKMAN_RPC.checkinRead, {})).toEqual({ ok: true, say: summary(b.state()) });
+  });
+
+  test("set applies the change, with no confirm step and no write cap", async () => {
+    const b = bridgeFor();
+    const s = setup({ checkIn: () => b.bridge });
+    for (let i = 0; i < MAX_WRITES_PER_SESSION + 2; i++) {
+      const status = i % 2 === 0 ? "out" : "in";
+      expect(await s.call(MILKMAN_RPC.checkinSet, { team: "Blue", player: "twelve", status })).toEqual({ ok: true, say: `12 Morand ${status} for Blue.` });
+    }
+    expect(b.applied.length).toBe(MAX_WRITES_PER_SESSION + 2);
+    expect(s.log).toEqual([]);
+  });
+
+  test("add sub applies a ticked sub", async () => {
+    const b = bridgeFor();
+    const s = setup({ checkIn: () => b.bridge });
+    expect(await s.call(MILKMAN_RPC.checkinAddSub, { team: "Blue", player: "Jordan Lee", position: "forward" })).toMatchObject({ ok: true });
+    expect(b.state().checked.has("jordan")).toBe(true);
+  });
+
+  test("mark me out on the check-in screen changes my row, not my availability", async () => {
+    const b = bridgeFor();
+    let listed = 0;
+    const s = setup({ checkIn: () => b.bridge, myPlayerId: "doug", listGames: async () => (listed++, { ok: true, live: null, games: [] }) });
+    const r = await s.call(MILKMAN_RPC.availabilityPrepare, { status: "out" });
+    expect(r).toEqual({ ok: true, say: "You're out for Blue." });
+    expect(b.state().checked.has("doug")).toBe(false);
+    expect(listed).toBe(0);
+    expect(s.log).toEqual([]);
+    expect(s.pendings).toEqual([]);
+  });
+
+  test("mark me out with no linked player says so", async () => {
+    const b = bridgeFor();
+    const s = setup({ checkIn: () => b.bridge, myPlayerId: null });
+    expect(await s.call(MILKMAN_RPC.availabilityPrepare, { status: "out" })).toEqual({
+      ok: false,
+      error: "You're not linked to a player, so I can't find you on the list.",
+    });
+    expect(b.applied).toEqual([]);
+  });
+
+  test("won't leave the page while check-in changes are unsaved", async () => {
+    const dirty = bridgeFor(true);
+    const s = setup({ checkIn: () => dirty.bridge });
+    expect(await s.call(MILKMAN_RPC.navigate, { page: "standings" })).toEqual({
+      ok: false,
+      error: "Tap Start game first, or I'd lose your check-in changes.",
+    });
+    expect(s.log).toEqual([]);
+    const clean = bridgeFor(false);
+    const s2 = setup({ checkIn: () => clean.bridge });
+    expect(await s2.call(MILKMAN_RPC.navigate, { page: "standings" })).toMatchObject({ ok: true });
+    expect(s2.log).toEqual(["nav /standings"]);
+  });
+
+  test("a call after the screen closed (game started) is the off-screen error, not a throw", async () => {
+    const b = bridgeFor();
+    let open = true;
+    const s = setup({ checkIn: () => (open ? b.bridge : null) });
+    expect(await s.call(MILKMAN_RPC.checkinSet, { player: "Morand", status: "out" })).toMatchObject({ ok: true });
+    open = false;
+    expect(await s.call(MILKMAN_RPC.checkinSet, { player: "Morand", status: "in" })).toEqual(OFF);
   });
 });

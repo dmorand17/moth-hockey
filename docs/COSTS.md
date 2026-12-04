@@ -70,7 +70,7 @@ and the `gameId` / `userId` from the dispatch metadata the token route sets
 
 1. Set `USAGE_INGEST_TOKEN` in Vercel (`just vercel-env USAGE_INGEST_TOKEN staging|prod`).
 2. Set `USAGE_INGEST_URL` (`https://<site>/api/admin/usage/ingest`) and the same
-   `USAGE_INGEST_TOKEN` as agent secrets (`lk agent --help` → secrets), then `just agent-deploy`.
+   `USAGE_INGEST_TOKEN` as agent secrets (`lk agent --help` → secrets), then `just deploy-scorekeeper`.
 
 **Milkman agent: wired.** `agent-milkman/src/milkman/usage.py` is the same Python port
 (keep it in step with `lib/usage/report.ts`). `agent-milkman/src/milkman/main.py` reports at shutdown with

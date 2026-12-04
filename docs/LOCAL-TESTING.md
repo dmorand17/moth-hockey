@@ -4,6 +4,36 @@ How to run M.O.T.H Hockey locally against a local Supabase stack, and how to sig
 in as each seeded test user. Auth is passwordless **magic-link** — there are no
 passwords to remember; you grab the link from a local mail catcher (Mailpit).
 
+## Quick start
+
+From a fresh checkout to signed in, in one terminal (Docker must be running):
+
+```bash
+bun install                 # first time
+cp .env.example .env.local  # first time; fill in from `just db-status` (see Environment variables)
+just db-start               # local Supabase: Postgres, Auth, Studio, Mailpit
+just db-reset               # apply migrations and load the seed (wipes local data)
+just seed-sample 5          # optional: a played season, so standings and stats fill in
+just dev                    # app on http://127.0.0.1:3001
+```
+
+Then sign in:
+
+1. Open http://127.0.0.1:3001/login and enter one of these emails:
+
+   | Sign in as | Email | Linked player | Try |
+   | --- | --- | --- | --- |
+   | Admin | `admin@moth.test` | Doug Morand | `/admin`, scoring a game |
+   | Scorekeeper | `scorekeeper@moth.test` | none | `/score/<gameId>` from a game page |
+   | Player | `player@moth.test` | Wayne Gretzky | Account page, IN/OUT, the message board |
+
+2. Open Mailpit at http://127.0.0.1:54324, open the newest email, and click **Sign in**.
+3. Tap **SIGN IN** on the confirm page. You're back in the app as that user.
+
+To switch roles, sign out and repeat with another email. The details are under
+[Signing in](#signing-in). To run the voice scorekeeper and the Milkman too, see
+[Voice agents](#voice-agents-scorekeeper-and-the-milkman).
+
 ## Prerequisites
 
 - [bun](https://bun.sh) (package manager — see `bun.lock`)
@@ -13,10 +43,12 @@ passwords to remember; you grab the link from a local mail catcher (Mailpit).
 ## Start the local stack
 
 ```bash
-supabase start      # boots Postgres, Auth, Studio, Mailpit, etc. (first run pulls images)
+just db-start       # supabase start: boots Postgres, Auth, Studio, Mailpit, etc. (first run pulls images)
 bun install
-bun dev             # Next.js dev server
+just dev            # bun dev: Next.js dev server
 ```
+
+`just db-stop` stops the Supabase containers when you're done.
 
 Then open the app at **http://127.0.0.1:3001**. Use `127.0.0.1`, not `localhost` —
 the auth callback sets its cookie on the host you came in on, and mixing the two
@@ -39,11 +71,14 @@ strands the session (see `app/auth/callback/route.ts`).
 `supabase/seed.sql` seeds three deterministic accounts, recreated on every
 `supabase db reset`. They're magic-link only (email pre-confirmed, no password).
 
-| Email                   | Role          | Can access                                                        |
-| ----------------------- | ------------- | ----------------------------------------------------------------- |
-| `admin@moth.test`       | `admin`       | Everything — `/admin/*`, scoring, captain contacts                |
-| `scorekeeper@moth.test` | `scorekeeper` | `/score/*` (live game scoring); some actions still require admin  |
-| `player@moth.test`      | `player`      | Normal signed-in user — public pages + own account/profile only   |
+| Email                   | Role          | Linked player | Can access                                                        |
+| ----------------------- | ------------- | ------------- | ----------------------------------------------------------------- |
+| `admin@moth.test`       | `admin`       | Doug Morand   | Everything — `/admin/*`, scoring, captain contacts                |
+| `scorekeeper@moth.test` | `scorekeeper` | none          | `/score/*` (live game scoring); some actions still require admin  |
+| `player@moth.test`      | `player`      | Wayne Gretzky | Normal signed-in user — public pages + own account/profile only   |
+
+A linked player is what makes "my team", "my stats" and the IN/OUT toggle work for that user. The
+scorekeeper is left unlinked on purpose, to show the "not linked" state.
 
 Role gating lives in `lib/auth.ts` (`requireRole` / `getSessionIfRole`). For
 reference, `team_captain` (not seeded by default) unlocks `/captains/contacts`
@@ -68,6 +103,56 @@ no real mail is ever sent and you never need a real inbox.
 
 Links are single-use and expire, so always click the newest message. If a link
 seems dead, request a fresh one from `/login`.
+
+## Voice agents (scorekeeper and the Milkman)
+
+Optional. Both agents are Python projects (`agent/` and `agent-milkman/`) that run on your machine and
+connect to LiveKit Cloud. Each needs its own `.env.local` with `LIVEKIT_URL`, `LIVEKIT_API_KEY` and
+`LIVEKIT_API_SECRET` (copy its `.env.example`), and [uv](https://docs.astral.sh/uv/).
+
+1. In the app's `.env.local`, turn the features on and set the LiveKit project the app creates rooms in:
+
+   ```bash
+   NEXT_PUBLIC_VOICE_SCOREKEEPER=1
+   NEXT_PUBLIC_MILKMAN=1
+   LIVEKIT_URL=...  LIVEKIT_API_KEY=...  LIVEKIT_API_SECRET=...
+   LIVEKIT_AGENT_NAME=moth-scorekeeper-dev   # must match agent/.env.local
+   MILKMAN_AGENT_NAME=moth-milkman           # must match agent-milkman/.env.local
+   ```
+
+   If the Milkman has its own LiveKit project, also set `MILKMAN_LIVEKIT_URL`,
+   `MILKMAN_LIVEKIT_API_KEY` and `MILKMAN_LIVEKIT_API_SECRET` to the same values as
+   `agent-milkman/.env.local`. Otherwise the Milkman uses the `LIVEKIT_*` project.
+
+   Use a `-dev` scorekeeper name so a deployed agent with the default name never takes your local
+   sessions. Each agent's `.env.local` must point at the project the app uses for it
+   (`LIVEKIT_URL` for the scorekeeper, `MILKMAN_LIVEKIT_URL` or `LIVEKIT_URL` for the Milkman), or
+   the agent never joins.
+
+2. Run each in its own terminal, after the quick start's `just db-start`:
+
+   ```bash
+   just dev                 # the app; step 1's flags turn both features on
+   just install-scorekeeper && just dev-scorekeeper
+   just install-milkman && just dev-milkman
+   ```
+
+   Wait for each agent to log `registered worker` with the agent name you set.
+
+3. Try them:
+   - **Scorekeeper:** sign in as admin or scorekeeper, open a game's scoring page (`/score/<gameId>`),
+     hold the talk button and say "Goal Blue twelve". The goal appears in the event log.
+   - **Milkman:** sign in as the player, tap **Ask the Milkman** (bottom right), then **Start a conversation**, and ask "When's my next game?" or
+     "Mark me out" (then say yes; the IN/OUT toggle changes).
+   - **Check-in by voice:** sign in as admin or scorekeeper, open a scheduled game's `/score/<gameId>`, tap
+     **Ask the Milkman** and say "Blue twelve is out" (use a real team and number), "add sub <a league
+     player> for <team> at forward", then "that's everyone". The list changes as you speak and nothing
+     is saved until you tap **Start game**, which also hangs up the Milkman.
+   - **Live lineup:** on the live screen tap **Edit lineup**. Switches save right away. With voice on,
+     say "<player> is out" or "<player>'s back in" and the open sheet updates.
+
+Allow the microphone when the browser asks. Tool calls and errors show in the agent terminals. Both
+agents also have tests that need no app: `just test-scorekeeper` and `just test-milkman`.
 
 ## Previewing the mobile layout
 
@@ -124,7 +209,7 @@ to Supabase — allow them when prompted, or check
 ## Resetting & reseeding data
 
 ```bash
-supabase db reset   # re-applies all migrations, then runs seed.sql
+just db-reset       # supabase db reset: re-applies all migrations, then runs seed.sql
 ```
 
 This wipes everything — including `auth.users` — and reseeds, so the three test

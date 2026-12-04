@@ -1,11 +1,13 @@
-"""The Milkman: a short, read-only voice Q&A session for signed-in MOTH members.
+"""The Milkman: a short voice session for signed-in MOTH members: league Q&A, opening pages,
+and (with a spoken yes) marking out and posting, via RPC into their open tab.
 
 Flow: the app's token route (signed-in users only) dispatches this agent by
 name into a fresh room `milkman-<uuid>` with metadata carrying the user's id,
 linked player id and a signed tool pass. The agent greets, then listens with
 speech-to-text turn detection and answers using read-only tools that call the
-app's /api/milkman/tools routes. It leaves after IDLE seconds of quiet or MAX
-seconds in total, so a forgotten tab can't run up minutes.
+app's /api/milkman/tools routes, plus tools that ask the person's open tab to navigate
+or to run their own actions after confirmation (rpc.py). It leaves after IDLE seconds of quiet or MAX
+seconds in total, so a forgotten tab can't run up minutes, and when the person says bye (end_session).
 Docs: https://docs.livekit.io/agents/server/agent-dispatch/
       https://docs.livekit.io/agents/logic/turns/
 """
@@ -21,17 +23,23 @@ from livekit.agents import (
     AgentSession,
     AgentStateChangedEvent,
     CloseEvent,
+    FunctionToolsExecutedEvent,
     JobContext,
+    UserInputTranscribedEvent,
     UserStateChangedEvent,
     cli,
     inference,
+    llm,
     room_io,
 )
 
 from .config import load_config
+from .debuglog import LOG_TOPIC, tool_log_message
 from .instructions import build_instructions, greeting
 from .metadata import parse_metadata
-from .tools import MilkmanAgent, call_tool
+from .models import env_defaults, fallbacks, resolve_models
+from .rpc import ConfirmGate, make_browser_call
+from .tools import CheckInMilkmanAgent, MilkmanAgent, call_tool
 from .usage import report_session_usage
 
 logger = logging.getLogger("milkman")
@@ -39,16 +47,22 @@ config = load_config()
 
 # Time for the farewell to play before the agent leaves.
 FAREWELL_GRACE_SECONDS = 2.5
+# The end reason, set on the agent's participant so the tab can say why the call ended
+# (END_ATTRIBUTE in lib/milkman/ended.ts).
+END_ATTRIBUTE = "milkman.end"
 
 server = AgentServer()
 
 
 def make_ender(
-    session: AgentSession, shutdown: Callable[[str], None], call_later: Callable[..., object]
+    session: AgentSession,
+    shutdown: Callable[[str], None],
+    call_later: Callable[..., object],
+    announce: Callable[[str], None] = lambda why: None,
 ) -> Callable[[str, str | None], None]:
-    """Ends the job once: says the farewell if the session can still speak, then
-    shuts down after a grace period. Shutdown is scheduled first, so a closed
-    session (say() raises) cannot keep the job alive."""
+    """Ends the job once: announces why, says the farewell if the session can still
+    speak, then shuts down after a grace period. Shutdown is scheduled first, so a
+    closed session (say() raises) cannot keep the job alive."""
     ended = False
 
     def end(why: str, farewell: str | None) -> None:
@@ -56,6 +70,7 @@ def make_ender(
         if ended:
             return
         ended = True
+        announce(why)
         call_later(FAREWELL_GRACE_SECONDS if farewell else 0, shutdown, why)
         if farewell:
             try:
@@ -78,10 +93,18 @@ async def entrypoint(ctx: JobContext) -> None:
     await ctx.connect()
     participant = await ctx.wait_for_participant()
 
+    models = resolve_models(meta.models, config)
+    # Admins type model ids freely on /admin/settings; if one fails, fall back to the env defaults.
+    backup = fallbacks(models, env_defaults(config))
+    stt_kw = {"fallback": backup["stt"]} if backup["stt"] else {}
+    tts_kw = {"fallback": backup["tts"]} if backup["tts"] else {}
+    main_llm = inference.LLM(model=models.llm)
     session = AgentSession(
-        stt=inference.STT(model=config.stt_model, language=config.stt_language),
-        llm=inference.LLM(model=config.llm_model),
-        tts=inference.TTS(model=config.tts_model, voice=config.tts_voice),
+        stt=inference.STT(model=models.stt, language=models.stt_language, **stt_kw),
+        llm=llm.FallbackAdapter([main_llm, inference.LLM(model=backup["llm"])])
+        if backup["llm"]
+        else main_llm,
+        tts=inference.TTS(model=models.tts, voice=models.tts_voice, **tts_kw),
         turn_handling={"turn_detection": "stt"},
         # The LLM may add delivery tags (emotion, pacing) that the TTS renders;
         # they are stripped from transcripts.
@@ -112,8 +135,41 @@ async def entrypoint(ctx: JobContext) -> None:
     async def call(tool: str, args: dict) -> str:
         return await call_tool(meta, tool, args, config.tool_timeout)
 
+    # Writes go through the person's own browser tab, and only after a spoken yes
+    # that this gate heard from speech-to-text (see rpc.py).
+    gate = ConfirmGate()
+
+    @session.on("user_input_transcribed")
+    def on_transcript(ev: UserInputTranscribedEvent) -> None:
+        if ev.is_final:
+            gate.on_user_transcript(ev.transcript)
+
+    # The session log in the tab (admins see it): what each tool was called with and returned.
+    log_sends: set[asyncio.Task] = set()
+
+    @session.on("function_tools_executed")
+    def on_tools(ev: FunctionToolsExecutedEvent) -> None:
+        msg = tool_log_message([(c.name, c.arguments, o.output, o.is_error) for c, o in ev.zipped()])
+        task = asyncio.create_task(
+            ctx.room.local_participant.send_text(
+                msg, topic=LOG_TOPIC, destination_identities=[participant.identity]
+            )
+        )
+        log_sends.add(task)
+        task.add_done_callback(log_sends.discard)
+
     await session.start(
-        agent=MilkmanAgent(instructions=build_instructions(meta.player_name), call=call),
+        # Admins and scorekeepers also get pre-game check-in.
+        agent=(CheckInMilkmanAgent if meta.can_score else MilkmanAgent)(
+            instructions=build_instructions(
+                meta.player_name, persona=config.persona_name, can_score=meta.can_score
+            ),
+            call=call,
+            browser=make_browser_call(ctx.room.local_participant, participant.identity),
+            gate=gate,
+            # Bound below once the timers exist; the tool only runs after the session starts.
+            on_end=lambda why, farewell: end(why, farewell),
+        ),
         room=ctx.room,
         room_options=room_io.RoomOptions(participant_identity=participant.identity),
     )
@@ -121,7 +177,14 @@ async def entrypoint(ctx: JobContext) -> None:
     # Cost controls: idle timeout (reset by anyone talking) and a hard cap.
     loop = asyncio.get_running_loop()
     idle: asyncio.TimerHandle | None = None
-    finish = make_ender(session, ctx.shutdown, loop.call_later)
+    end_tasks: set[asyncio.Task] = set()
+
+    def announce(why: str) -> None:
+        task = asyncio.ensure_future(ctx.room.local_participant.set_attributes({END_ATTRIBUTE: why}))
+        end_tasks.add(task)
+        task.add_done_callback(end_tasks.discard)
+
+    finish = make_ender(session, ctx.shutdown, loop.call_later, announce)
 
     def end(why: str, farewell: str | None) -> None:
         if idle:
@@ -159,7 +222,9 @@ async def entrypoint(ctx: JobContext) -> None:
             end("user left", None)
 
     bump()
-    # Static greeting through TTS only: no LLM call.
+    # Static greeting through TTS only: no LLM call. It is the same agent speech that
+    # already bumps the idle clock above, so the idle window starts fresh when it
+    # plays; the hard cap runs from session start regardless.
     session.say(greeting(meta.player_name))
 
 

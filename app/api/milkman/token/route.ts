@@ -11,6 +11,7 @@ import {
 } from "@/lib/milkman/config";
 import { milkmanLimiter } from "@/lib/milkman/limit";
 import { signToolToken } from "@/lib/milkman/toolauth";
+import { loadEffectiveModels } from "@/lib/milkman/settings";
 
 // Mints a short-lived LiveKit token for the Milkman: a random room per
 // session, and the token dispatches the `milkman` agent into it. Signed-in
@@ -32,11 +33,14 @@ export async function POST(request: NextRequest) {
   }
 
   const supabase = await createSupabaseServerClient();
-  const { data: player } = await supabase
-    .from("players")
-    .select("id, first_name, last_name")
-    .eq("user_id", session.userId)
-    .maybeSingle();
+  const [{ data: player }, models] = await Promise.all([
+    supabase
+      .from("players")
+      .select("id, first_name, last_name")
+      .eq("user_id", session.userId)
+      .maybeSingle(),
+    loadEffectiveModels(supabase),
+  ]);
 
   const roomName = `milkman-${randomUUID()}`;
   const toolPass = signToolToken(
@@ -47,15 +51,21 @@ export async function POST(request: NextRequest) {
     userId: session.userId,
     playerId: player?.id ?? null,
     playerName: player ? `${player.first_name} ${player.last_name}` : null,
+    canScore: session.role === "admin" || session.role === "scorekeeper",
     toolPass,
     toolsUrl: `${process.env.MILKMAN_TOOLS_URL || request.nextUrl.origin}/api/milkman/tools`,
+    models,
   };
 
   const at = new AccessToken(cfg.apiKey, cfg.apiSecret, {
     identity: `fan-${session.userId}-${randomUUID().slice(0, 8)}`,
     ttl: MILKMAN_TOKEN_TTL,
   });
-  at.addGrant({ roomJoin: true, room: roomName, canPublish: true, canSubscribe: true, canPublishData: false });
+  at.addGrant({ roomJoin: true, room: roomName, canPublish: true, canSubscribe: true,
+    // RPC replies from the tab travel as data packets, so this must be on. The agent
+    // can only call the fixed methods the tab registers (see lib/milkman/rpc.ts).
+    canPublishData: true,
+  });
   at.roomConfig = new RoomConfiguration({
     // Room closes shortly after the person leaves, and only person + agent fit.
     emptyTimeout: 20,
@@ -71,7 +81,8 @@ export async function POST(request: NextRequest) {
   });
 
   return NextResponse.json(
-    { serverUrl: cfg.url, token: await at.toJwt(), roomName },
+    // playerId: the tab finds "me" on the check-in list with it.
+    { serverUrl: cfg.url, token: await at.toJwt(), roomName, playerId: player?.id ?? null },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

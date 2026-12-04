@@ -1,7 +1,7 @@
 [project]
 name = "moth-milkman"
 version = "0.1.0"
-description = "The Milkman: read-only voice assistant for the MOTH hockey site (LiveKit Agents)"
+description = "The Milkman: voice assistant for the MOTH hockey site (LiveKit Agents)"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "livekit-agents",

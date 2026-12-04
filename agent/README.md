@@ -10,7 +10,8 @@ audio input off. The scorekeeper tab calls `start_turn` on press and `end_turn` 
 ([manual turn control](https://docs.livekit.io/agents/logic/turns/#manual)). Each tool
 (`src/moth_agent/tools.py`) is an RPC back to the tab, which runs the app's normal server actions. The agent also
 sends each finished line of the conversation to the tab (`moth.log`), which saves it with every tool
-call to the game's admin-only voice log. The agent has no database access. Its only app secret is the
+call to the game's admin-only voice log. Lineup changes by voice: `mark_out`, `mark_in` (a rostered player back
+in) and `add_sub`. The agent has no database access. Its only app secret is the
 optional cost-tracker token: at shutdown it posts the session's usage to the app (`src/moth_agent/usage.py`, see
 [`docs/COSTS.md`](../docs/COSTS.md)).
 
@@ -48,7 +49,7 @@ uv run ruff check && uv run pytest         # unit tests (no network)
 uv run pytest -m llm                       # turn tests against LiveKit Inference (needs .env.local)
 ```
 
-The same commands are `just agent-install`, `just agent-dev` and `just agent-test` from the repo root.
+The same commands are `just install-scorekeeper`, `just dev-scorekeeper` and `just test-scorekeeper` from the repo root.
 
 Run the app with `NEXT_PUBLIC_VOICE_SCOREKEEPER=1` and the same LiveKit project vars, start a game,
 and tap **Start** under **Use your voice**.

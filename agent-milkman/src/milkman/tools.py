@@ -1,9 +1,11 @@
 """The Milkman's function tools.
 
-Each one is a read-only call to the app's /api/milkman/tools/<name> route,
+The lookups are read-only calls to the app's /api/milkman/tools/<name> route,
 authenticated with the signed pass from the dispatch metadata. The agent holds
 no database key or app secret. The tool names and fields must match TOOL_NAMES /
-ToolArgs in lib/milkman/tools.ts.
+ToolArgs in lib/milkman/tools.ts. A second group (show_page, mark_availability,
+post_to_board, confirm_action, cancel_action) asks the person's open browser tab
+to act over RPC (see rpc.py); the agent itself never writes.
 """
 
 import logging
@@ -11,8 +13,10 @@ from collections.abc import Awaitable, Callable
 from typing import Annotated, Any, Literal, Protocol
 
 import httpx
-from livekit.agents import Agent, RunContext, function_tool
+from livekit.agents import Agent, RunContext, ToolResult, function_tool
 from pydantic import Field
+
+from . import rpc
 
 logger = logging.getLogger("milkman")
 
@@ -20,6 +24,8 @@ FAIL = "I couldn't look that up right now."
 
 # Calls one tool and returns the text the LLM should relay.
 ToolCaller = Callable[[str, dict[str, Any]], Awaitable[str]]
+# Ends the session: (why, farewell to say first or None). See main.make_ender.
+SessionEnder = Callable[[str, str | None], None]
 
 TOOL_DEFS = (
     "next_game",
@@ -86,9 +92,20 @@ Season = Annotated[
 
 
 class MilkmanAgent(Agent):
-    def __init__(self, *, instructions: str, call: ToolCaller | None) -> None:
+    def __init__(
+        self,
+        *,
+        instructions: str,
+        call: ToolCaller | None,
+        browser: rpc.BrowserCall | None = None,
+        gate: rpc.ConfirmGate | None = None,
+        on_end: SessionEnder | None = None,
+    ) -> None:
         super().__init__(instructions=instructions)
         self._call = call
+        self._browser = browser
+        self._gate = gate or rpc.ConfirmGate()
+        self._on_end = on_end
 
     async def _run(self, tool: str, **args: Any) -> str:
         # Drop nulls so the route sees only what was said.
@@ -154,3 +171,111 @@ class MilkmanAgent(Agent):
     async def current_season(self, ctx: RunContext) -> str:
         """The name of the current season."""
         return await self._run("current_season")
+
+    # Tools that act through the person's open browser tab (see rpc.py).
+
+    def _tab(self) -> rpc.BrowserCall:
+        if self._browser is not None:
+            return self._browser
+
+        async def unavailable(method: str, payload: dict[str, Any]) -> dict[str, Any]:
+            return rpc.UNREACHABLE
+
+        return unavailable
+
+    @function_tool(name="show_page")
+    async def show_page(
+        self, ctx: RunContext, page: Literal["standings", "schedule", "stats", "board"]
+    ) -> str:
+        """Open a page in the person's browser tab. Use it when they ask to check, see, show, pull up, or
+        open the standings, the schedule, stats, or the message board."""
+        return await rpc.show_page(self._tab(), page)
+
+    @function_tool(name="mark_availability")
+    async def mark_availability(
+        self,
+        ctx: RunContext,
+        status: Annotated[Literal["in", "out"], Field(description='"in" or "out", as they said it.')],
+    ) -> str:
+        """Start marking the signed-in person in or out of their next game (the one on their Account page,
+        that the IN/OUT toggle acts on). It cannot change any later game. Only call it after you know
+        whether they want in or out. It does NOT change anything yet: it returns a read-back to confirm."""
+        return await rpc.mark_availability(self._tab(), self._gate, status)
+
+    @function_tool(name="post_to_board")
+    async def post_to_board(
+        self,
+        ctx: RunContext,
+        message: Annotated[
+            str,
+            Field(
+                description="The message, exactly as the person dictated it, with only punctuation tidied."
+            ),
+        ],
+    ) -> str:
+        """Start posting a message to the league message board as the signed-in person. Pass their words as
+        dictated. It does NOT post yet: it returns the message to read back and confirm."""
+        return await rpc.post_to_board(self._tab(), self._gate, message)
+
+    @function_tool(name="confirm_action")
+    async def confirm_action(self, ctx: RunContext) -> str:
+        """Run the mark-in/out or board post that was just read back. Call it ONLY right after the person
+        clearly said yes to that read-back, and never in the same turn as mark_availability or
+        post_to_board."""
+        return await rpc.confirm_action(self._tab(), self._gate)
+
+    @function_tool(name="cancel_action")
+    async def cancel_action(self, ctx: RunContext) -> str:
+        """Drop the pending mark-out or board post when the person says no, cancel, or never mind."""
+        return await rpc.cancel_action(self._tab(), self._gate)
+
+    @function_tool(name="end_session")
+    async def end_session(self, ctx: RunContext) -> ToolResult:
+        """End the conversation. Call it when the person says goodbye or that they are done ("bye",
+        "thanks, that's all", "that's it", "I'm good"). Say nothing yourself: a short goodbye is spoken
+        for you."""
+        if self._on_end:
+            self._on_end("user said goodbye", "Catch you later.")
+        # The goodbye above is the whole reply; the LLM must not add another.
+        return ToolResult("Session ending.", reply_required=False)
+
+
+class CheckInMilkmanAgent(MilkmanAgent):
+    """The Milkman for admins and scorekeepers: adds pre-game check-in on the open check-in screen."""
+
+    @function_tool(name="checkin_status")
+    async def checkin_status(self, ctx: RunContext) -> str:
+        """Read back the check-in list: how many are in per team, the goalies, and who isn't checked in.
+        Use it for "who's in", "who are we missing", or "that's everyone"."""
+        return await rpc.checkin_status(self._tab())
+
+    @function_tool(name="checkin_set")
+    async def checkin_set(
+        self,
+        ctx: RunContext,
+        team: Annotated[
+            str | None, Field(description='Team as spoken, for example "Blue". Null if not said.')
+        ],
+        player: Annotated[str, Field(description='The player as spoken, for example "twelve" or "Garvin".')],
+        status: Annotated[Literal["in", "out"], Field(description='"in" or "out", as they said it.')],
+    ) -> str:
+        """Tick or untick a player on the check-in list, for "Blue twelve is out" or "Garvin's in". Not for
+        the person themselves: for "I'm out" or "mark me out", use mark_availability."""
+        return await rpc.checkin_set(self._tab(), team, player, status)
+
+    @function_tool(name="checkin_add_sub")
+    async def checkin_add_sub(
+        self,
+        ctx: RunContext,
+        team: Annotated[
+            str | None, Field(description="Team the sub plays for, as spoken. Null if not said.")
+        ],
+        player: Annotated[str, Field(description="The sub's name as spoken, first and last.")],
+        position: Annotated[
+            Literal["forward", "defense", "goalie"] | None,
+            Field(description="Position the sub plays. Null if not said."),
+        ],
+    ) -> str:
+        """Add someone already in the league to a team's check-in list as a sub, for "add sub Jordan Lee for
+        Blue at forward". Pass every detail heard so far."""
+        return await rpc.checkin_add_sub(self._tab(), team, player, position)

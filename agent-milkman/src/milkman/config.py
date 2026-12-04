@@ -6,14 +6,20 @@ LIVEKIT_URL / LIVEKIT_API_KEY / LIVEKIT_API_SECRET are read by the SDK itself
 """
 
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
 from dotenv import load_dotenv
 
+# Candidates: Virtual Milkman, Half & Half, Milk Duds, Skim, Cream of the Crop.
+DEFAULT_PERSONA_NAME = "Virtual Milkman"
+
 
 @dataclass(frozen=True)
 class Config:
+    # What the assistant calls itself (the league's Milkman is Doug; this is his sidekick).
+    persona_name: str
     # Must match MILKMAN_AGENT_NAME in the Next.js app.
     agent_name: str
     stt_model: str
@@ -48,15 +54,17 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
             return default
         return n if n > 0 and n != float("inf") else default
 
+    persona = re.sub(r"[^\w &'.-]", "", get("MILKMAN_PERSONA_NAME", DEFAULT_PERSONA_NAME))[:40].strip()
     return Config(
+        persona_name=persona or DEFAULT_PERSONA_NAME,
         agent_name=get("MILKMAN_AGENT_NAME", "milkman"),
         stt_model=get("MILKMAN_STT_MODEL", "deepgram/nova-3"),
         stt_language=get("MILKMAN_STT_LANGUAGE", "en"),
         llm_model=get("MILKMAN_LLM_MODEL", "openai/gpt-4.1-mini"),
         tts_model=get("MILKMAN_TTS_MODEL", "fishaudio/s2.1-pro"),
         tts_voice=get("MILKMAN_TTS_VOICE", "536d3a5e000945adb7038665781a4aca"),
-        idle_seconds=num("MILKMAN_IDLE_SECONDS", 60),
-        max_seconds=num("MILKMAN_MAX_SECONDS", 240),
+        idle_seconds=num("MILKMAN_IDLE_SECONDS", 30),
+        max_seconds=num("MILKMAN_MAX_SECONDS", 180),
         tool_timeout=num("MILKMAN_TOOL_TIMEOUT_MS", 8000) / 1000,
         usage_ingest_url=get("USAGE_INGEST_URL", ""),
         usage_ingest_token=get("USAGE_INGEST_TOKEN", ""),

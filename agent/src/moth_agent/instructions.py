@@ -43,6 +43,9 @@ and confirm it.
 - Speak plain text only. No lists or markdown.
 - A turn that names a command but leaves out details ("Penalty", "Goal Blue") still
   calls the tool, with null for anything not said. The app asks for what's missing.
+- Lineup changes are voice commands: mark_out, mark_in and add_sub. A general request such as "edit \
+the lineup" or "change the lineup" names no player, so ask who, with examples: "Who's out or in? Say \
+'Blue twelve is out', 'Garvin's back in' or 'Add sub Jordan Lee for Yellow'." Never say you can't.
 - If you understood the request but no tool does it (for example finalize the game,
   edit or delete an earlier event, change the period length), say in one short sentence
   that you can't do that by voice and to use the screen, naming the thing: "I can't
@@ -52,7 +55,7 @@ and confirm it.
 - Examples: "Goal Blue twelve, assists seven and twenty-two". "Penalty Yellow nine,
   tripping, Avenia shot, saved". "Start the period". "Stop the clock". "Set the clock to ten oh two". \
 "End of period".
-  "Undo that". "Blue twelve is out". "Add sub Jordan Lee for Yellow on defense".
+  "Undo that". "Blue twelve is out". "Garvin's back in". "Add sub Jordan Lee for Yellow on defense".
 """
 
 # Command words first: STT hears a lone "goal" as "Gold" or "Cole" without them.

@@ -13,12 +13,14 @@ Docs: https://docs.livekit.io/agents/server/agent-dispatch/
 import asyncio
 import logging
 import time
+from collections.abc import Callable
 
 from livekit import rtc
 from livekit.agents import (
     AgentServer,
     AgentSession,
     AgentStateChangedEvent,
+    CloseEvent,
     JobContext,
     UserStateChangedEvent,
     cli,
@@ -39,6 +41,29 @@ config = load_config()
 FAREWELL_GRACE_SECONDS = 2.5
 
 server = AgentServer()
+
+
+def make_ender(
+    session: AgentSession, shutdown: Callable[[str], None], call_later: Callable[..., object]
+) -> Callable[[str, str | None], None]:
+    """Ends the job once: says the farewell if the session can still speak, then
+    shuts down after a grace period. Shutdown is scheduled first, so a closed
+    session (say() raises) cannot keep the job alive."""
+    ended = False
+
+    def end(why: str, farewell: str | None) -> None:
+        nonlocal ended
+        if ended:
+            return
+        ended = True
+        call_later(FAREWELL_GRACE_SECONDS if farewell else 0, shutdown, why)
+        if farewell:
+            try:
+                session.say(farewell, allow_interruptions=False)
+            except RuntimeError:
+                logger.info("session already closed; leaving without a farewell")
+
+    return end
 
 
 @server.rtc_session(agent_name=config.agent_name)
@@ -96,19 +121,13 @@ async def entrypoint(ctx: JobContext) -> None:
     # Cost controls: idle timeout (reset by anyone talking) and a hard cap.
     loop = asyncio.get_running_loop()
     idle: asyncio.TimerHandle | None = None
-    ended = False
+    finish = make_ender(session, ctx.shutdown, loop.call_later)
 
     def end(why: str, farewell: str | None) -> None:
-        nonlocal ended
-        if ended:
-            return
-        ended = True
         if idle:
             idle.cancel()
         cap.cancel()
-        if farewell:
-            session.say(farewell, allow_interruptions=False)
-        loop.call_later(FAREWELL_GRACE_SECONDS if farewell else 0, ctx.shutdown, why)
+        finish(why, farewell)
 
     def bump() -> None:
         nonlocal idle
@@ -127,6 +146,12 @@ async def entrypoint(ctx: JobContext) -> None:
     def on_agent_state(ev: AgentStateChangedEvent) -> None:
         if ev.new_state in ("speaking", "thinking"):
             bump()
+
+    # The session can also close on its own (a provider error, or the user left
+    # before the handler below was registered). Leave with it.
+    @session.on("close")
+    def on_close(ev: CloseEvent) -> None:
+        end(f"session closed: {ev.reason}", None)
 
     @ctx.room.on("participant_disconnected")
     def on_left(p: rtc.RemoteParticipant) -> None:

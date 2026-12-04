@@ -7,6 +7,8 @@ import { NavLink } from "@/components/NavLink";
 import { AuthMenu } from "@/components/AuthMenu";
 import { BottomNav, MobileHeaderController } from "@/components/MobileChrome";
 import { getAuthSession } from "@/lib/auth";
+import { MilkmanButton } from "@/components/MilkmanButton";
+import { milkmanFlagOn } from "@/lib/milkman/config";
 import { cookies } from "next/headers";
 import { HeaderSeasonPicker } from "@/components/HeaderSeasonPicker";
 import { getCurrentSeason, getSeasons, SEASON_COOKIE } from "@/lib/queries";
@@ -197,6 +199,7 @@ export default async function RootLayout({
         </footer>
         <MobileHeaderController />
         <BottomNav authLinks={authLinks} />
+        {session && milkmanFlagOn() && <MilkmanButton />}
         {/* Bottom, above the nav: at the top a toast covers the live scoreboard
             right when the scorekeeper looks up to check a save. */}
         <Toaster

@@ -72,28 +72,12 @@ and the `gameId` / `userId` from the dispatch metadata the token route sets
 2. Set `USAGE_INGEST_URL` (`https://<site>/api/admin/usage/ingest`) and the same
    `USAGE_INGEST_TOKEN` as agent secrets (`lk agent --help` → secrets), then `just agent-deploy`.
 
-**Milkman agent (#190): not wired yet.** Copy `lib/usage/report.ts` into it and
-add the same callback with `source: 'milkman'` and the signed-in user's id:
+**Milkman agent: wired.** `agent-milkman/src/milkman/usage.py` is the same Python port
+(keep it in step with `lib/usage/report.ts`). `agent-milkman/src/milkman/main.py` reports at shutdown with
+`source: 'milkman'`, session id `<room name>:<job id>`, and the signed-in user's id from the dispatch
+metadata (no game id). Set the same two agent secrets on the Milkman agent.
 
-```ts
-import { reportSessionUsage } from './usage.ts';
-
-const startedAt = Date.now();
-ctx.addShutdownCallback(async () => {
-  if (!process.env.USAGE_INGEST_URL || !process.env.USAGE_INGEST_TOKEN) return;
-  await reportSessionUsage({
-    url: process.env.USAGE_INGEST_URL,
-    token: process.env.USAGE_INGEST_TOKEN,
-    source: 'milkman',
-    sessionId: `${ctx.room.name}:${ctx.job.id}`,
-    userId,                                // the signed-in user's id from the token/participant metadata
-    sessionMs: Date.now() - startedAt,     // billed as livekit/agent-session minutes
-    modelUsage: session.usage.modelUsage,
-  });
-});
-```
-
-`reportSessionUsage` never throws and posts once at shutdown. For long sessions
+`report_session_usage` never raises and posts once at shutdown. For long sessions
 that may crash, also call it from a `SessionUsageUpdated` handler (it is
 idempotent per `session_id`). Inference reports ids such as
 `deepgram/nova-3`, `openai/gpt-4.1-mini`, `cartesia/sonic-3`; those are the
@@ -120,6 +104,7 @@ From LiveKit's pricing (docs MCP `get_pricing_info`; <https://livekit.io/pricing
 - Inference STT, Deepgram Nova-3 (monolingual): $0.0048/min (Build/Ship) = $0.00008/s.
 - Inference LLM per 1M tokens (input / cached / output): GPT-4.1 mini $0.40 / $0.10 / $1.60; GPT-4.1 $2.00 / $0.50 / $8.00; GPT-4.1 nano $0.10 / $0.03 / $0.40.
 - Inference TTS, Cartesia Sonic 3: $50 per 1M characters (Build/Ship; Scale $37.50).
+- Inference TTS, Fish Audio S2.1 Pro (the Milkman): $15 per 1M characters (all plans), checked 2026-12-03.
 - Build plan includes $2.50 Inference credit (~50 min), which this tracker does not subtract.
 
 ## LiveKit usage API

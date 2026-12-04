@@ -45,6 +45,7 @@ stored as aggregates.
 | ------------------- | ------------------------------------------------------------------------------------------------ |
 | **Check-in**        | Mark yourself in or out for the next game from your account or the game page.                    |
 | **Locker Room posts** | Post and reply on the season board and game threads (account must be linked to a player).      |
+| **Ask the Milkman** | Voice-only assistant for signed-in members: "when is my next game?", "who leads in goals?". Read-only; off until `NEXT_PUBLIC_MILKMAN=1` ([docs](docs/MILKMAN.md)). |
 
 ### Scorekeeper
 
@@ -333,6 +334,7 @@ Project docs live in [`docs/`](docs/README.md):
 - [LOCAL-TESTING.md](docs/LOCAL-TESTING.md) — run locally, sign in as the seeded test users, and preview the mobile layout.
 - [SUPABASE.md](docs/SUPABASE.md) — Supabase CLI reference: local stack, migrations, pushing to cloud.
 - [RELEASING.md](docs/RELEASING.md) — branch model, migration pushes, and release tagging.
+- [MILKMAN.md](docs/MILKMAN.md) — the Milkman voice assistant: design, env vars, cost controls, deploy.
 - [OPERATIONS.md](docs/OPERATIONS.md) — ops runbook: refresh staging seed data, load a season.
 - [COSTS.md](docs/COSTS.md) — admin cost tracker for LiveKit/AI usage.
 - [EMAIL.md](docs/EMAIL.md) — auth email / custom SMTP setup.

@@ -42,6 +42,7 @@ this doc reflects what the migrations actually create.
 | `0032_game_voice_log.sql` | `game_voice_log` — admin-only record of voice-scorekeeper interactions per game |
 | `0033_ai_usage_costs.sql` | `ai_usage_events` (admin-read RLS; service-role inserts) and `ai_price_table` (admin CRUD), seeded with LiveKit rates. See [`COSTS.md`](./COSTS.md) |
 | `0034_tts_audio_seconds_price.sql` | $0 `ai_price_table` row for `cartesia/sonic-3` `tts_audio_seconds` (Sonic 3 bills per character), so voice sessions aren't flagged unpriced |
+| `0035_fishaudio_tts_price.sql` | `ai_price_table` rows for `fishaudio/s2.1-pro` (the Milkman's voice): `tts_characters` at $15 per 1M, `tts_audio_seconds` at $0 |
 
 Enum changes are isolated in `0003` on purpose: Postgres won't let a new enum
 value be used in the same transaction that adds it.

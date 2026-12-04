@@ -24,9 +24,11 @@ app/                  App Router routes (see Routes below)
   auth/callback/route.ts  fallback: magic-link code → session exchange
   api/                route handlers: cron/write-ups (Vercel cron), hooks/new-user (DB webhook), admin/usage/ingest (agent cost reports),
                       media/upload (admin-only Blob upload tokens), voice/token (LiveKit token +
-                      agent dispatch), mcp (scorekeeping MCP server)
+                      agent dispatch), mcp (scorekeeping MCP server), milkman/token + milkman/tools/[tool]
+                      (voice assistant, signed-in users; see MILKMAN.md)
   admin/players/export/route.ts  admin-only CSV download of the players list
   seasons/[slug]/recap/  recap page + summary-actions.ts (AI report) + media-actions.ts (gallery)
+agent-milkman/        separate Python (uv) project: the Milkman LiveKit voice agent (not in the root build)
 components/           shared components (mostly client/presentational)
   recap/              season recap sections: summary admin, jump bar, gallery + lightbox, uploader
 lib/
@@ -53,6 +55,7 @@ lib/
   paginate.ts         page slicing helper
   players-export.ts   admin player filters and formula-safe CSV columns
   *.test.ts           `bun test` specs for the pure modules
+  milkman/            Milkman voice assistant: tools, fuzzy name resolution, stats, spoken times, rate limit
   write-ups/          AI game write-ups: OpenRouter client, prompt, parse, data, generate
   usage/              AI/LiveKit cost tracker: price math, ingest auth+validation, agent reporter, stats (admin /admin/costs)
   supabase/           Supabase client factories + generated types
@@ -160,6 +163,8 @@ Route handlers:
 | --- | --- |
 | `/api/media/upload` | admin session (issues Vercel Blob client-upload tokens) |
 | `/admin/players/export` | admin session, else 403 (CSV of the current season's players, honoring the screen's `q` / `team` / `link` filters and an allowlisted `columns` set; names only when that param is missing or invalid) |
+| `/api/milkman/token` | signed-in Supabase session, else 401; per-user rate limit; 404 unless `NEXT_PUBLIC_MILKMAN=1` + LiveKit env (mints a LiveKit token and dispatches the `milkman` agent) |
+| `/api/milkman/tools/[tool]` | `Authorization: Bearer <tool pass>` signed by the token route, else 401 (read-only queries for the agent) |
 | `/api/cron/write-ups` | `Authorization: Bearer $CRON_SECRET` (Vercel cron, `vercel.json`) |
 | `/api/admin/usage/ingest` | `Authorization: Bearer $USAGE_INGEST_TOKEN` (≥32 chars, constant-time; LiveKit agents report usage here — see [COSTS.md](./COSTS.md)) |
 | `/api/hooks/new-user` | `x-webhook-secret: $NEW_USER_WEBHOOK_SECRET` (Supabase DB webhook) |

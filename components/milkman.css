@@ -1,0 +1,41 @@
+/* "Ask the Milkman" floating voice assistant. Kept out of globals.css. */
+.milkman-root {
+  position: fixed;
+  right: 16px;
+  bottom: calc(76px + env(safe-area-inset-bottom)); /* clear the mobile bottom nav */
+  z-index: 40;
+}
+@media (min-width: 768px) {
+  .milkman-root {
+    bottom: 24px;
+  }
+}
+/* Hidden on the immersive live-scoring screen. */
+body.chrome-off .milkman-root {
+  display: none;
+}
+.milkman-meter.lk-audio-bar-visualizer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 40px;
+  height: 32px;
+}
+.milkman-meter .lk-audio-bar {
+  display: block;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--ink-faint);
+  opacity: 0.45;
+}
+.milkman-meter .lk-audio-bar.lk-highlighted,
+.milkman-meter[data-lk-va-state="speaking"] .lk-audio-bar.lk-highlighted,
+.milkman-meter[data-lk-va-state="listening"] .lk-audio-bar.lk-highlighted {
+  background: var(--ice);
+  opacity: 1;
+}
+.milkman-meter[data-lk-va-state="thinking"] .lk-audio-bar.lk-highlighted {
+  background: var(--gold);
+  opacity: 1;
+}

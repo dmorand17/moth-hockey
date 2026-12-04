@@ -22,6 +22,9 @@ const eslintConfig = defineConfig([
     ".worktrees/**",
     // The voice agent is its own Python project (agent/).
     "agent/**",
+    // LiveKit Agents UI components, vendored as shipped (`bunx shadcn add @agents-ui/...`).
+    "components/agents-ui/**",
+    "hooks/agents-ui/**",
   ]),
 ]);
 

@@ -67,3 +67,10 @@ async def test_off_topic_turn():
 async def test_back_in_calls_mark_in():
     calls, _ = await run_turn("Garvin's back in")
     assert [c[0] for c in calls] == ["mark_in"]
+
+
+async def test_edit_the_lineup_asks_who_instead_of_declining():
+    calls, said = await run_turn("Can I edit the lineup?")
+    assert calls == []
+    assert not re.search(r"can't|cannot|screen", said, re.I)
+    assert re.search(r"\b(out|in|sub)\b", said, re.I)

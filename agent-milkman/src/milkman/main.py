@@ -47,16 +47,22 @@ config = load_config()
 
 # Time for the farewell to play before the agent leaves.
 FAREWELL_GRACE_SECONDS = 2.5
+# The end reason, set on the agent's participant so the tab can say why the call ended
+# (END_ATTRIBUTE in lib/milkman/ended.ts).
+END_ATTRIBUTE = "milkman.end"
 
 server = AgentServer()
 
 
 def make_ender(
-    session: AgentSession, shutdown: Callable[[str], None], call_later: Callable[..., object]
+    session: AgentSession,
+    shutdown: Callable[[str], None],
+    call_later: Callable[..., object],
+    announce: Callable[[str], None] = lambda why: None,
 ) -> Callable[[str, str | None], None]:
-    """Ends the job once: says the farewell if the session can still speak, then
-    shuts down after a grace period. Shutdown is scheduled first, so a closed
-    session (say() raises) cannot keep the job alive."""
+    """Ends the job once: announces why, says the farewell if the session can still
+    speak, then shuts down after a grace period. Shutdown is scheduled first, so a
+    closed session (say() raises) cannot keep the job alive."""
     ended = False
 
     def end(why: str, farewell: str | None) -> None:
@@ -64,6 +70,7 @@ def make_ender(
         if ended:
             return
         ended = True
+        announce(why)
         call_later(FAREWELL_GRACE_SECONDS if farewell else 0, shutdown, why)
         if farewell:
             try:
@@ -170,7 +177,14 @@ async def entrypoint(ctx: JobContext) -> None:
     # Cost controls: idle timeout (reset by anyone talking) and a hard cap.
     loop = asyncio.get_running_loop()
     idle: asyncio.TimerHandle | None = None
-    finish = make_ender(session, ctx.shutdown, loop.call_later)
+    end_tasks: set[asyncio.Task] = set()
+
+    def announce(why: str) -> None:
+        task = asyncio.ensure_future(ctx.room.local_participant.set_attributes({END_ATTRIBUTE: why}))
+        end_tasks.add(task)
+        task.add_done_callback(end_tasks.discard)
+
+    finish = make_ender(session, ctx.shutdown, loop.call_later, announce)
 
     def end(why: str, farewell: str | None) -> None:
         if idle:

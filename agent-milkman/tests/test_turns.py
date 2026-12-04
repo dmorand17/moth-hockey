@@ -116,3 +116,12 @@ async def test_a_player_session_has_no_check_in():
     tab = FakeTab(CHECK_IN_TAB)
     await run_turn("Blue twelve is out", browser=tab)
     assert not [m for m, _ in tab.calls if m.startswith("milkman.checkin")]
+
+
+async def test_edit_the_lineup_asks_who_instead_of_declining():
+    tab = FakeTab(CHECK_IN_TAB)  # the check-in screen is open
+    calls, said = await run_turn("Can I edit the lineup?", browser=tab, can_score=True)
+    # Reading the list is fine; changing it is not, because nobody was named.
+    assert calls == [] and [m for m, _ in tab.calls if m != "milkman.checkin.read"] == []
+    assert not any(w in said.lower() for w in ("can't", "cannot", "unable"))
+    assert any(w in said.lower() for w in (" out", " in", "sub"))

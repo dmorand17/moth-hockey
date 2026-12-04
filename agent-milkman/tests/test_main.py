@@ -40,3 +40,20 @@ def test_shutdown_still_happens_when_the_session_already_closed():
 def test_ends_only_once():
     _, shutdowns = run(FakeSession(), ("session closed", None), ("idle", "Okay, catch you later."))
     assert shutdowns == ["session closed"]
+
+
+def test_announces_the_reason_once_so_the_tab_can_say_why():
+    announced = []
+    end = make_ender(FakeSession(), lambda why: None, lambda delay, fn, *args: None, announced.append)
+    end("idle", "Okay, catch you later.")
+    end("user left", None)
+    assert announced == ["idle"]
+
+
+def test_end_attribute_matches_the_app():
+    from pathlib import Path
+
+    from milkman.main import END_ATTRIBUTE
+
+    app = (Path(__file__).parents[2] / "lib/milkman/ended.ts").read_text()
+    assert f'END_ATTRIBUTE = "{END_ATTRIBUTE}"' in app

@@ -578,6 +578,7 @@ export function LiveScoring({
           deps={voiceDeps}
           onTalkStart={onVoiceTalkStart}
           disabled={pending}
+          docked={sheet?.kind === "lineup"}
         />
       )}
 
@@ -1368,7 +1369,8 @@ function Sheet({
             {cancelLabel}
           </button>
         </header>
-        <div className="overflow-y-auto overscroll-contain p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] space-y-3">
+        {/* With voice docked above the sheet (.voice-dock), leave room for it. */}
+        <div className="overflow-y-auto overscroll-contain p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] [body:has(.voice-dock)_&]:pb-[calc(104px+env(safe-area-inset-bottom))] space-y-3">
           {children}
         </div>
       </div>

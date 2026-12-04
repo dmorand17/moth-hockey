@@ -28,3 +28,11 @@ export function scheduleFocus(
   const latestDate = [...weeks].reverse().find((w) => w.games.some((g) => g.status === "final"))?.date;
   return { liveDate, nextDate, latestDate, focusDate: liveDate ?? nextDate ?? latestDate };
 }
+
+// The live game a team is playing in right now, if any.
+export function teamLiveGame<G extends { home_team: { slug: string } | null; away_team: { slug: string } | null }>(
+  live: G[],
+  teamSlug: string,
+): G | null {
+  return live.find((g) => g.home_team?.slug === teamSlug || g.away_team?.slug === teamSlug) ?? null;
+}

@@ -3,6 +3,7 @@ import { DataTable } from "@/components/DataTable";
 import Link from "next/link";
 import { GameCard, GameList, GameRow, LiveScoreCard } from "@/components/GameRow";
 import { NextGameCard } from "@/components/NextGameCard";
+import { teamLiveGame } from "@/lib/game-status";
 import { ScrollFade } from "@/components/ScrollFade";
 import { TeamBadge } from "@/components/TeamBadge";
 import { SectionHeader } from "@/components/SectionHeader";
@@ -57,6 +58,9 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   const top = (key: "points" | "goals" | "assists") =>
     [...leaders].sort((a, b) => b[key] - a[key] || a.name.localeCompare(b.name))[0] ?? null;
   const liveDetail = (g: (typeof live)[number]) => `${formatPeriod(g.period)} · ${formatClock(g.clock_seconds)}`;
+  const myLive = myNext ? teamLiveGame(live, myNext.team.slug) : null;
+  // Phones: the player's own live game is already in their card above.
+  const otherLive = live.filter((g) => g.id !== myLive?.id);
   // Phones: live games get their own full-width cards above the strip, so the
   // strip runs next games (soonest first), then latest results (newest first).
   const strip = [...upcoming, ...recent.map((g) => ({ ...g, status: "final" as const }))];
@@ -95,7 +99,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
       {/* Linked players: their own next game and check-in, before anything else. */}
       {myNext && (
         <div className="rise md:max-w-xl">
-          <NextGameCard next={myNext} />
+          <NextGameCard next={myNext} live={myLive && { ...myLive, detail: liveDetail(myLive) }} />
         </div>
       )}
 
@@ -117,10 +121,10 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
       )}
 
       {/* PHONES: live games full width, then the scores strip (next, then latest results). */}
-      {(live.length > 0 || strip.length > 0) && (
+      {(otherLive.length > 0 || strip.length > 0) && (
         <section className="md:hidden rise delay-1 space-y-3">
-          <SectionHeader eyebrow={live.length > 0 ? "Live now" : "Next & latest"} title="Scores" linkHref={`/schedule${q}`} linkLabel="Schedule" />
-          {live.map((g) => (
+          <SectionHeader eyebrow={otherLive.length > 0 ? "Live now" : "Next & latest"} title="Scores" linkHref={`/schedule${q}`} linkLabel="Schedule" />
+          {otherLive.map((g) => (
             <LiveScoreCard
               key={g.id}
               id={g.id}
@@ -282,7 +286,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
         <aside className="space-y-8 md:space-y-10 min-w-0 min-[900px]:sticky min-[900px]:top-[calc(var(--header-h)+24px)]" aria-label="League leaders">
           <section className="rise delay-2">
             <SectionHeader
-              eyebrow={isPast ? season.name : `${season.name} · Final games`}
+              eyebrow={isPast ? season.name : `${season.name} · Regular season`}
               title="League leaders"
               linkHref={`/stats${q}`}
               linkLabel="All stats"

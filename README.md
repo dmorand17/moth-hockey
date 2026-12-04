@@ -27,7 +27,7 @@ stored as aggregates.
 
 | Feature             | What it does                                                                                     |
 | ------------------- | ------------------------------------------------------------------------------------------------ |
-| **Home**            | Live games first (a full-width live score card on phones), then upcoming games and recent results, standings, league leaders (final games only), and the Locker Room board. |
+| **Home**            | Live games first (a full-width live score card on phones), then upcoming games and recent results, standings, league leaders (final regular-season games, matching /stats), and the Locker Room board. |
 | **Season picker**   | A season dropdown in the site header switches Home, team pages, Standings, Schedule and Stats to a past season. The choice lasts for the browser session; a `?season=<id>` link overrides it. |
 | **Standings**       | Per-season point system (3-2-1 or 2-1-0) with full tiebreakers (pts → fewest PIM → fewest goals against → most goals for, then team name). |
 | **Team pages**      | Per-team roster grouped by forwards / defense / goalies with each player's season stats, plus team record, schedule, and a captain badge. Past-season teams open via `?season=<id>`. |
@@ -43,7 +43,7 @@ stored as aggregates.
 
 | Feature             | What it does                                                                                     |
 | ------------------- | ------------------------------------------------------------------------------------------------ |
-| **Check-in**        | Mark yourself in or out for the next game from the "Your next game" card at the top of Home, your account or the game page. |
+| **Check-in**        | Mark yourself in or out for the next game from the "Your next game" card at the top of Home, your account or the game page. While your team is playing, the Home card shows the live score instead. |
 | **Locker Room posts** | Post and reply on the season board and game threads (account must be linked to a player).      |
 | **Ask the Milkman** | Voice-only assistant for signed-in members, opened from the solid ice **Milkman** pill (or More → Ask the Milkman) that shows a short intro before you start: "when is my next game?", "who leads in goals?". Can open pages, mark you in or out and post to the board after a spoken or tapped yes. The live call reads like a chat with mute and a countdown before it ends, shrinks so a page it opens shows, and the panel says why a call ended and what it changed; tap an example to ask without talking first; off until `NEXT_PUBLIC_MILKMAN=1` ([docs](docs/MILKMAN.md)). |
 

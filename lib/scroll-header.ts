@@ -12,3 +12,11 @@ export function headerVisible(prevY: number, y: number, wasVisible: boolean, thr
   if (Math.abs(delta) < threshold) return wasVisible;
   return delta < 0;
 }
+
+// The floating Milkman pill: the header's rule, plus it comes back at the
+// bottom of the page, where the body's bottom padding keeps it off content.
+// Once away, it stays away until one of those happens, never on a pause.
+export function pillVisible(prevY: number, y: number, wasVisible: boolean, maxY: number, threshold = 8): boolean {
+  if (y >= maxY - threshold) return true;
+  return headerVisible(prevY, y, wasVisible, threshold, maxY);
+}

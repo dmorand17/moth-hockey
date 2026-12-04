@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isAwaitingResult, isUpcoming, scheduleFocus } from "./game-status";
+import { isAwaitingResult, isUpcoming, scheduleFocus, teamLiveGame } from "./game-status";
 
 const NOW = new Date("2026-06-10T20:00:00Z");
 const g = (status: "scheduled" | "live" | "final", scheduled_at: string) => ({ status, scheduled_at });
@@ -64,5 +64,19 @@ describe("scheduleFocus", () => {
 
   test("empty schedule has no focus", () => {
     expect(scheduleFocus([], NOW).focusDate).toBeUndefined();
+  });
+});
+
+describe("teamLiveGame", () => {
+  const live = [
+    { id: "1", home_team: { slug: "bruisers" }, away_team: { slug: "pucks" } },
+    { id: "2", home_team: { slug: "ice-holes" }, away_team: null },
+  ];
+  test("finds the live game a team is playing in, home or away", () => {
+    expect(teamLiveGame(live, "pucks")?.id).toBe("1");
+    expect(teamLiveGame(live, "ice-holes")?.id).toBe("2");
+  });
+  test("null when the team isn't playing", () => {
+    expect(teamLiveGame(live, "wolves")).toBeNull();
   });
 });

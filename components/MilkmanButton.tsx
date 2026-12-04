@@ -39,7 +39,7 @@ import {
 import { activeCheckIn } from "@/lib/milkman/checkin-registry";
 import { END_ATTRIBUTE, doneLine, endedMessage, type EndReason } from "@/lib/milkman/ended";
 import { startErrorMessage } from "@/lib/milkman/mic-error";
-import { headerVisible } from "@/lib/scroll-header";
+import { pillVisible } from "@/lib/scroll-header";
 import { callWarning } from "@/lib/milkman/countdown";
 import { listMyUpcomingGames, preflightBoardPost } from "@/app/milkman-actions";
 import { setAvailability } from "@/app/account/actions";
@@ -51,8 +51,8 @@ type Clock = () => { startedAt: number; lastActivity: number };
 
 /** Dispatch on window to open the Milkman panel from elsewhere (the phone More sheet). */
 export const MILKMAN_OPEN_EVENT = "moth:milkman-open";
-// How long scrolling must pause before a hidden pill comes back.
-const PILL_SETTLE_MS = 700;
+/** Dispatched when the phone More sheet opens, so the panel steps aside for it. */
+export const MORE_OPEN_EVENT = "moth:more-open";
 
 export function MilkmanButton({
   firstName,
@@ -85,7 +85,7 @@ export function MilkmanButton({
   const [muted, setMuted] = useState(false);
   // A tapped example, said for you once the Milkman has greeted.
   const [firstAsk, setFirstAsk] = useState<string | null>(null);
-  // Scrolling down the page hides the pill; scrolling up or stopping brings it back.
+  // Scrolling down the page hides the pill; scrolling up, the top or the bottom brings it back.
   const [away, setAway] = useState(false);
   const doneRef = useRef<string[]>([]);
   const router = useRouter();
@@ -236,29 +236,22 @@ export function MilkmanButton({
     window.addEventListener(MILKMAN_OPEN_EVENT, onOpen);
     return () => window.removeEventListener(MILKMAN_OPEN_EVENT, onOpen);
   }, []);
-  // Same rule as the phone header (lib/scroll-header.ts), plus a settle timer.
+  // See pillVisible (lib/scroll-header.ts): no coming back on a pause, so the
+  // pill doesn't land on the numbers someone stopped to read.
   useEffect(() => {
     let prevY = window.scrollY;
     let visible = true;
-    let settle: ReturnType<typeof setTimeout> | undefined;
-    const show = (next: boolean) => {
+    const onScroll = () => {
+      const y = window.scrollY;
+      const maxY = document.documentElement.scrollHeight - window.innerHeight;
+      const next = pillVisible(prevY, y, visible, maxY);
+      prevY = y;
       if (next === visible) return;
       visible = next;
       setAway(!next);
     };
-    const onScroll = () => {
-      const y = window.scrollY;
-      const maxY = document.documentElement.scrollHeight - window.innerHeight;
-      show(headerVisible(prevY, y, visible, 8, maxY));
-      prevY = y;
-      clearTimeout(settle);
-      settle = setTimeout(() => show(true), PILL_SETTLE_MS);
-    };
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      clearTimeout(settle);
-      window.removeEventListener("scroll", onScroll);
-    };
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   const live = Boolean(room && status === "live");
@@ -268,6 +261,24 @@ export function MilkmanButton({
     if (!live) setEnded(null);
     requestAnimationFrame(() => pillRef.current?.focus());
   };
+  // Out of a call, a tap anywhere outside the panel closes it. During a call it
+  // stays open so the person can use the pages behind it.
+  useEffect(() => {
+    if (!open || live || status === "connecting") return;
+    const onDown = (e: PointerEvent) => {
+      if (panelRef.current?.contains(e.target as Node)) return;
+      setOpen(false);
+      setEnded(null);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [open, live, status]);
+  // The phone More sheet opens over everything: collapse to the pill first.
+  useEffect(() => {
+    const onMore = () => setOpen(false);
+    window.addEventListener(MORE_OPEN_EVENT, onMore);
+    return () => window.removeEventListener(MORE_OPEN_EVENT, onMore);
+  }, []);
   // Focus moves into the panel when it opens. It isn't modal: the Milkman opens
   // pages behind it, and the person can keep using them.
   useEffect(() => {

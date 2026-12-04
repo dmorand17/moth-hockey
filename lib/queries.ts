@@ -421,7 +421,8 @@ export async function getRecentResults(seasonId: string, limit = 5): Promise<Res
 
 export type { ScoringLeader } from "./leaders";
 
-// Current-season scoring leaders from goal events in the season's final games
+// Current-season scoring leaders from goal events in the season's final
+// regular-season games
 // (live games don't count yet, matching /stats). Points earned while subbing
 // for another team don't count (see aggregateScoringLeaders). Penalty-shot
 // goals are tracked separately and excluded here.
@@ -432,7 +433,9 @@ export async function getScoringLeaders(seasonId: string): Promise<ScoringLeader
     .from("games")
     .select("id")
     .eq("season_id", seasonId)
-    .eq("status", "final");
+    .eq("status", "final")
+    // Regular season only, matching /stats' default (null kind = regular).
+    .or("kind.is.null,kind.eq.regular");
   const gameIds = (games ?? []).map((g) => g.id);
   if (gameIds.length === 0) return [];
 

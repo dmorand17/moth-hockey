@@ -1,66 +1,76 @@
-# M.O.T.H Hockey — Operations
+# M.O.T.H Hockey: Operations
 
-Runbook for recurring operational tasks against the deployed environments
-(staging / prod). One-time deploy setup lives in
-[`initial-build/DEPLOY.md`](./initial-build/DEPLOY.md).
+This runbook covers recurring tasks on the deployed environments (staging and prod). Read it when you need to reset staging data, load a season, or check on the voice agents.
 
-## Refreshing staging seed data (keep users)
+For first-time deploy setup, see [`initial-build/DEPLOY.md`](./initial-build/DEPLOY.md). For releases, see [`RELEASING.md`](./RELEASING.md).
 
-Use this when you want to **blow away the league data and reload the seed**, but
-keep the real accounts people have signed up with (so you can re-link players to
-them afterward). Unlike `supabase db reset --linked`, this never touches
-`auth.users`, `user_profiles`, or `user_roles`.
+## Reset staging data but keep users
 
-```bash
-set -a; source .env.staging; set +a   # provides SUPABASE_DB_URL (see .env.example)
-./scripts/reset-staging.sh
-```
+This wipes the league data on staging and reloads the seed. Real accounts and their roles stay, so you can link players to them again afterward. Unlike `supabase db reset --linked`, it never touches `auth.users`, `user_profiles` or `user_roles`.
 
-The script reads `SUPABASE_DB_URL`, falling back to the older `STAGING_DB_URL`.
+1. Make sure `.env.staging` has `SUPABASE_DB_URL` set to the staging **Session pooler** connection string (port 5432). The transaction pooler (port 6543) won't work, because the seed needs multi-statement transactions. Find it in the Supabase dashboard under Project Settings → Database → Connection string.
+2. Load the file into your shell and run the script:
 
-The wrapper runs two steps (you can also run them by hand, or paste the SQL into
-the dashboard SQL Editor):
+   ```bash
+   set -a; source .env.staging; set +a
+   ./scripts/reset-staging.sh
+   ```
+
+The script runs two SQL files. You can also run them yourself, or paste them into the dashboard SQL Editor:
 
 ```bash
 psql "$SUPABASE_DB_URL" -f supabase/reset-staging.sql   # wipe league data, keep users
-psql "$SUPABASE_DB_URL" -f supabase/seed.sql            # reload seed data
+psql "$SUPABASE_DB_URL" -f supabase/seed.sql            # reload the seed
 ```
 
-- `supabase/reset-staging.sql` truncates the league tables
-  (seasons/teams/players/games/stats/awards/rosters/captains/content) and
-  **preserves** `auth.users`, `auth.identities`, `user_profiles`, `user_roles`,
-  and `account_requests`. It uses `TRUNCATE` (not `DELETE`) so the team-captain
-  role-sync trigger doesn't fire — admins/scorekeepers keep their roles.
-- `TRUNCATE … CASCADE` also wipes every table with a foreign key into those:
-  `game_availability`, `game_subs`, `game_write_ups`, `schedule_skips`, and
-  **all** `posts` (site board included, not just game threads).
-- Use the **Session pooler** string (port 5432), not the transaction pooler
-  (6543) — the seed needs multi-statement transactions.
-- After reloading: **player↔user links are cleared** (players are recreated), so
-  re-link them in the admin UI. Captain assignments are cleared too — re-assign
-  as needed. `content_pages` is reset to the seed content.
-- This is safe to run on a schedule/CI: both files are re-runnable.
+What happens:
 
-## Loading a single season into an existing DB
+| Kept | Wiped |
+| --- | --- |
+| `auth.users`, `auth.identities`, `user_profiles`, `user_roles`, `account_requests` | Seasons, teams, players, rosters, games, game events and appearances, stats, awards, captains, `content_pages` |
 
-To add one season's data to an already-seeded database without re-running the
-whole seed (which would collide on existing rows), use a scoped, idempotent
-loader. `supabase/seed-spring-2025.sql` is the worked example — it's
-self-contained (creates the players it references with `on conflict do nothing`)
-and safe to re-run:
+The wipe uses `TRUNCATE … CASCADE`, so it also empties every table that points at those: `game_availability`, `game_subs`, `game_write_ups`, `schedule_skips`, and **all** `posts`, including the site-wide message board.
+
+After the reset:
+
+- Players are recreated, so every player-to-user link is gone. Link them again on `/admin/players`.
+- Captain assignments are gone. Assign them again. Users who were captains keep the `team_captain` role, because `TRUNCATE` skips the trigger that would remove it.
+- `content_pages` is back to the seed content. Admin edits are lost.
+- The seed also recreates the `@moth.test` test accounts.
+
+Both SQL files are safe to rerun.
+
+## Add one season to an existing database
+
+Rerunning the full seed on a database that already has data fails on duplicate rows. To add one season, use a scoped loader that is safe to rerun. `supabase/seed-spring-2025.sql` is the example. It creates the players it needs and skips rows that already exist.
 
 ```bash
 psql "$SUPABASE_DB_URL" -f supabase/seed-spring-2025.sql
 ```
 
-## Staging deploys for the Milkman agent
+## Keep Supabase from pausing
 
-The workflow `.github/workflows/deploy-milkman-agent-staging.yml` deploys `agent-milkman/` to the
-LiveKit Cloud `staging` deployment on push to `staging` (path-filtered) or `workflow_dispatch`. It
-needs the Ship plan or higher. Production agent deploys stay manual.
+Supabase pauses idle projects. The `keep-supabase-warm` GitHub workflow (`.github/workflows/keep-supabase-warm.yml`) pings staging and prod every day at 12:00 UTC. If a ping fails, it sends an alert through ntfy saying the project may be paused. Restore the project from the Supabase dashboard.
 
-One-time setup is in [`docs/MILKMAN.md`](./MILKMAN.md): `lk agent create`, commit `livekit.toml`,
-add the `LIVEKIT_URL` / `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` repo secrets, and set
-`LIVEKIT_AGENT_DEPLOYMENT_TARGET=staging` on the Vercel staging / Preview environment. Staging
-redeploys immediately disconnect active sessions (no drain period).
+You can also run the workflow by hand from the GitHub Actions tab.
 
+## Deploy and check the voice agents
+
+The voice scorekeeper and the Milkman run on LiveKit Cloud. They don't deploy with the app, so deploy them yourself after a release that changes them. Deploying disconnects active sessions, and each deploy recipe asks you to confirm.
+
+| Task | Scorekeeper | Milkman |
+| --- | --- | --- |
+| Deploy to production | `just deploy-scorekeeper` | `just deploy-milkman` |
+| Show status | `just status-scorekeeper` | `just status-milkman` |
+| Tail logs | `just logs-scorekeeper` | `just logs-milkman` |
+| Tail build logs | `just logs-scorekeeper --log-type build` | `just logs-milkman --log-type build` |
+
+### Milkman staging deployment
+
+The Milkman can also have a `staging` deployment on LiveKit Cloud. This needs the Ship plan or higher. To make the staging site use it, set `LIVEKIT_AGENT_DEPLOYMENT_TARGET=staging` on the Vercel staging / Preview environment. Leave it unset on Production.
+
+```bash
+just vercel-env LIVEKIT_AGENT_DEPLOYMENT_TARGET staging config
+```
+
+There is no CI workflow in the repo that deploys it. See [`MILKMAN.md`](./MILKMAN.md) for the one-time LiveKit setup. Redeploying staging disconnects active sessions right away, with no drain period.

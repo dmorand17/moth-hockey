@@ -1,161 +1,131 @@
 # Email / SMTP
 
-How auth emails (magic links, signup confirmations) are sent, and how to fix
-the **"email rate limit exceeded"** error in production.
+This guide covers the two kinds of email the app sends: sign-in emails from Supabase Auth, and the "new signup" email to an admin. Read it to set up email for staging or prod, or to fix the "Email rate limit exceeded" error.
 
-## The problem
+Locally you need none of this. The local stack sends every email to Mailpit (http://127.0.0.1:54324), which has no limit. See [`LOCAL-TESTING.md`](./LOCAL-TESTING.md).
 
-Supabase Auth sends the sign-in / sign-up emails. Out of the box it uses
-Supabase's **built-in email service, which is heavily rate-limited and _not_
-meant for production** — only a handful of emails per hour across the whole
-project. Once a few people sign up or request magic links in the same hour,
-further sends fail with:
+| Email | Sent by | Configured in |
+| --- | --- | --- |
+| Sign-in and signup links | Supabase Auth | Supabase dashboard, per project |
+| "New M.O.T.H signup" to an admin | The app (`app/api/hooks/new-user`) | Vercel env vars plus a Supabase Database Webhook |
+
+## Fix "Email rate limit exceeded"
+
+Supabase's built-in email service only sends a few emails an hour for the whole project. It isn't meant for production. Once a few people sign up or ask for sign-in links in the same hour, more sends fail with:
 
 > Email rate limit exceeded
 
-Locally this never happens: `supabase start` routes all mail to **Mailpit**
-(`http://127.0.0.1:54324`), which has no limit. Staging sees little traffic.
-It's **production** (`fpvqzzkauhifixnzppwh`) that hits the wall.
+Every sign-in sends an email, so a burst of logins can hit the limit too. Prod (`fpvqzzkauhifixnzppwh`) is where this happens. Staging sees little traffic.
 
-## The fix: use your own SMTP provider
-
-Configure a real email provider so sending is governed by _their_ limits, not
-Supabase's tiny built-in cap.
+The fix is to send through your own SMTP provider, so its limits apply instead.
 
 ### 1. Pick a provider
 
-| Provider | Notes |
-|----------|-------|
-| **Amazon SES** | Fits our AWS default. Cheapest at volume. Needs domain verification + a request to leave the SES sandbox. |
-| **Resend** | Fastest setup, generous free tier, good DX. |
-| **Postmark** | Excellent deliverability for transactional mail. |
-| **SendGrid** | Widely supported. |
+Any provider that gives you an SMTP host, port, username and password works.
 
-Any of them work — they all expose an SMTP host/port/username/password. For a
-small beer-league app, **Resend** is the quickest to stand up; **SES** is the
-natural choice if we want to stay in AWS.
+| Provider | Notes |
+| --- | --- |
+| Resend | Quickest to set up. Generous free tier. |
+| Amazon SES | Cheapest at volume. Needs domain verification and a request to leave the SES sandbox. |
+| Postmark | Strong deliverability for transactional email. |
+| SendGrid | Widely supported. |
+
+`.env.example` defaults `SMTP_HOST` to `smtp.hostinger.com`, for a Hostinger mailbox.
 
 ### 2. Verify your sending domain
 
-In the provider, verify the domain you'll send **From** (e.g.
-`noreply@yourdomain`) by adding the DNS records they give you (SPF / DKIM, and
-DMARC if offered). Emails from an unverified domain land in spam or get
-rejected.
+In the provider, verify the domain you send from (for example `noreply@yourdomain`). Add the DNS records it gives you: SPF and DKIM, plus DMARC if offered. Mail from an unverified domain lands in spam or is rejected.
 
-### 3. Add custom SMTP to Supabase (prod)
+### 3. Turn on custom SMTP in Supabase
 
-Dashboard → project `fpvqzzkauhifixnzppwh` → **Authentication → Emails → SMTP
-Settings** → enable **Custom SMTP** and fill in:
+1. Open the Supabase dashboard for the project.
+2. Go to **Authentication → Emails → SMTP Settings** and turn on **Custom SMTP**.
+3. Fill in:
 
-- **Sender email** — the verified From address (e.g. `noreply@yourdomain`)
-- **Sender name** — e.g. `M.O.T.H Hockey`
-- **Host / Port** — from the provider (commonly `587` STARTTLS, or `465` TLS)
-- **Username / Password** — the provider's SMTP credentials / API key
+   | Field | Value |
+   | --- | --- |
+   | Sender email | Your verified address, such as `noreply@yourdomain` |
+   | Sender name | `M.O.T.H Hockey` |
+   | Host, Port | From the provider. Usually `465` (TLS) or `587` (STARTTLS). |
+   | Username, Password | The provider's SMTP credentials or API key |
 
-Save, then send yourself a test (trigger a magic link from `/login`).
+4. Save, then ask for a sign-in link from `/login` to test it.
 
-### 4. Raise the auth email rate limit
+### 4. Raise the email rate limit
 
-Dashboard → **Authentication → Rate Limits** → increase **"Rate limit for
-sending emails"** (the built-in default is tiny). With your own SMTP you can
-set a sane number; the provider's own limits are the real ceiling.
+Go to **Authentication → Rate Limits** and raise **Rate limit for sending emails**. With your own SMTP, the provider's limits are the real ceiling.
 
-## Interim mitigations (before SMTP is set up)
+Staging and prod are set up separately. Repeat these steps for each project that needs it.
 
-- The built-in limit **resets hourly** — affected users can retry later.
-- Sign-**in** for existing users still costs the same email budget as signup
-  (both send a link), so a burst of logins can also trip it.
-- To unblock one person immediately, an admin can create/confirm them directly:
-  Dashboard → **Authentication → Users → Add user** (mark email confirmed), then
-  link them to their player row in `/admin/users` → Players.
+### Until SMTP is set up
 
-## New-user signup notifications
+- The built-in limit resets every hour. People can try again later.
+- To let one person in right away, create them yourself: Supabase dashboard → **Authentication → Users → Add user**, and mark the email as confirmed. Then link them to their player on `/admin/players`.
 
-Separate from auth email: when someone registers, we email an **admin** so they
-know to link the new account to a roster player. This does **not** go through
-Supabase Auth — it's our own route sending over SMTP.
+## Set up the new-signup email
 
-### How it flows
+When someone signs up, the app emails an admin so they can link the new account to a roster player. This doesn't go through Supabase Auth. The app sends it over SMTP itself.
 
-1. A user signs up → a row lands in `auth.users`.
-2. The `handle_new_auth_user` trigger (migration `0004_auth_roles.sql`) seeds a
-   `public.user_profiles` row with their email + name.
-3. A **Supabase Database Webhook** on `INSERT` to `public.user_profiles` POSTs
-   the new row to `app/api/hooks/new-user`.
-4. The route verifies a shared secret, then emails `ADMIN_NOTIFY_EMAIL` via
-   `nodemailer` with a link to `/admin/players`.
+How it works:
 
-We hook `user_profiles` rather than `auth.users` because the webhook payload
-carries the `email` and `full_name` we need directly, and it's a public-schema
-table the dashboard can target cleanly.
+1. Someone signs up, which adds a row to `auth.users`.
+2. The `handle_new_auth_user` trigger (migration `0004_auth_roles.sql`) adds a `public.user_profiles` row with their email and name.
+3. A Supabase Database Webhook on `INSERT` into `public.user_profiles` sends the new row to `/api/hooks/new-user`.
+4. The route checks a shared secret, then emails `ADMIN_NOTIFY_EMAIL` with `nodemailer`. The email links to `/admin/players`.
 
-### Why the dashboard, not a migration
+The webhook watches `user_profiles`, not `auth.users`, because that row already carries the `email` and `full_name` the email needs.
 
-Database Webhooks are ultimately a trigger calling `supabase_functions.http_request()`,
-so they *can* live in a migration — but this one is configured in the
-**dashboard per project**, on purpose:
+### 1. Add the env vars in Vercel
 
-- It carries the `x-webhook-secret` value. Putting that in a migration commits a
-  **secret to git**, which we don't do.
-- The target URL is **environment-specific** (staging vs. prod Vercel URLs). A
-  migration applies identically everywhere it runs, so a hardcoded URL would be
-  wrong for at least one environment and meaningless locally.
-- It's the same class of per-project config as the SMTP settings above.
+Add these to each Vercel environment (Production, Preview) as server variables. Don't prefix them with `NEXT_PUBLIC_`. You can reuse the SMTP credentials from the Auth setup above.
 
-If we ever want it version-controlled and identical across environments, revisit
-this — a migration referencing a Vault secret + a per-env URL GUC would be the
-path. It isn't worth that today.
+| Variable | Value |
+| --- | --- |
+| `NEW_USER_WEBHOOK_SECRET` | A random string. The webhook sends the same value. |
+| `ADMIN_NOTIFY_EMAIL` | Who gets the "new signup" email |
+| `SMTP_HOST` | The provider's SMTP host |
+| `SMTP_PORT` | `465` for TLS (the default) or `587` for STARTTLS |
+| `SMTP_USER`, `SMTP_PASS` | The provider's SMTP credentials |
+| `SMTP_FROM` | Your verified From address. Defaults to `SMTP_USER`. |
 
-### 1. Set the server env vars (Vercel)
+To add one from the terminal:
 
-In the Vercel project, add these to the target environment (**Production** /
-**Preview**), as plain server vars — **not** `NEXT_PUBLIC_*`. See
-`.env.example` (the "App" section) for the full list:
-
-- `NEW_USER_WEBHOOK_SECRET` — a random shared secret (also set as the webhook
-  header below)
-- `ADMIN_NOTIFY_EMAIL` — who gets the "new signup" email
-- `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` — the provider's SMTP
-  creds (port `465` = TLS, `587` = STARTTLS)
-- `SMTP_FROM` — verified From address (defaults to `SMTP_USER` if unset)
-
-These can reuse the same provider credentials as the custom Auth SMTP above.
+```bash
+just vercel-env NEW_USER_WEBHOOK_SECRET prod
+```
 
 ### 2. Create the Database Webhook
 
-Dashboard → **Integrations → Webhooks → Create a new hook** (direct link:
-`https://supabase.com/dashboard/project/<project-ref>/integrations/webhooks/overview`).
-Webhooks are a wrapper around triggers using the **`pg_net`** extension — if the
-option is unavailable or the hook never fires, enable `pg_net` under **Database
-→ Extensions** first.
+The webhook is set up in the dashboard, per project, not in a migration. It holds the secret, which must stay out of git, and its URL differs between staging and prod.
 
-- **Table** — `public.user_profiles`
-- **Events** — `INSERT` only
-- **Type** — HTTP Request, method `POST`
-- **URL** — `https://<your-domain>/api/hooks/new-user`
-- **HTTP Headers** — add `x-webhook-secret` = the same value as
-  `NEW_USER_WEBHOOK_SECRET`
+1. Open **Integrations → Webhooks → Create a new hook** (`https://supabase.com/dashboard/project/<project-ref>/integrations/webhooks/overview`).
+2. Fill in:
 
-### 3. Test
+   | Field | Value |
+   | --- | --- |
+   | Table | `public.user_profiles` |
+   | Events | `INSERT` only |
+   | Type | HTTP Request, method `POST` |
+   | URL | `https://<your-domain>/api/hooks/new-user` |
+   | HTTP Headers | `x-webhook-secret` set to the value of `NEW_USER_WEBHOOK_SECRET` |
 
-Create a user (Dashboard → **Authentication → Users → Add user**, or sign up
-through `/login`). The admin address should receive a "New M.O.T.H signup"
-email. If not, check the webhook's delivery log in the dashboard and the Vercel
-function logs. The route returns:
+Webhooks need the `pg_net` extension. If the option is missing or the hook never fires, turn on `pg_net` under **Database → Extensions**.
 
-- `401` — secret missing or mismatched
-- `500 email_not_configured` — an SMTP var or `ADMIN_NOTIFY_EMAIL` is unset
-- `502 send_failed` — SMTP rejected the send (check host/port/creds)
+### 3. Test it
 
-Locally there's no Vercel target, so the webhook isn't exercised; test in a
-deployed environment.
+Create a user: sign up at `/signup`, or use **Authentication → Users → Add user** in the dashboard. The admin address should get a "New M.O.T.H signup" email.
 
-## Notes
+If it doesn't arrive, check the webhook's delivery log in Supabase and the function logs in Vercel. The route returns:
 
-- The **publishable/anon key is safe to expose**; the SMTP password and the
-  Supabase **service_role/secret** key are not — keep them in the dashboard,
-  never in `NEXT_PUBLIC_*` or git.
-- This is a **per-project** setting. Staging and prod are configured
-  independently; local uses Mailpit and needs nothing.
-- Deliverability tip: set up **SPF + DKIM** (and ideally DMARC) for the sending
-  domain, or magic links will land in spam.
+| Status | Meaning |
+| --- | --- |
+| `401` | The secret is missing or doesn't match. |
+| `500 email_not_configured` | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS` or `ADMIN_NOTIFY_EMAIL` is unset. |
+| `502 send_failed` | The SMTP server rejected the email. Check host, port and credentials. |
+
+The webhook isn't set up on the local stack, so test this on staging.
+
+## Keep secrets safe
+
+- The publishable key is safe to share.
+- The SMTP password and the Supabase secret key are not. Keep them in the Supabase and Vercel dashboards. Never put them in `NEXT_PUBLIC_*` variables or in git.

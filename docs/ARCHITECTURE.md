@@ -1,186 +1,172 @@
 # Architecture
 
-Current-state map of how M.O.T.H Hockey is built. For *why* things are the way
-they are (scope, decisions, league rules), see
-[`initial-build/PLAN.md`](./initial-build/PLAN.md).
+How M.O.T.H Hockey is built today: the stack, where code lives, how pages read and write data, and how auth works. Read it before you add a route, an action, or a Supabase call. For *why* things are this way (scope, decisions, league rules), see [`initial-build/PLAN.md`](./initial-build/PLAN.md).
 
 ## Stack
 
-- **Next.js 16** (App Router) + **React 19** — server-first rendering.
-- **Tailwind v4** — configured in CSS (`app/globals.css`), not `tailwind.config.*`.
-- **Supabase** — Postgres + Auth (+ Realtime, planned for the live boxscore).
-- **bun** — package manager and runtime (`bun.lock`).
-- **TypeScript** — path alias `@/*` → repo root (`tsconfig.json`).
+| Piece | Notes |
+| --- | --- |
+| Next.js 16 (App Router) + React 19 | Server-first rendering. APIs differ from older versions. |
+| Tailwind v4 | Configured in `app/globals.css`. There is no `tailwind.config.*`. |
+| Supabase | Postgres and Auth. |
+| Vercel | Hosting, cron (`vercel.json`), and Blob storage for recap media. |
+| bun | Package manager and runtime (`bun.lock`). |
+| TypeScript | The `@/*` path alias points at the repo root (`tsconfig.json`). |
+| LiveKit Agents (Python, uv) | The two voice agents in `agent/` and `agent-milkman/`. They deploy to LiveKit Cloud, not Vercel. |
 
-## Directory layout
+## Where code lives
 
 ```
-app/                  App Router routes (see Routes below)
-  layout.tsx          root layout: fonts, header nav (role-aware), footer
-  globals.css         Tailwind v4 entrypoint + design tokens
-  <route>/page.tsx    a route (Server Component by default)
-  <route>/actions.ts  server actions ("use server") for that route's mutations
-  auth/confirm/       magic-link landing page; POSTs to verify the token
-  auth/callback/route.ts  fallback: magic-link code → session exchange
-  api/                route handlers: cron/write-ups (Vercel cron), hooks/new-user (DB webhook), admin/usage/ingest (agent cost reports),
-                      media/upload (admin-only Blob upload tokens), voice/token (LiveKit token +
-                      agent dispatch), mcp (scorekeeping MCP server), milkman/token + milkman/tools/[tool]
-                      (voice assistant, signed-in users; see MILKMAN.md)
-  admin/players/export/route.ts  admin-only CSV download of the players list
-  seasons/[slug]/recap/  recap page + summary-actions.ts (AI report) + media-actions.ts (gallery)
-agent-milkman/        separate Python (uv) project: the Milkman LiveKit voice agent (not in the root build)
-components/           shared components (mostly client/presentational)
-  recap/              season recap sections: summary admin, jump bar, gallery + lightbox, uploader
+app/                    App Router routes (see Routes below)
+  layout.tsx            root layout: fonts, role-aware header nav, footer
+  globals.css           Tailwind v4 entry point and design tokens
+  <route>/page.tsx      a route (Server Component by default)
+  <route>/actions.ts    server actions ("use server") for that route's writes
+  auth/confirm/         magic-link landing page; POSTs to verify the token
+  auth/callback/        fallback: exchanges a magic-link code for a session
+  api/                  route handlers (see Route handlers below)
+  admin/players/export/ admin-only CSV download of the players list
+  seasons/[slug]/recap/ recap page, summary-actions.ts (AI report), media-actions.ts (gallery)
+  post-actions.ts       message board writes
+  season-actions.ts     header season picker
+  milkman-actions.ts    read-only helpers the Milkman's browser bridge calls
+components/             shared components (mostly client and presentational)
+  recap/                season recap sections: summary admin, jump bar, gallery, lightbox, uploader
 lib/
-  scoring/            live-game writes (goal, penalty, period, clock, undo) shared by the
-                      scorekeeper server actions and the MCP server; pure validators
-  voice/              voice + MCP tool mapping, roster name/number resolution, RPC contract
-  mcp/                MCP tool definitions, bearer auth, service-role backend
-  queries.ts          server-side read helpers (typed Supabase selects)
-  auth.ts             session + role gating (getAuthSession / requireRole / …)
-  format.ts           pure formatters (clock, period labels)
-  matchup.ts          pure matchup stats (game preview + write-ups)
-  leaders.ts          scoring-leader aggregation
-  box-score.ts        box score stat lines from lineup + events
-  board.ts            message-board helpers
-  awards.ts           award labels, display order, badge styling
-  seasons.ts          season identity/lifecycle (recap target, slugs)
-  season-schedule.ts  round-robin schedule generation
-  season-finalize.ts  season totals, champion, proposed award winners
-  season-recap.ts     season recap computations (moments, leaders, jump links)
-  recap-summary/      AI season report: facts, prompt, output checks, admin controls
-  media.ts            recap media rules: paths, types/limits, URL checks, reorder, lightbox nav
-  storage.ts          the only server touchpoint with Vercel Blob (head, delete, upload tokens)
-  lineup-availability.ts  writes scorekeeper check-in back to game_availability
-  paginate.ts         page slicing helper
-  players-export.ts   admin player filters and formula-safe CSV columns
-  *.test.ts           `bun test` specs for the pure modules
-  milkman/            Milkman voice assistant: tools, fuzzy name resolution, stats, spoken times, rate limit,
-                      tab RPC handlers, and pre-game check-in (checkin.ts + checkin-registry.ts, the bridge
-                      the open check-in screen registers)
-  write-ups/          AI game write-ups: OpenRouter client, prompt, parse, data, generate
-  usage/              AI/LiveKit cost tracker: price math, ingest auth+validation, agent reporter, stats (admin /admin/costs)
-  supabase/           Supabase client factories + generated types
-proxy.ts              Next 16 middleware (refreshes the auth cookie per request)
-scripts/              dev-lan.sh, supabase-push.sh, reset-staging.sh, local/ seed helpers
-vercel.json           Vercel cron schedule (daily /api/cron/write-ups)
-agent/                voice scorekeeper agent (LiveKit Agents, Python/uv), its own project + Dockerfile;
-                      deployed to LiveKit Cloud, not Vercel
-supabase/             migrations/, seed.sql, config.toml (local stack), templates/ (auth
-                      emails), reset-staging.sql, seed-spring-2025.sql
-docs/                 this folder
+  queries.ts            server-side read helpers (typed Supabase selects)
+  auth.ts               session and role gating
+  supabase/             Supabase client factories and generated types
+  scoring/              live-game writes (goal, penalty, period, clock, undo) shared by the
+                        scorekeeper actions and the MCP server; pure validators
+  voice/                voice scorekeeper: command mapping, roster name/number resolution,
+                        RPC contract, voice log checks
+  mcp/                  MCP tool definitions, bearer auth, service-role backend
+  milkman/              Milkman voice assistant: tools, fuzzy name resolution, stats, spoken
+                        times, rate limit, model settings, tab RPC handlers, pre-game check-in
+                        (checkin.ts + checkin-registry.ts, the bridge the open check-in screen registers)
+  write-ups/            AI game write-ups: OpenRouter client, prompt, parse, data, generate
+  recap-summary/        AI season report: facts, prompt, output checks, admin controls
+  usage/                AI and LiveKit cost tracker: price math, ingest auth and validation,
+                        agent reporter, stats (see COSTS.md)
+  box-score.ts          box score stat lines from the lineup and events
+  lineup-availability.ts writes the scorekeeper's check-in back to game_availability
+  matchup.ts            matchup stats (game preview and write-ups)
+  leaders.ts            scoring leaders
+  standings.ts          standings and tiebreakers
+  board.ts              message board helpers
+  awards.ts             award labels, display order, badge styles
+  seasons.ts            season identity and lifecycle (recap target, slugs)
+  season-schedule.ts    round-robin schedule generation
+  season-finalize.ts    season totals, champion, proposed award winners
+  season-recap.ts       recap computations (moments, leaders, jump links)
+  media.ts              recap media rules: paths, types and limits, URL checks, reorder
+  storage.ts            the only server code that talks to Vercel Blob
+  players-export.ts     admin player filters and formula-safe CSV columns
+  format.ts, timezone.ts, paginate.ts, …  small pure helpers
+  *.test.ts             `bun test` specs for the pure modules
+proxy.ts                Next 16 middleware: refreshes the auth cookie on each request
+vercel.json             Vercel cron (daily /api/cron/write-ups)
+agent/                  voice scorekeeper agent (Python/uv project with its own Dockerfile)
+agent-milkman/          Milkman voice agent (Python/uv project with its own Dockerfile)
+scripts/                dev-lan.sh, supabase-push.sh, reset-staging.sh, local/ (sample seed)
+supabase/               migrations/, seed.sql, config.toml (local stack), templates/ (auth
+                        emails), reset-staging.sql, seed-spring-2025.sql
+docs/                   this folder
 ```
 
-## Rendering & data flow
+## How pages read and write data
 
-- **Reads:** pages are React Server Components. They call typed helpers in
-  `lib/queries.ts`, which use the server Supabase client. Stats and standings are
-  **derived** at query time from `game_events` (not stored) — see
-  [`DATABASE.md`](./DATABASE.md).
-- **Writes:** each route keeps its mutations in a colocated `actions.ts`
-  (`"use server"`). Examples: `app/score/[gameId]/actions.ts`,
-  `app/admin/seasons/actions.ts`. Actions call `requireRole(...)` first, then write
-  via the server client; RLS is the second line of defense in Postgres.
-- **Season recap AI report:** an admin server action builds a facts JSON from the
-  page's own data (`lib/recap-summary/facts.ts`), calls OpenRouter, and writes a
-  draft to `season_recap_drafts`. Publishing copies it to `season_recaps`, the only
-  table the public can read. The page itself is computed live on every request.
-- **Recap media:** the browser uploads straight to Vercel Blob (`upload()` from
-  `@vercel/blob/client`), using a token from `/api/media/upload` that is issued only
-  to admins and only for `seasons/{slug}/` (`dev/seasons/{slug}/` outside
-  production). The browser then calls `recordSeasonMedia`, which checks the URL and
-  the blob's real type/size before inserting the `season_media` row.
-- **Interactive UI** is isolated to client components (`"use client"`): e.g.
-  `components/LiveScoring.tsx`, `components/RosterCheckIn.tsx`,
-  `components/StatsExplorer.tsx`, `app/admin/seasons/color-swatches.tsx`.
+- **Reads.** Pages are React Server Components. They call typed helpers in `lib/queries.ts`, which use the server Supabase client. Stats and standings are computed at query time from `game_events`, not stored, until a season is finalized. See [`DATABASE.md`](./DATABASE.md).
+- **Writes.** Each route keeps its writes in a colocated `actions.ts` (`"use server"`), such as `app/score/[gameId]/actions.ts` or `app/admin/seasons/actions.ts`. An action calls `requireRole(...)` first, then writes with the server client. Row-level security (RLS) in Postgres is the second check.
+- **Interactive UI** lives in client components (`"use client"`), such as `components/LiveScoring.tsx`, `components/RosterCheckIn.tsx`, `components/StatsExplorer.tsx` and `app/admin/seasons/color-swatches.tsx`.
+- **Season recap AI report.** An admin action builds a facts JSON from the page's own data (`lib/recap-summary/facts.ts`), calls OpenRouter, and saves a draft to `season_recap_drafts`. Publishing copies it to `season_recaps`, which the public can read. The rest of the recap page is computed on every request.
+- **Recap media.** The browser uploads straight to Vercel Blob with `upload()` from `@vercel/blob/client`. It gets a token from `/api/media/upload`, which only admins can get, and only for `seasons/{slug}/` (`dev/seasons/{slug}/` outside production). The browser then calls `recordSeasonMedia`, which checks the URL and the blob's real type and size before it inserts the `season_media` row.
 
-## Supabase client split
+## Supabase clients
 
-Five entrypoints, each for a different execution context:
+Pick the client that matches where your code runs.
 
-| File | Context | Purpose |
+| File | Runs in | Use it for |
 | --- | --- | --- |
-| `lib/supabase/server.ts` | RSC / route handlers / server actions | Server client bound to the request cookie store |
-| `lib/supabase/service.ts` | server jobs with no user session | Service-role client (`SUPABASE_SECRET_KEY`, bypasses RLS); used by `app/api/cron/write-ups/route.ts` and `lib/write-ups/generate.ts` |
-| `lib/supabase/client.ts` | browser (`"use client"`) | Browser client for client components |
-| `lib/supabase/middleware.ts` | `updateAuthSession()` | Refreshes the JWT + rewrites auth cookies on each request |
-| `proxy.ts` (repo root) | Next 16 middleware | Wires `updateAuthSession` for all non-static routes |
+| `lib/supabase/server.ts` | Server Components, route handlers, server actions | The normal server client, bound to the request's cookies. RLS applies as the signed-in user. |
+| `lib/supabase/service.ts` | Server jobs with no user session | Service-role client (`SUPABASE_SECRET_KEY`). **Bypasses RLS.** Used by the write-up cron (`app/api/cron/write-ups/route.ts`, `lib/write-ups/generate.ts`), the cost tracker (`lib/usage/store.ts`) and the MCP server (`lib/mcp/backend.ts`). |
+| `lib/supabase/client.ts` | Browser (`"use client"`) | Client components |
+| `lib/supabase/middleware.ts` | `updateAuthSession()` | Refreshes the session token and rewrites auth cookies on each request |
+| `proxy.ts` (repo root) | Next 16 middleware | Calls `updateAuthSession` for every non-static route |
 
-`lib/supabase/database.types.ts` holds the generated DB types consumed by every
-client (`createServerClient<Database>`, etc.).
+Every client is typed with `lib/supabase/database.types.ts`, which is generated (see [`DEVELOPMENT.md`](./DEVELOPMENT.md#regenerate-the-db-types)).
 
-> **Next 16 note:** middleware is the file `proxy.ts` exporting `proxy(...)` —
-> Next 16 renamed `middleware.ts` → `proxy.ts`. The `lib/supabase/middleware.ts`
-> helper is just where the refresh logic lives.
+Next 16 renamed `middleware.ts` to `proxy.ts`, which exports `proxy(...)`. `lib/supabase/middleware.ts` only holds the refresh logic.
 
-## Auth & roles
+## Auth and roles
 
-- **Passwordless magic link.** `/login` and `/signup` call
-  `supabase.auth.signInWithOtp(...)`; the emailed link goes to
-  `/auth/confirm?token_hash=…`. `app/auth/confirm/page.tsx` renders a button
-  that POSTs to `app/auth/confirm/actions.ts`, which calls `verifyOtp` and sets
-  the session cookie. Verifying only on POST means email link scanners (which
-  GET the link) can't burn the one-time token. `app/auth/callback/route.ts`
-  (`exchangeCodeForSession`) remains as a fallback; it rebuilds redirect URLs
-  from the request `host` to avoid Next dev's `127.0.0.1`→`localhost`
-  cookie-stranding.
-- **Role gating** lives in `lib/auth.ts`:
-  - `getAuthSession()` → `{ userId, email, role }` (role from `user_roles`).
-  - `requireRole([...])` → hard gate; redirects to `/login` or `/?error=forbidden`.
-  - `getSessionIfRole([...])` → soft gate; returns the session or `null` without
-    redirecting (for pages that render publicly but reveal extra UI to some roles).
-- **RLS** enforces the same rules at the database layer via helper functions
-  (`is_admin()`, `is_scorekeeper_or_admin()`, `is_team_captain_or_admin()`).
-  See [`DATABASE.md`](./DATABASE.md).
-- Roles are currently **single-valued** per user. A planned move to many-to-many
-  is designed in [`initial-build/MULTI-ROLE.md`](./initial-build/MULTI-ROLE.md)
-  (not yet implemented).
+### Sign-in
+
+Sign-in is a passwordless magic link.
+
+1. `/login` and `/signup` call `supabase.auth.signInWithOtp(...)`.
+2. The emailed link goes to `/auth/confirm?token_hash=…`.
+3. `app/auth/confirm/page.tsx` shows a button. It POSTs to `app/auth/confirm/actions.ts`, which calls `verifyOtp` and sets the session cookie.
+
+Verifying only on POST means email link scanners, which GET the link, can't use up the one-time token. `app/auth/callback/route.ts` (`exchangeCodeForSession`) remains as a fallback. It builds redirect URLs from the request's `host` header, so Next dev's `127.0.0.1` → `localhost` switch doesn't strand the cookie.
+
+### Roles
+
+Each user has exactly one role, stored in `user_roles`: `admin`, `scorekeeper`, `team_captain` or `player`. New signups get `player`. A move to multiple roles per user is designed in [`initial-build/MULTI-ROLE.md`](./initial-build/MULTI-ROLE.md) but not built.
+
+Gate code with the helpers in `lib/auth.ts`:
+
+| Helper | Returns | Use when |
+| --- | --- | --- |
+| `getAuthSession()` | `{ userId, email, role }` or `null` | You need the current user |
+| `requireRole([...])` | The session. Redirects to `/login` if signed out, or to `/?error=forbidden` if the role is wrong. | The page or action is role-only |
+| `getSessionIfRole([...])` | The session, or `null`. Never redirects. | The page is public but shows extra UI to some roles |
+| `getBoardViewer()` | `null` if signed out, else the viewer with `isAdmin` and `isLinked` (linked to a roster player) | Message board: posting needs `isLinked`; admins can edit and delete |
+
+RLS enforces the same rules in the database through helper functions: `is_admin()`, `is_scorekeeper_or_admin()` and `is_team_captain_or_admin()`. See [`DATABASE.md`](./DATABASE.md#helper-functions-rls).
 
 ## Routes
 
-Public (anonymous read): `/`, `/teams/[slug]` (`/teams` redirects to `/standings`), `/players/[id]`,
-`/schedule`, `/games/[id]`, `/standings`, `/stats`, `/stats/all-time`,
-`/recap` (redirects to the latest season recap), `/seasons/[slug]/recap` (plus
-its `opengraph-image` share card), `/about`, `/about/[section]`.
+### Public pages
 
-Season selection: Home, `/teams/[slug]`, `/standings`, `/schedule` and
-`/stats` show the season from `selectedSeasonId()` in `lib/queries.ts`:
-`?season=<id>` first, then the `season` session cookie set by the header picker
-(`components/HeaderSeasonPicker.tsx` → `app/season-actions.ts`), else the
-current season.
+Anyone can read these: `/`, `/teams/[slug]`, `/players/[id]`, `/schedule`, `/games/[id]`, `/standings`, `/stats`, `/stats/all-time`, `/seasons/[slug]/recap` (plus its `opengraph-image` share card), `/about` and `/about/[section]`.
 
-Auth flows: `/login`, `/signup`, `/account`, `/auth/confirm`, `/auth/callback`.
+Redirects: `/teams` goes to `/standings` (`next.config.ts`). `/recap` goes to the latest season recap.
 
-Role-gated (enforced by `requireRole` + RLS):
+**Season selection.** Home, `/teams/[slug]`, `/standings`, `/schedule` and `/stats` show the season chosen by `selectedSeasonId()` in `lib/queries.ts`. It uses `?season=<id>` first, then the `season` cookie set by the header picker (`components/HeaderSeasonPicker.tsx` → `app/season-actions.ts`), then the current season.
 
-| Route | Required role |
+**Contact info** on `/players/[id]` shows only to `admin` and `team_captain`, via `getSessionIfRole`.
+
+**Message board.** The board is on the homepage (`components/HomeBoard.tsx`, section 01), with writes in `app/post-actions.ts`. It shows the current season, with earlier seasons as a read-only archive (`?boardSeason=`). It pages with `?before=` and still shows off-season. Games have their own discussion on the game page. Anyone can read. Posting needs a signed-in user linked to a roster player (`getBoardViewer()`, plus RLS).
+
+### Auth pages
+
+`/login`, `/signup`, `/account`, `/auth/confirm`, `/auth/callback`.
+
+### Role-gated pages
+
+Enforced by `requireRole` and RLS.
+
+| Route | Role |
 | --- | --- |
-| `/admin`, `/admin/*` (seasons, `seasons/[id]/finalize`, rosters, players, schedule, users, content) | `admin` |
+| `/admin` and `/admin/*`: seasons, `seasons/[id]/finalize`, rosters, players, schedule, users, content, costs, settings | `admin` |
 | `/score`, `/score/[gameId]`, `/score/[gameId]/roster` | `admin` or `scorekeeper` |
 | `/captains/contacts` | `admin` or `team_captain` |
 
-Route handlers:
+`/admin/costs` is the AI and LiveKit cost tracker (see [`COSTS.md`](./COSTS.md)). `/admin/settings` holds site settings, starting with the Milkman's models.
 
-| Route | Auth |
-| --- | --- |
-| `/api/media/upload` | admin session (issues Vercel Blob client-upload tokens) |
-| `/admin/players/export` | admin session, else 403 (CSV of the current season's players, honoring the screen's `q` / `team` / `link` filters and an allowlisted `columns` set; names only when that param is missing or invalid) |
-| `/api/milkman/token` | signed-in Supabase session, else 401; per-user rate limit; 404 unless `NEXT_PUBLIC_MILKMAN=1` + LiveKit env (mints a LiveKit token and dispatches the `milkman` agent) |
-| `/api/milkman/tools/[tool]` | `Authorization: Bearer <tool pass>` signed by the token route, else 401 (read-only queries for the agent) |
-| `/admin/settings` | admin only (`requireRole`); site settings, starting with the Milkman models |
-| Milkman RPC (LiveKit, into the open tab) | Agent participant only; navigation allowlist, and mark in or out / board post run as the signed-in user via `setAvailability` / `createPost` after a spoken yes (see MILKMAN.md) |
-| `/api/cron/write-ups` | `Authorization: Bearer $CRON_SECRET` (Vercel cron, `vercel.json`) |
-| `/api/admin/usage/ingest` | `Authorization: Bearer $USAGE_INGEST_TOKEN` (≥32 chars, constant-time; LiveKit agents report usage here — see [COSTS.md](./COSTS.md)) |
-| `/api/hooks/new-user` | `x-webhook-secret: $NEW_USER_WEBHOOK_SECRET` (Supabase DB webhook) |
-| `/api/voice/token` | admin or scorekeeper session, live game, `NEXT_PUBLIC_VOICE_SCOREKEEPER=1` + LiveKit env |
-| `/api/mcp` | `Authorization: Bearer $MCP_API_TOKEN`, `MCP_ENABLED=1`; service-role client after the check, live games only |
+### Route handlers
 
-Contact info on `/players/[id]` is revealed only to `admin` / `team_captain` via
-`getSessionIfRole`.
+| Route | Who can call it | What it does |
+| --- | --- | --- |
+| `/admin/players/export` | Admin session, else 403 | CSV of the current season's players. Honors the screen's `q`, `team` and `link` filters and an allowlisted `columns` set; names only when `columns` is missing or invalid. |
+| `/api/media/upload` | Admin session, else 403 | Issues Vercel Blob client-upload tokens |
+| `/api/cron/write-ups` | `Authorization: Bearer $CRON_SECRET` | Daily AI write-ups (Vercel cron, `vercel.json`) |
+| `/api/hooks/new-user` | `x-webhook-secret: $NEW_USER_WEBHOOK_SECRET` | Supabase database webhook; emails an admin about a new signup (see [`EMAIL.md`](./EMAIL.md)) |
+| `/api/admin/usage/ingest` | `Authorization: Bearer $USAGE_INGEST_TOKEN` (at least 32 chars, constant-time compare) | Voice agents report usage here (see [`COSTS.md`](./COSTS.md)) |
+| `/api/voice/token` | Admin or scorekeeper session, live game only. 404 unless `NEXT_PUBLIC_VOICE_SCOREKEEPER=1` and LiveKit env are set. | Mints a LiveKit token and dispatches the voice scorekeeper agent |
+| `/api/mcp` | `Authorization: Bearer $MCP_API_TOKEN`. 404 unless `MCP_ENABLED=1`. | Scorekeeping MCP server. Uses the service-role client after the check; live games only. |
+| `/api/milkman/token` | Signed-in session, else 401; per-user rate limit. 404 unless `NEXT_PUBLIC_MILKMAN=1` and LiveKit env are set. | Mints a LiveKit token and dispatches the `milkman` agent |
+| `/api/milkman/tools/[tool]` | `Authorization: Bearer <tool pass>` signed by the token route, else 401 | Read-only queries for the Milkman agent |
 
-The message board lives on the homepage (`components/HomeBoard.tsx`, section 01,
-scoped to the current season with earlier seasons as a read-only archive via
-`?boardSeason=`; paginated with `?before=`; also shown off-season) with mutations in
-`app/post-actions.ts`. Posting there and in the game-page discussion requires a signed-in user
-linked to a roster player (`getBoardViewer()` in `lib/auth.ts`, plus RLS);
-reading is public.
+The Milkman can also act in the user's open tab over LiveKit RPC. Only the agent participant can call it. Navigation uses an allowlist. Marking in or out and posting to the board run as the signed-in user, through `setAvailability` and `createPost`, after a spoken yes. See [`MILKMAN.md`](./MILKMAN.md).

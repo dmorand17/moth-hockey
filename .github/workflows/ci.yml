@@ -59,7 +59,7 @@ jobs:
             {
               echo "### ⚠️ New migrations in this PR"
               echo ""
-              echo "Apply these to the **prod** Supabase project (\`supabase db push\`) **before** merging — merging deploys production:"
+              echo "Apply these to the **prod** Supabase project (\`just db-push prod\`) **right after** merging:"
               echo ""
               echo '```'
               echo "$NEW"
@@ -67,7 +67,7 @@ jobs:
               echo ""
               echo "See docs/SUPABASE.md → \"Pushing migrations to a cloud project\"."
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::warning::New migrations added — migrate the prod DB before merging (see the job summary)."
+            echo "::warning::New migrations added — migrate the prod DB right after merging (see the job summary)."
           else
             echo "No new migrations in this PR." >> "$GITHUB_STEP_SUMMARY"
           fi

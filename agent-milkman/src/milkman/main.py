@@ -184,7 +184,7 @@ async def entrypoint(ctx: JobContext) -> None:
     # Static greeting through TTS only: no LLM call. It is the same agent speech that
     # already bumps the idle clock above, so the idle window starts fresh when it
     # plays; the hard cap runs from session start regardless.
-    session.say(greeting(meta.player_name, config.persona_name))
+    session.say(greeting(meta.player_name))
 
 
 if __name__ == "__main__":

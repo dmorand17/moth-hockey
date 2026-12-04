@@ -155,7 +155,7 @@ export function MilkmanButton({ firstName, canScore }: { firstName: string | nul
         </span>
         <div className="min-w-0 flex-1">
           <h2 id={titleId} className="font-semibold text-[16px] leading-tight">
-            The Milkman
+            Virtual Milkman
           </h2>
           <p className="text-[12px] text-ink-dim inline-flex items-center gap-1.5">
             <span
@@ -182,9 +182,14 @@ export function MilkmanButton({ firstName, canScore }: { firstName: string | nul
         ) : (
           <>
             <div className="milkman-bubble bg-board-3 border border-rule rounded-lg rounded-tl-[4px] px-3 py-2.5 space-y-1.5 text-[14px] leading-snug text-ink">
-              {intro.map((line) => (
-                <p key={line}>{line}</p>
-              ))}
+              <p>{intro.greeting}</p>
+              <ul className="space-y-1.5 pl-4 list-disc marker:text-ice">
+                {intro.items.map((item) => (
+                  <li key={item.label}>
+                    {item.label} <span className="text-ink-dim">· “{item.example}”</span>
+                  </li>
+                ))}
+              </ul>
             </div>
             {error && (
               <p role="alert" className="text-[13px] text-goal">

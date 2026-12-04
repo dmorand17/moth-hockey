@@ -104,13 +104,13 @@ marking out other players (captain/admin), or opening a specific player or team 
 
 ## Persona and greeting
 
-The assistant calls itself the Milkman's sidekick. Its name is one value, `MILKMAN_PERSONA_NAME` on the agent
-(default `Junior Milkman`; ideas: Half & Half, Milk Duds, Skim, Cream of the Crop), used in the prompt and the
-greeting (`agent-milkman/src/milkman/config.py`, `instructions.py`). The greeting is static text through TTS (no LLM
-call), about 10 seconds: it says hi by first name, the name, and the areas (standings, schedule, stats,
-rosters, marking you in or out, posting to the board; the last two are left out when your account is not linked to
-a player). It is the same agent speech as before, so it behaves like any other agent turn for the clocks: the
-idle timer is restarted when it plays, so you still get the full 30 s to answer, and the 3 minute hard cap
+The assistant's name is one value, `MILKMAN_PERSONA_NAME` on the agent (default `Virtual Milkman`), used in the
+prompt (`agent-milkman/src/milkman/config.py`, `instructions.py`). The greeting is one static line through TTS (no
+LLM call): "Hey Doug, Virtual Milkman here. What can I do for you?" (no name when your account is not linked to a
+player). The panel in the tab lists what you can ask, with an example each (`lib/milkman/intro.ts`): marking in
+or out and posting only for linked players, check-in only for scorekeepers and admins. The greeting is ordinary
+agent speech, so it behaves like any other agent turn for the clocks: the idle timer is restarted when it plays,
+so you still get the full 30 s to answer, and the 3 minute hard cap
 runs from session start regardless.
 
 ## Cost controls

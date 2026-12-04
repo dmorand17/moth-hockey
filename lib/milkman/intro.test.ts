@@ -1,24 +1,37 @@
 import { describe, expect, test } from "bun:test";
 import { milkmanIntro } from "./intro";
 
+const labels = (i: ReturnType<typeof milkmanIntro>) => i.items.map((x) => x.label);
+
 describe("milkmanIntro", () => {
-  test("a linked player hears their name and the write actions", () => {
-    expect(milkmanIntro({ firstName: "Doug", canScore: false })).toEqual([
-      "Hey Doug, I'm the Milkman. Ask me about standings, the schedule, stats or rosters.",
-      "I can mark you in or out of your next game, or post to the board.",
+  test("greets with the same line the Milkman speaks", () => {
+    expect(milkmanIntro({ firstName: "Doug", canScore: false }).greeting).toBe(
+      "Hey Doug, Virtual Milkman here. What can I do for you?",
+    );
+    expect(milkmanIntro({ firstName: null, canScore: false }).greeting).toBe(
+      "Hey, Virtual Milkman here. What can I do for you?",
+    );
+  });
+
+  test("everyone can look things up and open pages", () => {
+    expect(labels(milkmanIntro({ firstName: null, canScore: false }))).toEqual([
+      "Standings, schedule, stats and rosters",
+      "Open a page",
     ]);
   });
 
-  test("a member not linked to a player gets lookups only", () => {
-    expect(milkmanIntro({ firstName: null, canScore: false })).toEqual([
-      "Hey, I'm the Milkman. Ask me about standings, the schedule, stats or rosters.",
+  test("a linked player can also mark in or out and post", () => {
+    expect(labels(milkmanIntro({ firstName: "Doug", canScore: false }))).toEqual([
+      "Standings, schedule, stats and rosters",
+      "Open a page",
+      "Mark you in or out of your next game",
+      "Post to the board",
     ]);
   });
 
-  test("scorekeepers and admins also hear about check-in", () => {
-    const lines = milkmanIntro({ firstName: "Doug", canScore: true });
-    expect(lines).toHaveLength(3);
-    expect(lines[2]).toBe("On a game's check-in screen, I can run check-in with you.");
-    expect(milkmanIntro({ firstName: null, canScore: true })).toHaveLength(2);
+  test("scorekeepers and admins also get check-in, with an example", () => {
+    const items = milkmanIntro({ firstName: null, canScore: true }).items;
+    expect(items.at(-1)).toEqual({ label: "Run check-in on a game's check-in screen", example: "Garvin's out" });
+    expect(items.every((x) => x.example.length > 0)).toBe(true);
   });
 });

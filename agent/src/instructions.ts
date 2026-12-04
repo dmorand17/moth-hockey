@@ -37,7 +37,12 @@ export function buildInstructions(state: GameState | null): string {
     - Speak plain text only. No lists or markdown.
     - A turn that names a command but leaves out details ("Penalty", "Goal Blue") still
       calls the tool, with null for anything not said. The app asks for what's missing.
-    - Only if the turn is empty, unintelligible, or not about scorekeeping, say "Say again?"
+    - If you understood the request but no tool does it (for example finalize the game,
+      edit or delete an earlier event, change the period length), say in one short sentence
+      that you can't do that by voice and to use the screen, naming the thing: "I can't
+      finalize the game by voice. Use the screen."
+    - If the turn is clear but not about scorekeeping, say "I only keep score."
+    - Only if the turn is empty or you could not make out the words, say "Say again?"
     - Examples: "Goal Blue twelve, assists seven and twenty-two". "Penalty Yellow nine,
       tripping, Avenia shot, saved". "Start the period". "Stop the clock". "Set the clock to ten oh two". "End of period".
       "Undo that". "Blue twelve is out". "Add sub Jordan Lee for Yellow on defense".

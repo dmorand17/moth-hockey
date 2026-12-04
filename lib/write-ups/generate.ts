@@ -3,6 +3,7 @@ import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import type { Json } from "@/lib/supabase/database.types";
 import { loadPreviewSource, loadRecapSource } from "@/lib/write-ups/data";
 import { logEvent } from "@/lib/log";
+import { recordUsage } from "@/lib/usage/record";
 import { generateText } from "@/lib/write-ups/openrouter";
 import { parseWriteUp } from "@/lib/write-ups/parse";
 import { buildPreviewInput, buildRecapInput, SYSTEM_PROMPT, userMessage, type WriteUpKind } from "@/lib/write-ups/prompt";
@@ -71,6 +72,17 @@ export async function generateAndStore(kind: WriteUpKind, gameId: string, opts?:
       );
       if (error) return result("failed", error.message);
     }
+
+    // Cost tracker (/admin/costs). Best-effort; never fails the write-up.
+    await recordUsage({
+      source: "write_ups",
+      sessionId: out.id ?? `${gameId}:${kind}:${Date.now()}`,
+      gameId,
+      events: [
+        { model: out.model, provider: out.provider ?? undefined, metric: "llm_input_tokens", quantity: out.promptTokens ?? 0, est_cost_usd: out.costUsd ?? undefined },
+        { model: out.model, provider: out.provider ?? undefined, metric: "llm_output_tokens", quantity: out.completionTokens ?? 0, est_cost_usd: out.costUsd != null ? 0 : undefined },
+      ],
+    });
 
     const cost = out.costUsd != null ? ` $${out.costUsd.toFixed(5)}` : "";
     return result("created", `${out.model} in=${out.promptTokens ?? "?"} out=${out.completionTokens ?? "?"}${cost}`);

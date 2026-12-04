@@ -16,8 +16,12 @@ const eslintConfig = defineConfig([
     "supabase/.temp/**",
     // Claude Code worktree artifacts — not our source.
     ".claude/**",
-    // Separate package (own deps, typechecked on its own).
+    // The Milkman agent is its own Python project (agent-milkman/).
     "agent-milkman/**",
+    // Local git worktrees: other checkouts of this repo, linted from their own root.
+    ".worktrees/**",
+    // The voice agent is its own Python project (agent/).
+    "agent/**",
   ]),
 ]);
 

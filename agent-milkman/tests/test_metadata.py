@@ -1,0 +1,30 @@
+import json
+
+from milkman.metadata import MilkmanMetadata, parse_metadata
+
+
+def test_accepts_the_app_payload_and_trims_the_url():
+    raw = json.dumps(
+        {
+            "userId": "u",
+            "playerId": None,
+            "playerName": None,
+            "toolPass": "p",
+            "toolsUrl": "https://a.test/api/milkman/tools/",
+        }
+    )
+    assert parse_metadata(raw) == MilkmanMetadata(
+        user_id="u",
+        player_id=None,
+        player_name=None,
+        tool_pass="p",
+        tools_url="https://a.test/api/milkman/tools",
+    )
+
+
+def test_rejects_junk():
+    assert parse_metadata(None) is None
+    assert parse_metadata("not json") is None
+    assert parse_metadata(json.dumps({"userId": "u", "toolPass": "p", "toolsUrl": "ftp://x"})) is None
+    assert parse_metadata(json.dumps({"toolPass": "p", "toolsUrl": "https://x"})) is None
+    assert parse_metadata(json.dumps(["not", "an", "object"])) is None

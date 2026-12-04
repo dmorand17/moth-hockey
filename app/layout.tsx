@@ -200,7 +200,15 @@ export default async function RootLayout({
         <MobileHeaderController />
         <BottomNav authLinks={authLinks} />
         {session && milkmanFlagOn() && <MilkmanButton />}
-        <Toaster richColors position="top-right" theme="dark" />
+        {/* Bottom, above the nav: at the top a toast covers the live scoreboard
+            right when the scorekeeper looks up to check a save. */}
+        <Toaster
+          richColors
+          position="bottom-center"
+          theme="dark"
+          offset={{ bottom: "var(--toast-bottom)" }}
+          mobileOffset={{ bottom: "var(--toast-bottom)" }}
+        />
       </body>
     </html>
   );

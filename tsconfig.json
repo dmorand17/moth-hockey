@@ -30,5 +30,5 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", ".claude", "agent-milkman"]
+  "exclude": ["node_modules", ".claude", "agent", "agent-milkman"]
 }

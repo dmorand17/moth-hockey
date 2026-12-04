@@ -39,6 +39,10 @@ this doc reflects what the migrations actually create.
 | `0029_season_recaps.sql` | `season_recaps` (published AI season summary) and admin-only `season_recap_drafts` |
 | `0030_season_media.sql` | `season_media` — recap photo/video/PDF gallery (files in Vercel Blob) |
 | `0031_standings_tiebreakers.sql` | Default `seasons.tiebreakers` is `{pim,ga,gf}`; backfills rows still on `{wins,diff,gf}` |
+| `0032_game_voice_log.sql` | `game_voice_log` — admin-only record of voice-scorekeeper interactions per game |
+| `0033_ai_usage_costs.sql` | `ai_usage_events` (admin-read RLS; service-role inserts) and `ai_price_table` (admin CRUD), seeded with LiveKit rates. See [`COSTS.md`](./COSTS.md) |
+| `0034_tts_audio_seconds_price.sql` | $0 `ai_price_table` row for `cartesia/sonic-3` `tts_audio_seconds` (Sonic 3 bills per character), so voice sessions aren't flagged unpriced |
+| `0035_fishaudio_tts_price.sql` | `ai_price_table` rows for `fishaudio/s2.1-pro` (the Milkman's voice): `tts_characters` at $15 per 1M, `tts_audio_seconds` at $0 |
 
 Enum changes are isolated in `0003` on purpose: Postgres won't let a new enum
 value be used in the same transaction that adds it.
@@ -109,6 +113,10 @@ value be used in the same transaction that adds it.
   `input` (jsonb, since `0026`) stores the exact JSON object passed to the model;
   null for rows written before that migration. Written by the server with the service
   role (daily cron + after finalize); never overwritten by re-runs.
+- **`game_voice_log`** (`0032`) — one row per voice-scorekeeper interaction: `kind` (`user` = what
+  the scorekeeper said, `agent` = the agent's reply, `tool` = a command run, with `tool`, `args`
+  and `result` jsonb), `text`, `created_by`, `created_at`. Written by the scorekeeper's tab via
+  `logVoice` (rows checked and size-capped in `lib/voice/log.ts`); shown collapsed on the game page.
 - **`game_events`** — `type` (`goal`|`penalty`), `period`, `clock_seconds`,
   scorer/assists or penalty fields. A CHECK constraint enforces shape per type
   (goals have a `player_id`, no penalty fields; penalties require
@@ -219,6 +227,7 @@ All `security definer`, `search_path = public`, keyed on `auth.uid()`:
 | `game_availability` (`0009`; policies `0020`, `0022`, `0024`) | public | player (own row), captain (own team, that season), admin; **scorekeeper** while the game is scheduled or live — `startGame`/`updateRoster` write the check-in back as in/out |
 | `schedule_skips` | public | admin |
 | `game_write_ups` | public when not `hidden`; admins see all | admin (service role writes generated rows) |
+| `game_voice_log` (`0032`) | admin only | scorekeeper or admin, as themselves (insert only) |
 | `account_requests` | admin | anyone may INSERT; admin update |
 | `season_recaps` | public when `published`; admins see all | admin |
 | `season_recap_drafts` | admin only | admin |

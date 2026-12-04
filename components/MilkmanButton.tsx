@@ -23,7 +23,16 @@ import { AgentAudioVisualizerBar } from "@/components/agents-ui/agent-audio-visu
 import { MILKMAN_IDLE_MS, MILKMAN_MAX_MS } from "@/lib/milkman/config";
 import { createMilkmanRpc } from "@/lib/milkman/rpc-handlers";
 import { milkmanIntro } from "@/lib/milkman/intro";
-import { MILKMAN_LOG_TOPIC, mergeLog, rpcEntry, toolEntries, transcriptEntry, type LogEntry } from "@/lib/milkman/log";
+import {
+  MILKMAN_LOG_TOPIC,
+  chatItems,
+  mergeLog,
+  rpcEntry,
+  stepResult,
+  toolEntries,
+  transcriptEntry,
+  type LogEntry,
+} from "@/lib/milkman/log";
 import { activeCheckIn } from "@/lib/milkman/checkin-registry";
 import { END_ATTRIBUTE, doneLine, endedMessage, type EndReason } from "@/lib/milkman/ended";
 import { listMyUpcomingGames, preflightBoardPost } from "@/app/milkman-actions";
@@ -282,7 +291,6 @@ export function MilkmanButton({
               {status === "connecting" ? "Connecting…" : ended ? "Start again" : "Start a conversation"}
             </button>
             <p className="text-[12px] text-ink-faint text-center">Uses your microphone.</p>
-            {showLog && log.length > 0 && <SessionLog log={log} title="Last conversation" />}
             <div className="border-t border-rule pt-3 space-y-2 text-[13px] text-ink-faint">
               <p className="flex items-center gap-2">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="h-4 w-4 shrink-0">
@@ -361,25 +369,45 @@ function MicIcon({ className }: { className?: string }) {
   );
 }
 
-function SessionLog({ log, title = "Session log" }: { log: LogEntry[]; title?: string }) {
-  const who = { you: "You", milkman: "Milkman", tool: "Tool", tab: "Tab" } as const;
+// Admin-only: a run of agent tool calls and tab requests, folded to one line between
+// messages. A dot per step (gold for an agent tool, blue for a tab request, red when
+// it failed); tap to see each step and what it returned.
+function StepsLine({ steps }: { steps: LogEntry[] }) {
+  const failed = steps.filter((s) => s.error).length;
+  const dot = (s: LogEntry) => (s.error ? "bg-goal" : s.kind === "tool" ? "bg-gold" : "bg-ice");
   return (
-    <details className="border-t border-rule pt-2 text-[12px]">
-      <summary className="eyebrow text-[10px] text-ink-faint cursor-pointer min-h-[32px] flex items-center">
-        {title} ({log.length})
-      </summary>
-      <ol className="mt-1 space-y-1.5 max-h-[40dvh] overflow-y-auto font-mono break-words">
-        {log.map((e) => (
-          <li key={e.id} className={e.error ? "text-goal" : e.kind === "you" || e.kind === "milkman" ? "text-ink" : "text-ink-dim"}>
-            <span className="text-ink-faint">
-              {new Date(e.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })} {who[e.kind]}:
-            </span>{" "}
-            {e.text}
-            {e.detail && <div className="pl-3 text-ink-faint">→ {e.detail}</div>}
-          </li>
-        ))}
-      </ol>
-    </details>
+    <li>
+      <details className="group">
+        <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer min-h-[32px] inline-flex items-center gap-2 rounded-md px-1.5 -mx-1.5 text-[11px] text-ink-faint hover:text-ink-dim focus-visible:outline focus-visible:outline-2 focus-visible:outline-ice">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="h-3 w-3 transition-transform duration-150 group-open:rotate-90">
+            <path d="m9 6 6 6-6 6" />
+          </svg>
+          <span className="flex items-center gap-1" aria-hidden>
+            {steps.slice(0, 8).map((s) => (
+              <span key={s.id} className={`h-1.5 w-1.5 rounded-full ${dot(s)}`} />
+            ))}
+          </span>
+          <span>
+            {steps.length} {steps.length === 1 ? "step" : "steps"}
+            {failed > 0 && <span className="text-goal"> · {failed} failed</span>}
+          </span>
+        </summary>
+        <ol className="mt-1 mb-1 ml-[5px] pl-3 border-l border-rule space-y-1.5">
+          {steps.map((s) => (
+            <li key={s.id} className="flex gap-2 text-[11px] leading-snug">
+              <span className={`mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full ${dot(s)}`} aria-hidden />
+              <span className="min-w-0">
+                <span className="sr-only">{s.kind === "tool" ? "Agent tool" : "Tab request"}: </span>
+                <span className="font-mono text-ink-dim break-words">{s.text.replace(/^milkman\./, "")}</span>
+                {stepResult(s) && (
+                  <span className={`block line-clamp-2 ${s.error ? "text-goal" : "text-ink-faint"}`}>{stepResult(s)}</span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </details>
+    </li>
   );
 }
 
@@ -432,23 +460,20 @@ function MilkmanLive({
         <AgentAudioVisualizerBar size="sm" barCount={5} state={state} audioTrack={audioTrack} className="text-ice" aria-hidden />
       </div>
       <ol className="milkman-chat flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-3" aria-live="polite">
-        {lines.length === 0 && <li className="text-[14px] text-ink-faint">Go ahead. Try “check the standings” or “mark me out”.</li>}
-        {lines.map((e) =>
+        {lines.length === 0 && <li className="text-[13px] text-ink-faint">Go ahead. Try “check the standings” or “mark me out”.</li>}
+        {chatItems(lines).map((e) =>
           e.kind === "you" ? (
             <li key={e.id} className="flex justify-end">
-              <span className="max-w-[85%] rounded-2xl rounded-br-[4px] bg-board-3 border border-rule px-3 py-2 text-[15px] text-ink leading-snug">
+              <span className="max-w-[85%] rounded-2xl rounded-br-[4px] bg-board-3 border border-rule px-3 py-2 text-[13px] text-ink leading-snug">
                 {e.text}
               </span>
             </li>
           ) : e.kind === "milkman" ? (
-            <li key={e.id} className="text-[15px] text-ink leading-relaxed">
+            <li key={e.id} className="text-[13px] text-ink leading-relaxed">
               {e.text}
             </li>
           ) : (
-            <li key={e.id} className={`font-mono text-[11px] break-words ${e.error ? "text-goal" : "text-ink-faint"}`}>
-              {e.kind === "tool" ? "tool" : "tab"} · {e.text}
-              {e.detail && <div className="pl-3">→ {e.detail}</div>}
-            </li>
+            e.kind === "steps" && <StepsLine key={e.id} steps={e.steps} />
           ),
         )}
         <li ref={endRef} aria-hidden />

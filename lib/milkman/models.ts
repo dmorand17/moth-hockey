@@ -1,5 +1,5 @@
 // LiveKit Inference models and voices for the Milkman. Admins type any id on
-// /admin/ai; isValidId checks its shape here, in the token route, and in the
+// /admin/settings; isValidId checks its shape here, in the token route, and in the
 // agent (models.py), and the page's Test button asks LiveKit whether it works.
 // The lists below are suggestions only.
 //
@@ -58,6 +58,10 @@ export const TTS_MODELS: ModelOption[] = [
   { id: "fishaudio/drama-3", label: "Fish Audio Drama 3", verified: true },
   { id: "cartesia/sonic-3", label: "Cartesia Sonic 3", verified: true },
   { id: "cartesia/sonic-3.6", label: "Cartesia Sonic 3.6", verified: true },
+  { id: "inworld/inworld-tts-2", label: "Inworld TTS 2", verified: true },
+  { id: "xai/tts-1", label: "xAI TTS 1", verified: true, note: "no expressive mode" },
+  { id: "gradium/default", label: "Gradium", verified: true, note: "no expressive mode" },
+  { id: "rime/coda", label: "Rime Coda", verified: true, note: "no expressive mode" },
 ];
 
 /** Voice ids (the part after the model in a "model:voice" descriptor). */
@@ -69,6 +73,15 @@ export const TTS_VOICES: ModelOption[] = [
   { id: "e3cd384158934cc9a01029cd7d278634", label: "Laura (confident female narrator)", verified: true, note: "Fish Audio" },
   { id: "933563129e564b19a115bedd57b7406a", label: "Sarah (engaged speaker)", verified: true, note: "Fish Audio" },
   { id: "b347db033a6549378b48d00acb0d06cd", label: "Selene (meditative female voice)", verified: true, note: "Fish Audio" },
+  // Sports-page picks from docs/MILKMAN-VOICES.md. The note names the TTS model each voice needs.
+  { id: "Edward", label: "Edward (fast-talking, emphatic American male)", verified: true, note: "Inworld: inworld/inworld-tts-2" },
+  { id: "Ashley", label: "Ashley (warm, natural American female)", verified: true, note: "Inworld: inworld/inworld-tts-2" },
+  { id: "a167e0f3-df7e-4d52-a9c3-f949145efdab", label: "Blake (energetic American male)", verified: true, note: "Cartesia: cartesia/sonic-3" },
+  { id: "9626c31c-bec5-4cca-baa8-f8ba9e84c8bc", label: "Jacqueline (confident, young American female)", verified: true, note: "Cartesia: cartesia/sonic-3" },
+  { id: "helios", label: "Helios (upbeat, energetic)", verified: true, note: "xAI: xai/tts-1, no expressive mode" },
+  { id: "atlas", label: "Atlas (confident, announcer-like)", verified: true, note: "xAI: xai/tts-1, no expressive mode" },
+  { id: "6MFfc37kq0sBjBjy", label: "Sterling (warm, theatrical American male)", verified: true, note: "Gradium: gradium/default, no expressive mode" },
+  { id: "astra", label: "Astra (chipper, upbeat American female)", verified: true, note: "Rime: rime/coda, no expressive mode" },
 ];
 
 export const OPTIONS: Record<ModelSlot, ModelOption[]> = {

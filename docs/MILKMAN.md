@@ -131,10 +131,10 @@ runs from session start regardless.
 
 ## Model settings
 
-Admins type the Milkman's STT, STT language, LLM, TTS and TTS voice on **`/admin/ai`** (also in the
-admin nav as **AI**). Any LiveKit Inference id works; the fields suggest the ones checked against the
+Admins type the Milkman's STT, STT language, LLM, TTS and TTS voice on **`/admin/settings`** (also in the
+admin nav as **Settings**). Any LiveKit Inference id works; the fields suggest the ones checked against the
 [LiveKit Inference model list](https://docs.livekit.io/agents/models/inference/) on 2026-12-04 (`lib/milkman/models.ts`),
-and [MILKMAN-VOICES.md](./MILKMAN-VOICES.md) lists more voices. Choices are stored in the one-row
+and include the sports-page voices from [MILKMAN-VOICES.md](./MILKMAN-VOICES.md) with the TTS model each needs. Choices are stored in the one-row
 `milkman_settings` table (`supabase/migrations/0036_milkman_settings.sql`; null means "use the env default").
 The token route reads the row when it mints a session and puts the effective models in the agent dispatch
 metadata, so a change takes effect on the **next session** with no agent redeploy.

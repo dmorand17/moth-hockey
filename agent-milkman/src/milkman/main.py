@@ -85,7 +85,7 @@ async def entrypoint(ctx: JobContext) -> None:
     participant = await ctx.wait_for_participant()
 
     models = resolve_models(meta.models, config)
-    # Admins type model ids freely on /admin/ai; if one fails, fall back to the env defaults.
+    # Admins type model ids freely on /admin/settings; if one fails, fall back to the env defaults.
     backup = fallbacks(models, env_defaults(config))
     stt_kw = {"fallback": backup["stt"]} if backup["stt"] else {}
     tts_kw = {"fallback": backup["tts"]} if backup["tts"] else {}

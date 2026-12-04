@@ -1,4 +1,4 @@
-// The /admin/ai Test button: one real, tiny request to LiveKit Inference with
+// The /admin/settings Test button: one real, tiny request to LiveKit Inference with
 // the model the admin typed. An LLM must answer a few tokens; a TTS model and
 // voice must return audio, which the page plays back. The system default
 // fallback is off, so a bad voice fails instead of quietly using another.

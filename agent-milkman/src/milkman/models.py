@@ -1,6 +1,6 @@
 """LiveKit Inference models and voices for a Milkman session.
 
-Admins type any id on /admin/ai (lib/milkman/models.ts). The agent checks the
+Admins type any id on /admin/settings (lib/milkman/models.ts). The agent checks the
 shape of every id in the dispatch metadata, falls back to env defaults for
 anything malformed, and asks LiveKit Inference to fall back to those defaults
 if a chosen model fails mid-session (see fallbacks()).

@@ -25,7 +25,7 @@ export async function saveMilkmanModels(input: SaveInput): Promise<ActionResult>
     updated_by: session.userId,
   });
   if (error) return fail(error.message);
-  revalidatePath("/admin/ai");
+  revalidatePath("/admin/settings");
   return ok("Saved. The next Milkman session will use these models.");
 }
 
@@ -37,7 +37,7 @@ export async function resetMilkmanModels(): Promise<ActionResult> {
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.from("milkman_settings").delete().eq("id", 1);
   if (error) return fail(error.message);
-  revalidatePath("/admin/ai");
+  revalidatePath("/admin/settings");
   return ok("Reset to env defaults. The next Milkman session will use them.");
 }
 

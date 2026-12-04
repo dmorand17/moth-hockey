@@ -6,7 +6,7 @@ import { ModelSettings } from "./ModelSettings";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminAiPage() {
+export default async function AdminSettingsPage() {
   await requireRole(["admin"]);
   const defaults = envDefaults();
   const saved = await loadSavedSettings(await createSupabaseServerClient());

@@ -45,7 +45,7 @@ stored as aggregates.
 | ------------------- | ------------------------------------------------------------------------------------------------ |
 | **Check-in**        | Mark yourself in or out for the next game from your account or the game page.                    |
 | **Locker Room posts** | Post and reply on the season board and game threads (account must be linked to a player).      |
-| **Ask the Milkman** | Voice-only assistant for signed-in members, opened from a pill that shows a short intro before you start: "when is my next game?", "who leads in goals?". Can open pages, mark you in or out and post to the board after a spoken or tapped yes. The live call reads like a chat, and the panel says why a call ended and what it changed; off until `NEXT_PUBLIC_MILKMAN=1` ([docs](docs/MILKMAN.md)). |
+| **Ask the Milkman** | Voice-only assistant for signed-in members, opened from a pill that shows a short intro before you start: "when is my next game?", "who leads in goals?". Can open pages, mark you in or out and post to the board after a spoken or tapped yes. The live call reads like a chat with mute and a countdown before it ends, shrinks so a page it opens shows, and the panel says why a call ended and what it changed; tap an example to ask without talking first; off until `NEXT_PUBLIC_MILKMAN=1` ([docs](docs/MILKMAN.md)). |
 
 ### Scorekeeper
 

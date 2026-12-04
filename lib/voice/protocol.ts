@@ -17,6 +17,7 @@ export const VOICE_TOOLS = [
   "mark_out",
   "add_sub",
   "mark_in",
+  "show_lineup",
 ] as const;
 
 export type VoiceToolName = (typeof VOICE_TOOLS)[number];

@@ -28,13 +28,14 @@ from livekit.agents import (
     UserStateChangedEvent,
     cli,
     inference,
+    llm,
     room_io,
 )
 
 from .config import load_config
 from .instructions import build_instructions, greeting
 from .metadata import parse_metadata
-from .models import resolve_models
+from .models import env_defaults, fallbacks, resolve_models
 from .rpc import ConfirmGate, make_browser_call
 from .tools import MilkmanAgent, call_tool
 from .usage import report_session_usage
@@ -84,10 +85,17 @@ async def entrypoint(ctx: JobContext) -> None:
     participant = await ctx.wait_for_participant()
 
     models = resolve_models(meta.models, config)
+    # Admins type model ids freely on /admin/settings; if one fails, fall back to the env defaults.
+    backup = fallbacks(models, env_defaults(config))
+    stt_kw = {"fallback": backup["stt"]} if backup["stt"] else {}
+    tts_kw = {"fallback": backup["tts"]} if backup["tts"] else {}
+    main_llm = inference.LLM(model=models.llm)
     session = AgentSession(
-        stt=inference.STT(model=models.stt, language=models.stt_language),
-        llm=inference.LLM(model=models.llm),
-        tts=inference.TTS(model=models.tts, voice=models.tts_voice),
+        stt=inference.STT(model=models.stt, language=models.stt_language, **stt_kw),
+        llm=llm.FallbackAdapter([main_llm, inference.LLM(model=backup["llm"])])
+        if backup["llm"]
+        else main_llm,
+        tts=inference.TTS(model=models.tts, voice=models.tts_voice, **tts_kw),
         turn_handling={"turn_detection": "stt"},
         # The LLM may add delivery tags (emotion, pacing) that the TTS renders;
         # they are stripped from transcripts.

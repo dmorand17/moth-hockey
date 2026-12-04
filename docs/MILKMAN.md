@@ -131,20 +131,29 @@ runs from session start regardless.
 
 ## Model settings
 
-Admins pick the Milkman's STT, STT language, LLM, TTS and TTS voice on **`/admin/ai`** (also in the
-admin nav as **AI**). Choices are stored in the one-row `milkman_settings` table
-(`supabase/migrations/0036_milkman_settings.sql`; null means "use the env default"). The token route
-reads the row when it mints a session and puts the effective models in the agent dispatch metadata.
-The agent validates every id against the same allowlist (`lib/milkman/models.ts`,
-`agent-milkman/src/milkman/models.py`) and falls back to env defaults for anything unknown, so a
-change takes effect on the **next session** with no agent redeploy.
+Admins type the Milkman's STT, STT language, LLM, TTS and TTS voice on **`/admin/settings`** (also in the
+admin nav as **Settings**). Any LiveKit Inference id works; the fields suggest the ones checked against the
+[LiveKit Inference model list](https://docs.livekit.io/agents/models/inference/) on 2026-12-04 (`lib/milkman/models.ts`),
+and include the sports-page voices from [MILKMAN-VOICES.md](./MILKMAN-VOICES.md) with the TTS model each needs. Choices are stored in the one-row
+`milkman_settings` table (`supabase/migrations/0036_milkman_settings.sql`; null means "use the env default").
+The token route reads the row when it mints a session and puts the effective models in the agent dispatch
+metadata, so a change takes effect on the **next session** with no agent redeploy.
 
-The allowlist is the only set of strings the admin form, the server action and the agent will accept.
-It was checked against the [LiveKit Inference model list](https://docs.livekit.io/agents/models/inference/)
-on 2026-12-04. STT includes the ones Doug asked for (`deepgram/nova-3`, `meta/muse-voice-transcribe-1.0`,
-`assemblyai/universal-3-6-pro`, `cartesia/ink-whisper`) plus Flux and Ink 2. Language is a separate
-slot (default `en`); use that rather than a `:en` suffix on the model id. GPT-4.1 mini stays the LLM
-default even though LiveKit currently marks it deprecated.
+- **Shape check.** Saving, the token route and the agent (`agent-milkman/src/milkman/models.py`) all accept only
+  well-formed ids: `provider/model` for the models, a language code such as `en` or `en-US`, and a voice id or
+  name on its own (no `model:` prefix). Anything else falls back to the env default. The two pattern sets are
+  kept in step by a test.
+- **Test buttons.** **Test language model** sends one tiny chat request to LiveKit Inference. **Test voice**
+  speaks "Hey, Virtual Milkman here…" with the typed TTS model and voice and plays it back, with LiveKit's
+  silent fallback turned off so a wrong voice fails instead of quietly using another
+  (`lib/milkman/inference-check.ts`). Each is a real request billed to the Milkman's LiveKit project, a few
+  seconds of audio at most. Speech to text isn't tested here because it needs audio in.
+- **Fallback in a session.** If a chosen model or voice differs from the env default, the agent passes the
+  default as a backup: LiveKit Inference switches STT and TTS server-side, and the LLM goes through
+  `llm.FallbackAdapter`. A model that breaks mid-session falls back instead of ending it.
+
+Language is a separate slot (default `en`); use that rather than a `:en` suffix on the model id. GPT-4.1 mini
+stays the LLM default even though LiveKit currently marks it deprecated.
 
 The cost tracker (`/admin/costs`) needs a price row for any model you switch to that isn't already
 priced; unpriced usage shows as unpriced. This page is a sibling of the costs page, built to be easy

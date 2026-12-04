@@ -131,7 +131,8 @@ export function createMilkmanRpc(deps: RpcDeps) {
       expiresAt: now() + PENDING_TTL_MS,
       run: () => deps.post(parsed.body),
       after: () => {
-        deps.navigate(PAGE_PATHS.board);
+        // Opening the board would throw away unsaved check-in ticks.
+        if (!checkIn()?.dirty()) deps.navigate(PAGE_PATHS.board);
         deps.refresh();
       },
     });

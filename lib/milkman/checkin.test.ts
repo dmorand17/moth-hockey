@@ -148,3 +148,26 @@ describe("summary", () => {
     expect(s).toContain("Blue has no goalie checked in.");
   });
 });
+
+describe("setStatus ambiguity across teams", () => {
+  test("asks when one team has a match and the other has several close ones", () => {
+    const s = state();
+    const garvins: CheckInState = {
+      ...s,
+      home: { ...s.home, players: [...s.home.players] },
+      away: {
+        ...s.away,
+        players: [
+          ...s.away.players,
+          { id: "ross", name: "Ross Garvin", number: 5, position: "forward", isSub: false },
+          { id: "ray", name: "Ray Garvin", number: 6, position: "forward", isSub: false },
+        ],
+      },
+    };
+    const r = setStatus(garvins, { team: null, player: "Garvin", status: "out" });
+    expect(r.next).toBeNull();
+    const ask = "ask" in r.reply ? r.reply.ask : "";
+    expect(ask).toContain("9 Garvin");
+    expect(ask).toContain("5 Garvin");
+  });
+});

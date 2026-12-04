@@ -58,8 +58,10 @@ export function setStatus(
     const both = hits.map((h) => `${s[h.side].team.name} ${spokenPlayer(h.player)}`);
     return ask(`Which one: ${both.join(", or ")}?`);
   }
-  if (hits.length === 0 && ambiguous.length > 0) {
-    return ask(`Which one: ${ambiguous.slice(0, 4).map(spokenPlayer).join(", or ")}?`);
+  // A match on one team plus close names on the other is still ambiguous: ask, never guess.
+  if (ambiguous.length > 0) {
+    const names = [...hits.map((h) => h.player), ...ambiguous].slice(0, 4).map(spokenPlayer);
+    return ask(`Which one: ${names.join(", or ")}?`);
   }
   if (hits.length === 0) {
     const where = picked.side ? ` on ${s[picked.side].team.name}` : "";

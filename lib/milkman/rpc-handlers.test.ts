@@ -270,3 +270,14 @@ describe("check-in", () => {
     expect(await s.call(MILKMAN_RPC.checkinSet, { player: "Morand", status: "in" })).toEqual(OFF);
   });
 });
+
+describe("check-in and other writes", () => {
+  test("a confirmed post doesn't open the board while check-in changes are unsaved", async () => {
+    const bridge: CheckInBridge = { read: () => { throw new Error("unused"); }, apply: () => {}, dirty: () => true };
+    const s = setup({ checkIn: () => bridge });
+    const r = await s.call(MILKMAN_RPC.boardPrepare, { body: "Puck drop pushed to 9:15" });
+    expect(r).toMatchObject({ ok: true, pendingId: "id1" });
+    expect(await s.call(MILKMAN_RPC.confirm, { pendingId: "id1" })).toMatchObject({ ok: true });
+    expect(s.log).toEqual(["post Puck drop pushed to 9:15", "refresh"]);
+  });
+});

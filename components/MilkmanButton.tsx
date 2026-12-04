@@ -106,9 +106,14 @@ export function MilkmanButton() {
         });
       }
 
+      // leave() (Done, or the live screen hanging up) may run during any await:
+      // stop rather than open a mic nobody can see.
+      const left = () => roomRef.current !== next;
       await next.connect(body.serverUrl, body.token);
+      if (left()) return void (await next.disconnect());
       await next.startAudio();
       await next.localParticipant.setMicrophoneEnabled(true);
+      if (left()) return void (await next.disconnect());
 
       setRoom(next);
       setStatus("live");

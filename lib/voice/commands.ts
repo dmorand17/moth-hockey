@@ -43,6 +43,9 @@ export type VoiceContext = {
   events: VoiceEvent[];
   /** Everyone in the league, to find a sub by name. */
   leaguePlayers?: { id: string; name: string }[];
+  /** Season-roster players not in this game's lineup, for "mark back in". */
+  homeBench?: VoicePlayer[];
+  awayBench?: VoicePlayer[];
 };
 
 export type LineupPosition = "forward" | "defense" | "goalie";
@@ -386,7 +389,54 @@ export async function runVoiceTool(
 
     case "add_sub":
       return addSub(ctx, args, deps);
+
+    case "mark_in":
+      return markIn(ctx, args, deps);
   }
+}
+
+// Put a rostered player who isn't in the lineup back in, at their roster position.
+async function markIn(ctx: VoiceContext, args: Record<string, unknown>, deps: VoiceDeps): Promise<ToolResult> {
+  const t = pickTeam(ctx, str(args.team));
+  if (!t.ok) return t.result;
+  const ref = str(args.player);
+  if (!spoken(ref)) return { ok: false, ask: "Who's back in?" };
+
+  const sides = [
+    { team: ctx.home, lineup: ctx.homeRoster, bench: ctx.homeBench ?? [] },
+    { team: ctx.away, lineup: ctx.awayRoster, bench: ctx.awayBench ?? [] },
+  ].filter((s) => !t.value || s.team.id === t.value.id);
+
+  for (const side of sides) {
+    const r = resolvePlayer(ref, side.lineup);
+    if (r.kind === "match") return { ok: false, error: `${spokenPlayer(r.value)} is already in for ${side.team.name}.` };
+  }
+
+  const hits: { player: VoicePlayer; team: VoiceTeam }[] = [];
+  let ambiguous: VoicePlayer[] = [];
+  for (const side of sides) {
+    const r = resolvePlayer(ref, side.bench);
+    if (r.kind === "match") hits.push({ player: r.value, team: side.team });
+    if (r.kind === "ambiguous") ambiguous = ambiguous.concat(r.candidates);
+  }
+  if (hits.length === 1 && ambiguous.length === 0) {
+    const { player, team } = hits[0];
+    const res = await deps.addToLineup({ gameId: ctx.gameId, teamId: team.id, playerId: player.id, position: player.position });
+    return res.ok ? { ok: true, say: `${spokenPlayer(player)} back in for ${team.name}.` } : fail(res);
+  }
+  if (hits.length > 1) {
+    return {
+      ok: false,
+      ask: `Which team, ${ctx.home.name} or ${ctx.away.name}?`,
+      candidates: hits.map((h) => `${h.team.name} ${spokenPlayer(h.player)}`),
+    };
+  }
+  const candidates = [...hits.map((h) => h.player), ...ambiguous].slice(0, 4);
+  if (candidates.length > 0) {
+    return { ok: false, ask: `Who's back in: ${names(candidates).join(", or ")}?`, candidates: names(candidates) };
+  }
+  const where = t.value ? `${t.value.name}'s` : "either";
+  return { ok: false, ask: `${titleCase(ref)} isn't on ${where} roster. Add them as a sub?` };
 }
 
 const POSITION_WORDS: Record<string, LineupPosition> = {

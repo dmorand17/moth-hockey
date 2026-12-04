@@ -388,3 +388,57 @@ describe("add_sub", () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe("mark_in", () => {
+  const bench = {
+    homeBench: [
+      { id: "garvin", name: "Mike Garvin", number: 9, position: "defense" as const },
+      { id: "ross", name: "Ross Garvin", number: 4, position: "forward" as const },
+    ],
+    awayBench: [{ id: "kim", name: "Dana Kim", number: 3, position: "forward" as const }],
+  };
+
+  test("puts a benched rostered player back in at their roster position", async () => {
+    const { d, calls } = deps();
+    const res = await runVoiceTool("mark_in", { team: "Blue", player: "nine" }, ctx(bench), d);
+    expect(calls).toEqual([
+      { name: "addToLineup", input: { gameId: "g1", teamId: "blue", playerId: "garvin", position: "defense" } },
+    ]);
+    expect(res).toEqual({ ok: true, say: "9 Garvin back in for Blue." });
+  });
+
+  test("infers the team from a unique bench match", async () => {
+    const { d, calls } = deps();
+    const res = await runVoiceTool("mark_in", { player: "Dana Kim" }, ctx(bench), d);
+    expect((calls[0].input as { teamId: string }).teamId).toBe("yellow");
+    expect(res).toEqual({ ok: true, say: "3 Kim back in for Yellow." });
+  });
+
+  test("says so when the player is already in, and writes nothing", async () => {
+    const { d, calls } = deps();
+    const res = await runVoiceTool("mark_in", { team: "Blue", player: "Avenia" }, ctx(bench), d);
+    expect(calls).toEqual([]);
+    expect(res).toEqual({ ok: false, error: "7 Avenia is already in for Blue." });
+  });
+
+  test("offers add_sub for a league player who isn't on the roster", async () => {
+    const { d, calls } = deps();
+    const res = await runVoiceTool("mark_in", { team: "Blue", player: "Jordan Lee" }, ctx(bench), d);
+    expect(calls).toEqual([]);
+    expect(res.ok).toBe(false);
+    expect("ask" in res && res.ask).toContain("isn't on");
+    expect("ask" in res && res.ask).toContain("sub");
+  });
+
+  test("asks which one when two bench players match", async () => {
+    const { d, calls } = deps();
+    const res = await runVoiceTool("mark_in", { team: "Blue", player: "Garvin" }, ctx(bench), d);
+    expect(calls).toEqual([]);
+    expect("ask" in res && "candidates" in res && res.candidates?.length).toBe(2);
+  });
+
+  test("asks who when no player is said", async () => {
+    const { d } = deps();
+    expect(await runVoiceTool("mark_in", { team: "Blue" }, ctx(bench), d)).toEqual({ ok: false, ask: "Who's back in?" });
+  });
+});

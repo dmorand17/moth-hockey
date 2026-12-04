@@ -62,3 +62,8 @@ async def test_unsupported_command_points_to_the_screen():
 async def test_off_topic_turn():
     calls, said = await run_turn("What's the weather tomorrow?")
     assert calls == [] and "I only keep score" in said
+
+
+async def test_back_in_calls_mark_in():
+    calls, _ = await run_turn("Garvin's back in")
+    assert [c[0] for c in calls] == ["mark_in"]

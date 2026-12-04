@@ -97,3 +97,17 @@ async def test_an_empty_turn_stops_before_the_llm():
     with pytest.raises(StopResponse):
         await agent.on_user_turn_completed(ChatContext(), ChatMessage(role="user", content=["  "]))
     await agent.on_user_turn_completed(ChatContext(), ChatMessage(role="user", content=["Goal Blue"]))
+
+
+async def test_mark_in_sends_team_and_player_and_says_back_in():
+    calls, said = [], []
+
+    async def call(tool, args):
+        calls.append((tool, args))
+        return '{"ok": true}'
+
+    agent = ScorekeeperAgent(instructions="", call=call)
+    ctx = SimpleNamespace(session=SimpleNamespace(say=said.append))
+    out = await agent.mark_in(ctx, team="Blue", player="Garvin")
+    assert calls == [("mark_in", {"team": "Blue", "player": "Garvin"})]
+    assert said == ["Back in."] and out.reply_required is False

@@ -2,6 +2,7 @@
 
 ## Reference (current state)
 
+- [PRODUCT.md](../PRODUCT.md) — product truth: users, purpose, voice, binding constraints and principles. Read by `/impeccable` design work.
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — stack, directory layout, rendering/data flow, Supabase client split, auth & roles.
 - [DATABASE.md](./DATABASE.md) — schema from the migrations: enums, tables, RLS, helper functions, triggers.
 - [DEVELOPMENT.md](./DEVELOPMENT.md) — dev workflow: bun commands, the Supabase migrations loop, conventions.

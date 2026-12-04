@@ -17,7 +17,7 @@ function setup(over: Partial<RpcDeps> = {}, mine: MyGames = { ok: true, live: nu
     refresh: () => log.push("refresh"),
     listGames: async () => mine,
     preflightPost: async () => ok(),
-    setOut: async (id) => (log.push(`out ${id}`), ok()),
+    setAvailability: async (id, status) => (log.push(`${status} ${id}`), ok()),
     post: async (b) => (log.push(`post ${b}`), ok("Posted")),
     onPending: (l) => pendings.push(l),
     now: () => clock,
@@ -38,47 +38,68 @@ describe("navigate", () => {
   });
 });
 
-describe("mark out", () => {
-  test("prepare writes nothing; confirm writes once", async () => {
+describe("mark in or out", () => {
+  test("prepare writes nothing; confirm writes once, as out", async () => {
     const s = setup();
-    const r = await s.call(MILKMAN_RPC.markOutPrepare, { game: "current" });
-    expect(r).toMatchObject({ ok: true, pendingId: "id1" });
+    const r = await s.call(MILKMAN_RPC.availabilityPrepare, { status: "out", game: "current" });
+    expect(r).toMatchObject({ ok: true, pendingId: "id1", say: expect.stringContaining("Mark you out") });
     expect(s.log).toEqual([]);
-    expect(s.pendings.at(-1)).toContain("Giants");
-    expect(await s.call(MILKMAN_RPC.confirm, { pendingId: "id1" })).toMatchObject({ ok: true });
+    expect(s.pendings.at(-1)).toMatch(/Mark me out:.*Giants/);
+    expect(await s.call(MILKMAN_RPC.confirm, { pendingId: "id1" })).toMatchObject({ ok: true, say: expect.stringContaining("You're out") });
     expect(s.log).toEqual(["out g1", "refresh"]);
     expect(s.pendings.at(-1)).toBeNull();
     // Replay does nothing.
     expect(await s.call(MILKMAN_RPC.confirm, { pendingId: "id1" })).toMatchObject({ ok: false });
     expect(s.log).toEqual(["out g1", "refresh"]);
   });
+  test("mark in uses the same game pick and calls setAvailability with in", async () => {
+    const s = setup();
+    const r = await s.call(MILKMAN_RPC.availabilityPrepare, { status: "in", game: "current" });
+    expect(r).toMatchObject({ ok: true, say: expect.stringContaining("Mark you in") });
+    expect(s.pendings.at(-1)).toMatch(/Mark me in:.*Giants/);
+    expect(await s.call(MILKMAN_RPC.confirm, { pendingId: "id1" })).toMatchObject({ ok: true, say: expect.stringContaining("You're in") });
+    expect(s.log).toEqual(["in g1", "refresh"]);
+  });
   test("future asks which game when several, then resolves", async () => {
     const s = setup(undefined, { ok: true, live: null, games: [game("g1", "2026-12-05T01:20:00Z", "Giants"), game("g2", "2026-12-12T01:20:00Z", "Blue"), game("g3", "2026-12-19T01:20:00Z", "Ice Holes")] });
-    expect(await s.call(MILKMAN_RPC.markOutPrepare, { game: "future" })).toMatchObject({ ok: false, ask: expect.stringContaining("Which game") });
-    expect(await s.call(MILKMAN_RPC.markOutPrepare, { game: "future", when: "Ice Holes" })).toMatchObject({ ok: true });
+    expect(await s.call(MILKMAN_RPC.availabilityPrepare, { status: "out", game: "future" })).toMatchObject({ ok: false, ask: expect.stringContaining("Which game") });
+    expect(await s.call(MILKMAN_RPC.availabilityPrepare, { status: "out", game: "future", when: "Ice Holes" })).toMatchObject({ ok: true });
     await s.call(MILKMAN_RPC.confirm, { pendingId: "id1" });
     expect(s.log[0]).toBe("out g3");
   });
-  test("current game already started is locked", async () => {
+  test("a live game does not steal current: current is the Account-page next scheduled game", async () => {
     const s = setup(undefined, { ok: true, live: { opponent: "Giants" }, games: [game("g2", "2026-12-12T01:20:00Z", "Blue")] });
-    const r = await s.call(MILKMAN_RPC.markOutPrepare, { game: "current" });
+    const r = await s.call(MILKMAN_RPC.availabilityPrepare, { status: "out", game: "current" });
+    expect(r).toMatchObject({ ok: true, say: expect.stringContaining("Blue") });
+    await s.call(MILKMAN_RPC.confirm, { pendingId: "id1" });
+    expect(s.log[0]).toBe("out g2");
+  });
+  test("no upcoming games and a live game: availability is locked", async () => {
+    const s = setup(undefined, { ok: true, live: { opponent: "Giants" }, games: [] });
+    const r = await s.call(MILKMAN_RPC.availabilityPrepare, { status: "out", game: "current" });
     expect(r).toMatchObject({ ok: false, error: expect.stringContaining("already started") });
   });
-  test("already out needs no write", async () => {
+  test("already in or out needs no write", async () => {
     const s = setup(undefined, { ok: true, live: null, games: [game("g1", "2026-12-05T01:20:00Z", "Giants", "out")] });
-    const r = await s.call(MILKMAN_RPC.markOutPrepare, { game: "current" });
+    const r = await s.call(MILKMAN_RPC.availabilityPrepare, { status: "out", game: "current" });
     expect(r).toMatchObject({ ok: true, say: expect.stringContaining("already marked out") });
     expect((r as { pendingId?: string }).pendingId).toBeUndefined();
+    const inn = await s.call(MILKMAN_RPC.availabilityPrepare, { status: "in", game: "current" });
+    expect(inn).toMatchObject({ ok: true, pendingId: "id1", say: expect.stringContaining("Mark you in") });
   });
   test("server refusal is relayed and not retried", async () => {
-    const s = setup({ setOut: async () => fail("You're not on a team in this game.") });
-    await s.call(MILKMAN_RPC.markOutPrepare, { game: "current" });
+    const s = setup({ setAvailability: async () => fail("You're not on a team in this game.") });
+    await s.call(MILKMAN_RPC.availabilityPrepare, { status: "out", game: "current" });
     expect(await s.call(MILKMAN_RPC.confirm, { pendingId: "id1" })).toEqual({ ok: false, error: "You're not on a team in this game." });
     expect(s.log).toEqual([]);
   });
   test("not linked is a spoken error", async () => {
     const s = setup(undefined, { ok: false, error: "Your account isn't linked to a player yet." });
-    expect(await s.call(MILKMAN_RPC.markOutPrepare, { game: "current" })).toMatchObject({ ok: false });
+    expect(await s.call(MILKMAN_RPC.availabilityPrepare, { status: "out", game: "current" })).toMatchObject({ ok: false });
+  });
+  test("missing status is rejected", async () => {
+    const s = setup();
+    expect(await s.call(MILKMAN_RPC.availabilityPrepare, { game: "current" })).toMatchObject({ ok: false });
   });
 });
 
@@ -146,6 +167,6 @@ describe("pending lifecycle and caps", () => {
   test("unknown methods and thrown errors become spoken errors", async () => {
     const s = setup({ listGames: async () => { throw new Error("boom"); } });
     expect(await s.rpc.handle("milkman.hack", "{}")).toMatchObject({ ok: false });
-    expect(await s.call(MILKMAN_RPC.markOutPrepare, { game: "current" })).toMatchObject({ ok: false, error: "Something went wrong on my end." });
+    expect(await s.call(MILKMAN_RPC.availabilityPrepare, { status: "out", game: "current" })).toMatchObject({ ok: false, error: "Something went wrong on my end." });
   });
 });

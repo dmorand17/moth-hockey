@@ -9,7 +9,7 @@
 // before it expires. The agent can only name an id, never supply the text or the
 // game again, so what runs is exactly what was read back.
 import type { ActionResult } from "@/lib/action-result";
-import { describeGame, pickMarkOutGame, type MyGames } from "./availability";
+import { describeGame, pickAvailabilityGame, type MyGames } from "./availability";
 import {
   MAX_WRITES_PER_SESSION,
   MILKMAN_RPC,
@@ -17,7 +17,7 @@ import {
   PENDING_TTL_MS,
   parseBoardPost,
   parseConfirm,
-  parseMarkOut,
+  parseMarkAvailability,
   parseNavigate,
   type RpcReply,
 } from "./rpc";
@@ -30,8 +30,8 @@ export type RpcDeps = {
   listGames(): Promise<MyGames>;
   /** Checks the viewer may post and the text is valid, without writing. */
   preflightPost(body: string): Promise<ActionResult>;
-  /** `setAvailability({ gameId, status: "out" })` from app/account/actions. */
-  setOut(gameId: string): Promise<ActionResult>;
+  /** `setAvailability({ gameId, status })` from app/account/actions. */
+  setAvailability(gameId: string, status: "in" | "out"): Promise<ActionResult>;
   /** `createPost({ body, gameId: null })` from app/post-actions. */
   post(body: string): Promise<ActionResult>;
   /** Shows what is waiting for a yes (or null when nothing is). */
@@ -62,33 +62,38 @@ export function createMilkmanRpc(deps: RpcDeps) {
     return { ok: true, say: `Opened ${input.page === "board" ? "the message board" : input.page}.` };
   };
 
-  const markOutPrepare = async (payload: string): Promise<RpcReply> => {
-    const input = parseMarkOut(payload);
-    if (!input) return err("Tell me whether that's the current game or a future game.");
+  const availabilityPrepare = async (payload: string): Promise<RpcReply> => {
+    const input = parseMarkAvailability(payload);
+    if (!input) return err("Tell me whether you want in or out, and whether that's the current game or a future game.");
     if (writes >= MAX_WRITES_PER_SESSION) return err("That's enough changes for one chat. Use the app for more.");
     const mine = await deps.listGames();
     if (!mine.ok) return err(mine.error);
-    if (input.game === "current" && mine.live) {
-      return err(`Your game${mine.live.opponent ? ` against ${mine.live.opponent}` : ""} has already started, so your availability is locked.`);
+    // A live game is not "current": current is the Account page's next scheduled
+    // game. Only if there is nothing upcoming does a live game mean you're locked.
+    if (mine.games.length === 0 && mine.live) {
+      return err(
+        `Your game${mine.live.opponent ? ` against ${mine.live.opponent}` : ""} has already started, so your availability is locked.`,
+      );
     }
-    const pick = pickMarkOutGame(mine.games, input, new Date(now()));
+    const pick = pickAvailabilityGame(mine.games, input, new Date(now()));
     if (pick.kind === "none") return err(pick.message);
     if (pick.kind === "ask") return { ok: false, ask: pick.question };
 
     const game = pick.game;
     const text = describeGame(game, new Date(now()));
-    if (game.mine === "out") return { ok: true, say: `You're already marked out for ${text}. Nothing to change.` };
+    const verb = input.status;
+    if (game.mine === verb) return { ok: true, say: `You're already marked ${verb} for ${text}. Nothing to change.` };
 
     const id = newId();
     setPending({
       id,
-      label: `Mark me out: ${text}`,
-      done: `Done. You're out for ${text}.`,
+      label: `Mark me ${verb}: ${text}`,
+      done: `Done. You're ${verb} for ${text}.`,
       expiresAt: now() + PENDING_TTL_MS,
-      run: () => deps.setOut(game.id),
+      run: () => deps.setAvailability(game.id, verb),
       after: () => deps.refresh(),
     });
-    return { ok: true, say: `Mark you out for ${text}.`, pendingId: id };
+    return { ok: true, say: `Mark you ${verb} for ${text}.`, pendingId: id };
   };
 
   const boardPrepare = async (payload: string): Promise<RpcReply> => {
@@ -134,7 +139,7 @@ export function createMilkmanRpc(deps: RpcDeps) {
 
   const handlers: Record<string, (payload: string) => Promise<RpcReply>> = {
     [MILKMAN_RPC.navigate]: navigate,
-    [MILKMAN_RPC.markOutPrepare]: markOutPrepare,
+    [MILKMAN_RPC.availabilityPrepare]: availabilityPrepare,
     [MILKMAN_RPC.boardPrepare]: boardPrepare,
     [MILKMAN_RPC.confirm]: confirm,
     [MILKMAN_RPC.cancel]: cancel,

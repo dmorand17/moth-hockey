@@ -2,7 +2,7 @@
 
 A voice-only assistant for **signed-in** members. Tap **Ask the Milkman**, say
 "when is my next game?" or "who's leading in goals?", and hear a one- or two-sentence answer. It can also
-open pages in your tab, mark you out of a game, and post to the message board (see
+open pages in your tab, mark you in or out of a game, and post to the message board (see
 [Voice actions](#voice-actions-rpc-into-your-tab)). There is no text chat. The agent itself never writes
 data: writes run in your own browser tab, as you, after a spoken yes. It is off until `NEXT_PUBLIC_MILKMAN=1`
 is set.
@@ -69,35 +69,37 @@ participant, and the room holds just you and the agent.
 | "Check the standings" | `/standings` page | Agent says the short answer (`standings` lookup) and opens the page via `show_page`. |
 | "Check the schedule" | `/schedule` page | Agent answers (`schedule` / `next_game`) and opens the page. |
 | "Show stats" | `/stats` page (and `/stats/all-time`) | Agent gives leaders (`stat_leaders` / `player_stats`) and opens `/stats`. |
-| "Mark me out" | Player self check-in: `setAvailability` in `app/account/actions.ts`, the IN/OUT toggle on Account and game pages | Agent asks "current game or a future game?", picks the game, reads it back, waits for yes, then the tab calls `setAvailability({ status: "out" })`. |
+| "Mark me in" / "Mark me out" | Player self check-in: `setAvailability` in `app/account/actions.ts`, the IN/OUT toggle on Account and game pages | Agent asks "current game or a future game?" if needed, picks the game, reads back in or out and which game, waits for yes, then the tab calls `setAvailability({ status })`. |
 | "Post to the message board" | Site board on the home page: `createPost` in `app/post-actions.ts` | Agent reads your words back verbatim, waits for yes, then the tab calls `createPost`. Then the tab opens the board. |
 
 - **Navigation allowlist.** `show_page` takes a page key (`standings`, `schedule`, `stats`, `board`), never a
   path. The tab maps keys to paths and ignores anything else.
 - **"Current" vs "future" game.** Availability has no "current game" concept in the data model; games are
-  `scheduled`, `live` or `final`, and availability locks once a game starts. The Milkman defines **current =
-  your team's next scheduled game** (the one Account calls "Your next game") and **future = any later
-  scheduled game**. For a future game you can say "next week", "December 18", "the Blue game" or "the second
-  one"; if it is ambiguous the agent offers the options. If your game is already live, the agent says
-  availability is locked. Matching lives in `lib/milkman/availability.ts`.
+  `scheduled`, `live` or `final`, and availability locks once a game starts. **Current is exactly the game
+  the Account page shows as "Your next game"** (the one the IN/OUT toggle acts on): your team's earliest
+  still-scheduled game at or after now. **Future** is any later scheduled game. For a future game you can say
+  "next week", "December 18", "the Blue game" or "the second one"; if it is ambiguous the agent offers the
+  options. A live game does not steal "current"; only if you have no upcoming scheduled game (for example the
+  one on Account is already live) does the agent say availability is locked. Matching lives in
+  `lib/milkman/availability.ts`.
 - **The agent holds no write access.** Writes use the signed-in user's session through the existing server
   actions, so existing checks apply unchanged: you must be linked to a player, on a team in that game, and the
   game must still be scheduled; posts need a linked player, 1 to 2000 characters, and hit the database rate
   limits (5 a minute, 50 a day). Voice posts are additionally capped at 500 characters because they are read
   aloud. There is no profanity or moderation filter on the board today; admins can edit and delete posts.
-- **Two steps, enforced in code.** `mark_me_out` and `post_to_board` only *prepare*: the tab validates, stores
+- **Two steps, enforced in code.** `mark_availability` and `post_to_board` only *prepare*: the tab validates, stores
   one pending action (90 s, single use) and returns a read-back, and the tab shows "Waiting for your yes" in
   the panel. `confirm_action` sends only the pending id, so what runs is exactly what was read back.
   The agent also gates `confirm_action` in code: the next final thing you say after the read-back must be a
   short clear yes ("yes", "go ahead", "post it"). Anything else cancels it ("yes, but make it Thursday" is not
   a yes). The model cannot confirm in the same turn it prepared.
 - **Session limits on writes.** At most 3 confirmed writes per Milkman session. Model-provided arguments are
-  parsed and length-capped in the tab (`parseNavigate`, `parseMarkOut`, `parseBoardPost`), and the server
+  parsed and length-capped in the tab (`parseNavigate`, `parseMarkAvailability`, `parseBoardPost`), and the server
   actions validate again.
 - **Data packets.** The token now grants `canPublishData` because RPC replies from the tab are data packets.
   The agent can still only call the fixed methods the tab registers.
 
-Not built: marking yourself back **in**, editing or deleting posts, replying to threads, game-thread posts,
+Not built: editing or deleting posts, replying to threads, game-thread posts,
 marking out other players (captain/admin), or opening a specific player or team page.
 
 ## Persona and greeting
@@ -106,7 +108,7 @@ The assistant calls itself the Milkman's sidekick. Its name is one value, `MILKM
 (default `Junior Milkman`; ideas: Half & Half, Milk Duds, Skim, Cream of the Crop), used in the prompt and the
 greeting (`agent-milkman/src/milkman/config.py`, `instructions.py`). The greeting is static text through TTS (no LLM
 call), about 10 seconds: it says hi by first name, the name, and the areas (standings, schedule, stats,
-rosters, marking you out, posting to the board; the last two are left out when your account is not linked to
+rosters, marking you in or out, posting to the board; the last two are left out when your account is not linked to
 a player). It is the same agent speech as before, so it behaves like any other agent turn for the clocks: the
 idle timer is restarted when it plays, so you still get the full 60 s to answer, and the 4 minute hard cap
 runs from session start regardless. The client panel shows the same limits.
@@ -124,6 +126,28 @@ runs from session start regardless. The client panel shows the same limits.
   ($15 per 1M characters) with [expressive mode](https://docs.livekit.io/agents/models/tts/expressive/)
   on, all on LiveKit Inference.
   Answers are 1 to 2 sentences, so TTS usage stays small. Typical session: well under 2 minutes of agent time.
+
+
+## Model settings
+
+Admins pick the Milkman's STT, STT language, LLM, TTS and TTS voice on **`/admin/ai`** (also in the
+admin nav as **AI**). Choices are stored in the one-row `milkman_settings` table
+(`supabase/migrations/0036_milkman_settings.sql`; null means "use the env default"). The token route
+reads the row when it mints a session and puts the effective models in the agent dispatch metadata.
+The agent validates every id against the same allowlist (`lib/milkman/models.ts`,
+`agent-milkman/src/milkman/models.py`) and falls back to env defaults for anything unknown, so a
+change takes effect on the **next session** with no agent redeploy.
+
+The allowlist is the only set of strings the admin form, the server action and the agent will accept.
+It was checked against the [LiveKit Inference model list](https://docs.livekit.io/agents/models/inference/)
+on 2026-12-04. STT includes the ones Doug asked for (`deepgram/nova-3`, `meta/muse-voice-transcribe-1.0`,
+`assemblyai/universal-3-6-pro`, `cartesia/ink-whisper`) plus Flux and Ink 2. Language is a separate
+slot (default `en`); use that rather than a `:en` suffix on the model id. GPT-4.1 mini stays the LLM
+default even though LiveKit currently marks it deprecated.
+
+The cost tracker (`/admin/costs`) needs a price row for any model you switch to that isn't already
+priced; unpriced usage shows as unpriced. This page is a sibling of the costs page, built to be easy
+to link from there (there is already a link the other way).
 
 ## Environment variables
 

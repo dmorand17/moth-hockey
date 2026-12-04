@@ -34,6 +34,7 @@ from livekit.agents import (
 from .config import load_config
 from .instructions import build_instructions, greeting
 from .metadata import parse_metadata
+from .models import resolve_models
 from .rpc import ConfirmGate, make_browser_call
 from .tools import MilkmanAgent, call_tool
 from .usage import report_session_usage
@@ -82,10 +83,11 @@ async def entrypoint(ctx: JobContext) -> None:
     await ctx.connect()
     participant = await ctx.wait_for_participant()
 
+    models = resolve_models(meta.models, config)
     session = AgentSession(
-        stt=inference.STT(model=config.stt_model, language=config.stt_language),
-        llm=inference.LLM(model=config.llm_model),
-        tts=inference.TTS(model=config.tts_model, voice=config.tts_voice),
+        stt=inference.STT(model=models.stt, language=models.stt_language),
+        llm=inference.LLM(model=models.llm),
+        tts=inference.TTS(model=models.tts, voice=models.tts_voice),
         turn_handling={"turn_detection": "stt"},
         # The LLM may add delivery tags (emotion, pacing) that the TTS renders;
         # they are stripped from transcripts.

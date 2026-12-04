@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { pickMarkOutGame, type UpcomingGame } from "./availability";
+import { pickAvailabilityGame, type UpcomingGame } from "./availability";
 
 // 2026-12-04 is a Friday. 8:20 PM Eastern (EST) = 01:20Z the next day.
 const now = new Date("2026-12-04T15:00:00Z");
@@ -10,19 +10,19 @@ const games = [
   g("g2", "2026-12-12T01:20:00Z", "Ice Holes"), // Fri Dec 11, next week
 ];
 
-describe("pickMarkOutGame", () => {
+describe("pickAvailabilityGame", () => {
   test("current is the earliest scheduled game, whatever the input order", () => {
-    expect(pickMarkOutGame(games, { game: "current", when: null }, now)).toMatchObject({ kind: "game", game: { id: "g1" } });
+    expect(pickAvailabilityGame(games, { game: "current", when: null }, now)).toMatchObject({ kind: "game", game: { id: "g1" } });
   });
   test("no games", () => {
-    expect(pickMarkOutGame([], { game: "current", when: null }, now).kind).toBe("none");
-    expect(pickMarkOutGame([games[1]], { game: "future", when: null }, now).kind).toBe("none");
+    expect(pickAvailabilityGame([], { game: "current", when: null }, now).kind).toBe("none");
+    expect(pickAvailabilityGame([games[1]], { game: "future", when: null }, now).kind).toBe("none");
   });
   test("future with one candidate picks it", () => {
-    expect(pickMarkOutGame([games[1], games[2]], { game: "future", when: null }, now)).toMatchObject({ kind: "game", game: { id: "g2" } });
+    expect(pickAvailabilityGame([games[1], games[2]], { game: "future", when: null }, now)).toMatchObject({ kind: "game", game: { id: "g2" } });
   });
   test("future with several candidates and no hint asks, listing them", () => {
-    const r = pickMarkOutGame(games, { game: "future", when: null }, now);
+    const r = pickAvailabilityGame(games, { game: "future", when: null }, now);
     expect(r.kind).toBe("ask");
     if (r.kind === "ask") {
       expect(r.question).toContain("Ice Holes");
@@ -31,7 +31,7 @@ describe("pickMarkOutGame", () => {
     }
   });
   test("matches by opponent, date, weekday-less week words, and ordinals", () => {
-    const pick = (when: string) => pickMarkOutGame(games, { game: "future", when }, now);
+    const pick = (when: string) => pickAvailabilityGame(games, { game: "future", when }, now);
     expect(pick("the Blue game")).toMatchObject({ kind: "game", game: { id: "g3" } });
     expect(pick("December 18")).toMatchObject({ kind: "game", game: { id: "g3" } });
     expect(pick("dec 11th")).toMatchObject({ kind: "game", game: { id: "g2" } });
@@ -41,11 +41,11 @@ describe("pickMarkOutGame", () => {
     expect(pick("against ice holes")).toMatchObject({ kind: "game", game: { id: "g2" } });
   });
   test("a weekday shared by several games asks which", () => {
-    const r = pickMarkOutGame(games, { game: "future", when: "Friday" }, now);
+    const r = pickAvailabilityGame(games, { game: "future", when: "Friday" }, now);
     expect(r.kind).toBe("ask");
   });
   test("an unmatched hint asks with the list instead of guessing", () => {
-    const r = pickMarkOutGame(games, { game: "future", when: "the Zamboni game" }, now);
+    const r = pickAvailabilityGame(games, { game: "future", when: "the Zamboni game" }, now);
     expect(r.kind).toBe("ask");
   });
 });

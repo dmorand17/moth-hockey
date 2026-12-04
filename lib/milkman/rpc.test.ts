@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { PAGE_PATHS, VOICE_POST_MAX, parseBoardPost, parseConfirm, parseMarkOut, parseNavigate } from "./rpc";
+import { PAGE_PATHS, VOICE_POST_MAX, parseBoardPost, parseConfirm, parseMarkAvailability, parseNavigate } from "./rpc";
 
 describe("parseNavigate", () => {
   test("accepts only known page keys, never paths", () => {
@@ -12,13 +12,18 @@ describe("parseNavigate", () => {
   });
 });
 
-describe("parseMarkOut", () => {
-  test("needs current or future, trims and caps when", () => {
-    expect(parseMarkOut('{"game":"current"}')).toEqual({ game: "current", when: null });
-    expect(parseMarkOut('{"game":"future","when":"  next week "}')).toEqual({ game: "future", when: "next week" });
-    expect(parseMarkOut(JSON.stringify({ game: "future", when: "x".repeat(500) }))?.when?.length).toBe(80);
-    expect(parseMarkOut('{"game":"all"}')).toBeNull();
-    expect(parseMarkOut("[]")).toBeNull();
+describe("parseMarkAvailability", () => {
+  test("needs in or out, current or future, and trims and caps when", () => {
+    expect(parseMarkAvailability('{"status":"out","game":"current"}')).toEqual({ status: "out", game: "current", when: null });
+    expect(parseMarkAvailability('{"status":"in","game":"future","when":"  next week "}')).toEqual({
+      status: "in",
+      game: "future",
+      when: "next week",
+    });
+    expect(parseMarkAvailability(JSON.stringify({ status: "out", game: "future", when: "x".repeat(500) }))?.when?.length).toBe(80);
+    expect(parseMarkAvailability('{"game":"current"}')).toBeNull();
+    expect(parseMarkAvailability('{"status":"out","game":"all"}')).toBeNull();
+    expect(parseMarkAvailability("[]")).toBeNull();
   });
 });
 

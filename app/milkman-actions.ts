@@ -22,7 +22,8 @@ type GameRow = {
   away_team: TeamRef;
 };
 
-/** The viewer's team's upcoming scheduled games this season, with their own in/out answer. */
+/** The viewer's team's upcoming scheduled games this season, with their own in/out answer.
+ *  The first row is the same game the Account page shows as "Your next game". */
 export async function listMyUpcomingGames(): Promise<MyGames> {
   const supabase = await createSupabaseServerClient();
   const { data: userData } = await supabase.auth.getUser();

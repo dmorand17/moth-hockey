@@ -16,7 +16,7 @@ logger = logging.getLogger("milkman")
 
 MILKMAN_RPC = {
     "navigate": "milkman.navigate",
-    "markOutPrepare": "milkman.markout.prepare",
+    "availabilityPrepare": "milkman.availability.prepare",
     "boardPrepare": "milkman.board.prepare",
     "confirm": "milkman.confirm",
     "cancel": "milkman.cancel",
@@ -58,7 +58,7 @@ def make_browser_call(local: _Rpcer, identity: str, timeout: float = 15.0) -> Br
 _YES = re.compile(
     r"^(?:(?:yes|yeah|yep|yup|sure|ok|okay|correct|confirm|confirmed|affirmative|absolutely|definitely|"
     r"please|do it|go ahead|go for it|post it|send it|that's right|that is right|sounds good|"
-    r"mark me out|mark it)\b[\s,.!]*)+$"
+    r"mark me in|mark me out|mark it)\b[\s,.!]*)+$"
 )
 
 
@@ -125,9 +125,11 @@ async def show_page(browser: BrowserCall, page: str) -> str:
     return spoken(await browser(MILKMAN_RPC["navigate"], {"page": page}))
 
 
-async def mark_me_out(browser: BrowserCall, gate: ConfirmGate, game: str, when: str | None) -> str:
+async def mark_availability(
+    browser: BrowserCall, gate: ConfirmGate, status: str, game: str, when: str | None
+) -> str:
     gate.clear()
-    reply = await browser(MILKMAN_RPC["markOutPrepare"], {"game": game, "when": when})
+    reply = await browser(MILKMAN_RPC["availabilityPrepare"], {"status": status, "game": game, "when": when})
     if reply.get("ok") and reply.get("pendingId"):
         gate.arm(reply["pendingId"])
         return (

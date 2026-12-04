@@ -1,11 +1,13 @@
-// Picks which game "mark me out" means, in code, from the player's own upcoming
-// games. "Current" is the player's next scheduled game (the one the Account
-// page calls "Your next game"). "Future" is any game after that. Games that have
-// started are locked by the existing availability rules and never appear here.
+// Picks which game a mark-me-in/out request means, in code, from the player's
+// own upcoming games. "Current" is exactly the game the Account page shows as
+// "Your next game" (the one the IN/OUT toggle acts on): the team's earliest
+// still-scheduled game at or after now. "Future" is any later scheduled game.
+// Games that have started are locked by the existing availability rules and
+// never appear in this list.
 import { leagueDateKey, leagueWeekday } from "@/lib/timezone";
 import { joinList, speakWhen } from "./speak";
 import { normalize, resolveName } from "./resolve";
-import type { MarkOutInput } from "./rpc";
+import type { MarkAvailabilityInput } from "./rpc";
 
 export type UpcomingGame = {
   id: string;
@@ -82,7 +84,11 @@ function byWhen(games: UpcomingGame[], whenRaw: string, now: Date): UpcomingGame
   return [];
 }
 
-export function pickMarkOutGame(all: UpcomingGame[], input: MarkOutInput, now: Date = new Date()): GamePick {
+export function pickAvailabilityGame(
+  all: UpcomingGame[],
+  input: Pick<MarkAvailabilityInput, "game" | "when">,
+  now: Date = new Date(),
+): GamePick {
   const games = [...all].sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
   if (games.length === 0) return { kind: "none", message: "You don't have any upcoming games." };
 

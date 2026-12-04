@@ -5,11 +5,18 @@ import { verifyToolToken } from "./toolauth";
 // Route-level checks: signed-in only, per-user rate limit, metadata contents.
 let session: { userId: string; email: string; role: null } | null = null;
 let player: { id: string; first_name: string; last_name: string } | null = null;
+let settings: Record<string, string> | null = null;
 
 mock.module("@/lib/auth", () => ({ getAuthSession: async () => session }));
 mock.module("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: player }) }) }) }),
+    from: (table: string) => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => ({ data: table === "milkman_settings" ? settings : player }),
+        }),
+      }),
+    }),
   }),
 }));
 
@@ -33,6 +40,7 @@ beforeEach(() => {
   delete process.env.LIVEKIT_AGENT_DEPLOYMENT_TARGET;
   session = { userId: "11111111-1111-1111-1111-111111111111", email: "a@b.c", role: null };
   player = { id: "p1", first_name: "Doug", last_name: "Morand" };
+  settings = null;
   (milkmanLimiter as unknown as { hits: Map<string, number[]> }).hits.clear();
 });
 
@@ -68,6 +76,22 @@ describe("POST /api/milkman/token", () => {
     // The pass verifies and carries the same identity.
     expect(verifyToolToken(meta.toolPass, "secret")).toMatchObject({ uid: session!.userId, pid: "p1" });
     expect(dispatch.deployment ?? "").toBe("");
+    // No saved settings: env / code defaults travel with the dispatch.
+    expect(meta.models).toEqual({
+      stt: "deepgram/nova-3",
+      sttLanguage: "en",
+      llm: "openai/gpt-4.1-mini",
+      tts: "fishaudio/s2.1-pro",
+      ttsVoice: "536d3a5e000945adb7038665781a4aca",
+    });
+  });
+  test("puts saved allowlisted models in dispatch metadata and drops unknown ones", async () => {
+    settings = { stt_model: "cartesia/ink-whisper", llm_model: "not-a-real-model", tts_model: "fishaudio/s3-pro" };
+    const body = (await (await tokenPost(tokenReq())).json()) as { token: string };
+    const meta = JSON.parse(decodeJwt(body.token).roomConfig.agents[0].metadata);
+    expect(meta.models.stt).toBe("cartesia/ink-whisper");
+    expect(meta.models.llm).toBe("openai/gpt-4.1-mini"); // unknown dropped
+    expect(meta.models.tts).toBe("fishaudio/s3-pro");
   });
   test("passes deployment on the dispatch when LIVEKIT_AGENT_DEPLOYMENT_TARGET is set", async () => {
     process.env.LIVEKIT_AGENT_DEPLOYMENT_TARGET = "staging";

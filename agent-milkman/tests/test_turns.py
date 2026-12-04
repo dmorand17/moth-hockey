@@ -52,7 +52,7 @@ class FakeTab:
         return {"ok": False, "error": "not in this test"}
 
 
-async def test_mark_me_out_asks_current_or_future_before_calling_anything():
+async def test_mark_availability_asks_current_or_future_before_calling_anything():
     tab = FakeTab()
     _, said = await run_turn("Mark me out", browser=tab)
     assert tab.calls == []

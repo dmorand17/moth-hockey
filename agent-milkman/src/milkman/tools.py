@@ -3,7 +3,7 @@
 The lookups are read-only calls to the app's /api/milkman/tools/<name> route,
 authenticated with the signed pass from the dispatch metadata. The agent holds
 no database key or app secret. The tool names and fields must match TOOL_NAMES /
-ToolArgs in lib/milkman/tools.ts. A second group (show_page, mark_me_out,
+ToolArgs in lib/milkman/tools.ts. A second group (show_page, mark_availability,
 post_to_board, confirm_action, cancel_action) asks the person's open browser tab
 to act over RPC (see rpc.py); the agent itself never writes.
 """
@@ -187,13 +187,19 @@ class MilkmanAgent(Agent):
         open the standings, the schedule, stats, or the message board."""
         return await rpc.show_page(self._tab(), page)
 
-    @function_tool(name="mark_me_out")
-    async def mark_me_out(
+    @function_tool(name="mark_availability")
+    async def mark_availability(
         self,
         ctx: RunContext,
+        status: Annotated[Literal["in", "out"], Field(description='"in" or "out", as they said it.')],
         game: Annotated[
             Literal["current", "future"],
-            Field(description='"current" is their next game. "future" is any later game.'),
+            Field(
+                description=(
+                    '"current" is the next game on their Account page (the IN/OUT toggle game). '
+                    '"future" is any later game.'
+                )
+            ),
         ],
         when: Annotated[
             str | None,
@@ -203,10 +209,10 @@ class MilkmanAgent(Agent):
             ),
         ],
     ) -> str:
-        """Start marking the signed-in person out of a game. Only call it after you know whether they mean
-        the current game (their next game) or a future game. It does NOT change anything yet: it returns a
-        read-back to confirm."""
-        return await rpc.mark_me_out(self._tab(), self._gate, game, when)
+        """Start marking the signed-in person in or out of a game. Only call it after you know whether they
+        want in or out, and whether they mean the current game (the next game on their Account page) or a
+        future game. It does NOT change anything yet: it returns a read-back to confirm."""
+        return await rpc.mark_availability(self._tab(), self._gate, status, game, when)
 
     @function_tool(name="post_to_board")
     async def post_to_board(
@@ -225,8 +231,9 @@ class MilkmanAgent(Agent):
 
     @function_tool(name="confirm_action")
     async def confirm_action(self, ctx: RunContext) -> str:
-        """Run the mark-out or board post that was just read back. Call it ONLY right after the person
-        clearly said yes to that read-back, and never in the same turn as mark_me_out or post_to_board."""
+        """Run the mark-in/out or board post that was just read back. Call it ONLY right after the person
+        clearly said yes to that read-back, and never in the same turn as mark_availability or
+        post_to_board."""
         return await rpc.confirm_action(self._tab(), self._gate)
 
     @function_tool(name="cancel_action")

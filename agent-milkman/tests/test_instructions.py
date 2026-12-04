@@ -20,7 +20,7 @@ def test_greeting_uses_the_first_name_and_the_persona():
 
 def test_greeting_names_every_area_in_about_ten_seconds():
     g = greeting("Doug Morand")
-    for word in ("standings", "schedule", "stats", "rosters", "mark you out", "board"):
+    for word in ("standings", "schedule", "stats", "rosters", "mark you in or out", "board"):
         assert word in g
     # About 2.7 words a second of TTS: ten seconds is roughly 27 words.
     assert len(g.split()) <= 30, len(g.split())
@@ -28,7 +28,7 @@ def test_greeting_names_every_area_in_about_ten_seconds():
 
 def test_greeting_leaves_out_writes_for_unlinked_members():
     g = greeting(None)
-    assert "mark you out" not in g and "board" not in g
+    assert "mark you in or out" not in g and "board" not in g
 
 
 def test_prompt_uses_the_persona_name():
@@ -43,4 +43,4 @@ def test_prompt_requires_current_vs_future_a_readback_and_a_yes():
     assert "read the message back word for word" in p.replace("\n", " ").lower() or "back word for word" in p
     assert "Only after they clearly say yes" in p
     assert "cannot edit or delete posts" in p
-    assert "cannot be marked out of games or post" in build_instructions(None, NOW)
+    assert "cannot be marked in or out of games or post" in build_instructions(None, NOW)

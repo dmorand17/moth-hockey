@@ -11,6 +11,7 @@ import {
 } from "@/lib/milkman/config";
 import { milkmanLimiter } from "@/lib/milkman/limit";
 import { signToolToken } from "@/lib/milkman/toolauth";
+import { loadEffectiveModels } from "@/lib/milkman/settings";
 
 // Mints a short-lived LiveKit token for the Milkman: a random room per
 // session, and the token dispatches the `milkman` agent into it. Signed-in
@@ -32,11 +33,14 @@ export async function POST(request: NextRequest) {
   }
 
   const supabase = await createSupabaseServerClient();
-  const { data: player } = await supabase
-    .from("players")
-    .select("id, first_name, last_name")
-    .eq("user_id", session.userId)
-    .maybeSingle();
+  const [{ data: player }, models] = await Promise.all([
+    supabase
+      .from("players")
+      .select("id, first_name, last_name")
+      .eq("user_id", session.userId)
+      .maybeSingle(),
+    loadEffectiveModels(supabase),
+  ]);
 
   const roomName = `milkman-${randomUUID()}`;
   const toolPass = signToolToken(
@@ -49,6 +53,7 @@ export async function POST(request: NextRequest) {
     playerName: player ? `${player.first_name} ${player.last_name}` : null,
     toolPass,
     toolsUrl: `${process.env.MILKMAN_TOOLS_URL || request.nextUrl.origin}/api/milkman/tools`,
+    models,
   };
 
   const at = new AccessToken(cfg.apiKey, cfg.apiSecret, {

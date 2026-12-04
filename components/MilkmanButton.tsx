@@ -83,13 +83,13 @@ export function MilkmanButton() {
       });
 
       // The agent asks this tab to open pages and, after a spoken yes, to run the
-      // person's own actions (mark out, post). Only the agent may call these.
+      // person's own actions (mark in or out, post). Only the agent may call these.
       const rpc = createMilkmanRpc({
         navigate: (path) => router.push(path),
         refresh: () => router.refresh(),
         listGames: listMyUpcomingGames,
         preflightPost: preflightBoardPost,
-        setOut: (gameId) => setAvailability({ gameId, status: "out" }),
+        setAvailability: (gameId, status) => setAvailability({ gameId, status }),
         post: (text) => createPost({ body: text, gameId: null }),
         onPending: setPendingLabel,
       });

@@ -3,13 +3,13 @@
 // signed-in user (existing server actions, existing permissions). The agent
 // holds no write access. Everything the agent sends is untrusted input: it is
 // parsed and re-validated here, and again by the server actions themselves.
-// agent-milkman/src/rpc.ts mirrors the method names and reply shape.
+// agent-milkman/src/milkman/rpc.py mirrors the method names and reply shape.
 // Docs: https://docs.livekit.io/transport/data/rpc/
 import { BODY_MAX } from "@/lib/board";
 
 export const MILKMAN_RPC = {
   navigate: "milkman.navigate",
-  markOutPrepare: "milkman.markout.prepare",
+  availabilityPrepare: "milkman.availability.prepare",
   boardPrepare: "milkman.board.prepare",
   confirm: "milkman.confirm",
   cancel: "milkman.cancel",
@@ -39,7 +39,12 @@ export type RpcReply =
   | { ok: false; ask: string }
   | { ok: false; error: string };
 
-export type MarkOutInput = { game: "current" | "future"; when: string | null };
+export type AvailabilityStatus = "in" | "out";
+export type MarkAvailabilityInput = {
+  status: AvailabilityStatus;
+  game: "current" | "future";
+  when: string | null;
+};
 
 function parseObject(payload: string): Record<string, unknown> | null {
   if (typeof payload !== "string" || payload.length > MAX_PAYLOAD_CHARS) return null;
@@ -57,11 +62,12 @@ export function parseNavigate(payload: string): { page: PageKey } | null {
   return Object.hasOwn(PAGE_PATHS, o.page) ? { page: o.page as PageKey } : null;
 }
 
-export function parseMarkOut(payload: string): MarkOutInput | null {
+export function parseMarkAvailability(payload: string): MarkAvailabilityInput | null {
   const o = parseObject(payload);
-  if (!o || (o.game !== "current" && o.game !== "future")) return null;
+  if (!o || (o.status !== "in" && o.status !== "out")) return null;
+  if (o.game !== "current" && o.game !== "future") return null;
   const when = typeof o.when === "string" ? o.when.trim().slice(0, 80) : "";
-  return { game: o.game, when: when || null };
+  return { status: o.status, game: o.game, when: when || null };
 }
 
 /** Whitespace-normalized body, or an error the agent can speak. */

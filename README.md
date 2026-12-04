@@ -158,3 +158,7 @@ Next.js 16 and React 19 changed a lot. Read [CLAUDE.md](CLAUDE.md) and [docs/ARC
 ## 🗺️ Roadmap
 
 Next up: a box score that updates live as the scorekeeper scores, without a refresh.
+
+## 📄 License
+
+[MIT](LICENSE)

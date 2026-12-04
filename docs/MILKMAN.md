@@ -166,22 +166,38 @@ runs from session start regardless.
 
 ## The live panel
 
-During a call the panel reads like a chat: the Agents UI bar visualizer on top
+Before a call, the panel lists what you can ask and offers a few examples as buttons ("Who leads in goals?",
+"Open the standings", "Mark me out"): tapping one starts the call and asks it for you once the Milkman has
+greeted (sent as typed chat, like the Yes and Cancel buttons). Only reads, page opens and writes the Milkman
+confirms are tappable (`tap` in `lib/milkman/intro.ts`). While it connects, **Cancel** stops it. A blocked or
+missing microphone says how to fix it (`lib/milkman/mic-error.ts`).
+
+During a call the panel reads like a chat. The Agents UI bar visualizer sits small in the header's avatar circle
 (`components/agents-ui/agent-audio-visualizer-bar.tsx`, added with
-`bunx shadcn add @agents-ui/agent-audio-visualizer-bar`, kept as shipped and skipped by lint), then the
-conversation (your words, as speech-to-text heard them, in bubbles on the right; the Milkman's as plain text),
-then **END CALL**. The header says whether the Milkman is listening, thinking or speaking.
+`bunx shadcn add @agents-ui/agent-audio-visualizer-bar`, kept as shipped and skipped by lint), next to whether the
+Milkman is listening, thinking or speaking. Below it is the conversation (your words, as speech-to-text heard them,
+in bubbles on the right, the latest marked "What the Milkman heard. Wrong? Just say it again."; the Milkman's as
+plain text), then a reminder of what to say, any pending yes, and a **mute** button beside **END CALL**.
+
+- **Before it ends on its own** the panel counts down: the last 8 seconds of the agent's 30 seconds of quiet
+  ("Still there? Say something…") and the last 30 seconds of its 3 minutes (`lib/milkman/countdown.ts`).
+- **After the Milkman opens a page** the call shrinks to its last few lines so the page shows; a header button
+  switches between that and the whole conversation (`data-compact` in `milkman.css`).
+- **Collapsed**, the pill says ON THE LINE, or CONFIRM? in gold while a yes is waiting. Scrolled down the page,
+  the closed pill is just the carton, and the page bottom has room for it so it never covers the last row.
+- **On a phone** the panel is a bottom sheet you can swipe down from its header. A phone on its side gets the
+  sheet too (the card needs at least 600px of height).
 
 Admins (and everyone in local dev) also see every tool the agent ran and every request it made to the tab. Each
 run of them between two messages folds to one line ("4 steps · 1 failed") with a dot per step (gold for an agent
-tool, blue for a tab request, red when it failed); tap it to see each step with its arguments and what it returned
-(`chatItems` and `stepResult` in `lib/milkman/log.ts`).
+tool, blue for a tab request, red when it failed); tap it to see each step with its arguments and what it returned,
+and tap a step for its whole result (`chatItems` and `stepResult` in `lib/milkman/log.ts`).
 
 **When a call ends** the panel says why ("Ended after 30 seconds of quiet", "Ended at the 3-minute limit",
 "You said bye", "You ended the call", "Lost the connection") and lists what it changed ("Opened stats.",
 "12 Morand out for Blue."), or "Nothing was changed." The agent sets its reason on its participant attribute
 `milkman.end` just before it leaves (`END_ATTRIBUTE` in `main.py` and `lib/milkman/ended.ts`; a test keeps them
-in step).
+in step). The note clears once you close the panel after seeing it.
 
 ### How the admin log is built
 

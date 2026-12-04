@@ -31,7 +31,12 @@ describe("milkmanIntro", () => {
 
   test("scorekeepers and admins also get check-in, with an example", () => {
     const items = milkmanIntro({ firstName: null, canScore: true }).items;
-    expect(items.at(-1)).toEqual({ label: "Run check-in on a game's check-in screen", example: "Garvin's out" });
+    expect(items.at(-1)).toEqual({ label: "Check players in or out (on a game's check-in screen in Score)", example: "Garvin's out" });
     expect(items.every((x) => x.example.length > 0)).toBe(true);
+  });
+
+  test("only reads, page opens and confirmed writes can be tapped to start a call", () => {
+    const items = milkmanIntro({ firstName: "Doug", canScore: true }).items;
+    expect(items.filter((x) => x.tap).map((x) => x.example)).toEqual(["Who leads in goals?", "Open the standings", "Mark me out"]);
   });
 });

@@ -120,6 +120,7 @@ From LiveKit's pricing (docs MCP `get_pricing_info`; <https://livekit.io/pricing
 - Inference STT, Deepgram Nova-3 (monolingual): $0.0048/min (Build/Ship) = $0.00008/s.
 - Inference LLM per 1M tokens (input / cached / output): GPT-4.1 mini $0.40 / $0.10 / $1.60; GPT-4.1 $2.00 / $0.50 / $8.00; GPT-4.1 nano $0.10 / $0.03 / $0.40.
 - Inference TTS, Cartesia Sonic 3: $50 per 1M characters (Build/Ship; Scale $37.50).
+- Inference TTS, Fish Audio S2.1 Pro (the Milkman): $15 per 1M characters (all plans), checked 2026-12-03.
 - Build plan includes $2.50 Inference credit (~50 min), which this tracker does not subtract.
 
 ## LiveKit usage API

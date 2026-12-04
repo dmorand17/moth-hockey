@@ -172,9 +172,10 @@ During a call the panel reads like a chat: the Agents UI bar visualizer on top
 conversation (your words, as speech-to-text heard them, in bubbles on the right; the Milkman's as plain text),
 then **END CALL**. The header says whether the Milkman is listening, thinking or speaking.
 
-Admins (and everyone in local dev) also see, inline and muted, every tool the agent ran with its arguments and
-result, and every request the agent made to the tab with its reply. After the session ends it stays as
-**Last conversation** until the next Start.
+Admins (and everyone in local dev) also see every tool the agent ran and every request it made to the tab. Each
+run of them between two messages folds to one line ("4 steps · 1 failed") with a dot per step (gold for an agent
+tool, blue for a tab request, red when it failed); tap it to see each step with its arguments and what it returned
+(`chatItems` and `stepResult` in `lib/milkman/log.ts`).
 
 **When a call ends** the panel says why ("Ended after 30 seconds of quiet", "Ended at the 3-minute limit",
 "You said bye", "You ended the call", "Lost the connection") and lists what it changed ("Opened stats.",

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mergeLog, rpcEntry, toolEntries, transcriptEntry, type LogEntry } from "./log";
+import { chatItems, mergeLog, rpcEntry, stepResult, toolEntries, transcriptEntry, type LogEntry } from "./log";
 
 describe("toolEntries", () => {
   test("one entry per agent tool call, errors marked", () => {
@@ -47,4 +47,35 @@ test("mergeLog updates entries in place by id and keeps time order", () => {
     ["r1", "x"],
     ["t1", "open stats"],
   ]);
+});
+
+test("interim and final transcripts of one segment are one entry", () => {
+  const seg = { "lk.segment_id": "seg-1" };
+  const interim = { text: "show the", participantInfo: { identity: "fan-1" }, streamInfo: { id: "s-a", timestamp: 9, attributes: seg } };
+  const final = { text: "show the schedule", participantInfo: { identity: "fan-1" }, streamInfo: { id: "s-b", timestamp: 12, attributes: seg } };
+  const log = mergeLog(mergeLog([], [transcriptEntry(interim, "fan-1")]), [transcriptEntry(final, "fan-1")]);
+  expect(log).toEqual([{ id: "seg-1", at: 9, kind: "you", text: "show the schedule" }]);
+});
+
+describe("chatItems", () => {
+  const say = (id: string, kind: LogEntry["kind"]): LogEntry => ({ id, at: 0, kind, text: id });
+  test("folds each run of tool and tab lines into one group between messages", () => {
+    const items = chatItems([say("u1", "you"), say("r1", "tab"), say("t1", "tool"), say("m1", "milkman"), say("t2", "tool")]);
+    expect(items.map((i) => (i.kind === "steps" ? `steps:${i.steps.map((s) => s.id).join(",")}` : i.id))).toEqual([
+      "u1",
+      "steps:r1,t1",
+      "m1",
+      "steps:t2",
+    ]);
+    expect(items[1].id).toBe("r1");
+  });
+});
+
+test("stepResult shows the words, not the tab's JSON reply", () => {
+  expect(stepResult({ id: "a", at: 0, kind: "tab", text: "x", detail: '{"ok":true,"say":"Opened standings."}' })).toBe("Opened standings.");
+  expect(stepResult({ id: "b", at: 0, kind: "tab", text: "x", detail: '{"ok":false,"error":"Open check-in first."}' })).toBe(
+    "Open check-in first.",
+  );
+  expect(stepResult({ id: "c", at: 0, kind: "tool", text: "x", detail: "Opened standings." })).toBe("Opened standings.");
+  expect(stepResult({ id: "d", at: 0, kind: "tool", text: "x" })).toBe("");
 });

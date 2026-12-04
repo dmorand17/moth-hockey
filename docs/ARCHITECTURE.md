@@ -55,7 +55,9 @@ lib/
   paginate.ts         page slicing helper
   players-export.ts   admin player filters and formula-safe CSV columns
   *.test.ts           `bun test` specs for the pure modules
-  milkman/            Milkman voice assistant: tools, fuzzy name resolution, stats, spoken times, rate limit
+  milkman/            Milkman voice assistant: tools, fuzzy name resolution, stats, spoken times, rate limit,
+                      tab RPC handlers, and pre-game check-in (checkin.ts + checkin-registry.ts, the bridge
+                      the open check-in screen registers)
   write-ups/          AI game write-ups: OpenRouter client, prompt, parse, data, generate
   usage/              AI/LiveKit cost tracker: price math, ingest auth+validation, agent reporter, stats (admin /admin/costs)
   supabase/           Supabase client factories + generated types

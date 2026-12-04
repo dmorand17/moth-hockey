@@ -99,7 +99,35 @@ participant, and the room holds just you and the agent.
   The agent can still only call the fixed methods the tab registers.
 
 Not built: editing or deleting posts, replying to threads, game-thread posts,
-marking out other players (captain/admin), or opening a specific player or team page.
+marking out other players outside check-in (captain/admin), or opening a specific player or team page.
+
+## Pre-game check-in (scorekeepers and admins)
+
+On a scheduled game's check-in screen (`/score/<gameId>`), a scorekeeper or admin can run check-in by voice.
+The token route sets `canScore` in the dispatch metadata for the `admin` and `scorekeeper` roles; only then
+does the agent get the check-in tools (`CheckInMilkmanAgent` in `tools.py`) and the check-in part of its prompt.
+
+| You say | Tool | What happens |
+| --- | --- | --- |
+| "Blue twelve is out", "Garvin's in" | `checkin_set` | Ticks or unticks that player on the screen's list. |
+| "Add sub Jordan Lee for Blue at forward" | `checkin_add_sub` | Adds someone already in the league as a ticked sub. New players are added on screen with **New sub**. |
+| "Who's in?", "That's everyone" | `checkin_status` | Reads back each team's count and goalies, who on the roster isn't ticked, and "Tap Start game when you're ready." |
+| "I'm out", "Mark me in" | `mark_availability` | On the check-in screen the tab changes the speaker's own row instead of saving their availability. |
+
+- **Nothing is saved until START GAME.** While `RosterCheckIn` (start mode) is open it registers a bridge in
+  `lib/milkman/checkin-registry.ts`. The `milkman.checkin.*` methods change the same unsaved state a tap does,
+  through the pure functions in `lib/milkman/checkin.ts`. Names are matched with `lib/voice/resolve.ts`, and a
+  name that fits more than one player is asked back. These changes need no spoken yes and don't count toward
+  the 3-write limit.
+- **The Milkman never starts the game.** The scorekeeper taps **Start game**.
+- **Off the check-in screen** the check-in tools answer "Open the game's check-in screen on the Score page
+  first."
+- **It won't leave unsaved changes.** While the list differs from when the screen opened, `show_page` is
+  refused: "Tap Start game first, or I'd lose your check-in changes."
+- **Starting the game hangs up the Milkman.** The live screen (`HideChrome`) fires `moth:immersive`, and
+  `MilkmanButton` leaves the room, so the Milkman's mic is never open next to the voice scorekeeper.
+- The session limits are unchanged (30 s idle, 3 min cap, 5 sessions per 10 minutes). During a long check-in,
+  tap the button again for each group of arrivals.
 
 ## Persona and greeting
 

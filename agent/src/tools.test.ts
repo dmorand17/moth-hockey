@@ -83,3 +83,11 @@ test('instructions and keyterms carry the rosters', () => {
   assert.deepEqual(keytermsFrom(state).slice(0, 2), ['goal', 'penalty']);
   assert.match(text, /mishears "goal"/);
 });
+
+test('instructions keep "Say again?" for unclear speech only', () => {
+  const text = buildInstructions(null);
+  assert.match(text, /can't do that by voice and to use the screen/);
+  assert.match(text, /I only keep score\./);
+  assert.match(text, /Only if the turn is empty or you could not make out the words, say "Say again\?"/);
+  assert.doesNotMatch(text, /not about scorekeeping, say "Say again\?"/);
+});

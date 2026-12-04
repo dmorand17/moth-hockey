@@ -36,6 +36,7 @@ WRITE_ACK: dict[str, str] = {
     "mark_out": "Marked out.",
     "add_sub": "Sub's in.",
     "mark_in": "Back in.",
+    "show_lineup": "Here's the lineup.",
 }
 
 
@@ -217,6 +218,13 @@ out". Refused if they already have a goal, assist, or penalty."""
         """Put a rostered player back into this game's lineup, for "Garvin's back in" or "Blue twelve is \
 in". For someone not on the team's roster, use add_sub instead."""
         return await self._write(ctx, "mark_in", {"team": team, "player": player})
+
+    @function_tool(name="show_lineup")
+    async def show_lineup(self, ctx: RunContext) -> str | ToolResult:
+        """Open the lineup sheet on the scorekeeper's screen. Use it for any lineup question or request \
+that names no player change: "pull up the lineup", "show the lineup", "edit the lineup", "who's playing \
+for Blue?"."""
+        return await self._write(ctx, "show_lineup", {})
 
     @function_tool(name="add_sub")
     async def add_sub(

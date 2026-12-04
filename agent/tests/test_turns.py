@@ -69,8 +69,10 @@ async def test_back_in_calls_mark_in():
     assert [c[0] for c in calls] == ["mark_in"]
 
 
-async def test_edit_the_lineup_asks_who_instead_of_declining():
-    calls, said = await run_turn("Can I edit the lineup?")
-    assert calls == []
-    assert not re.search(r"can't|cannot|screen", said, re.I)
-    assert re.search(r"\b(out|in|sub)\b", said, re.I)
+@pytest.mark.parametrize(
+    "text", ["Pull up the lineup", "Can I edit the lineup?", "Who's in the lineup for Blue?"]
+)
+async def test_lineup_requests_open_the_lineup(text):
+    calls, said = await run_turn(text)
+    assert [c[0] for c in calls] == ["show_lineup"]
+    assert not re.search(r"can't|cannot", said, re.I)

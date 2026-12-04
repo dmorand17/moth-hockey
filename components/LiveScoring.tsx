@@ -355,6 +355,7 @@ export function LiveScoring({
           return { ok: false, error: "Couldn't add that player. Reload the page and try again." };
         }
       },
+      showLineup: () => setSheet({ kind: "lineup" }),
     };
   }, [router]);
 

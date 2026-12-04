@@ -10,6 +10,6 @@ describe("VOICE_HELP", () => {
 
   test("lineup changes are their own group", () => {
     const lineup = VOICE_HELP.find((g) => g.title === "Lineup");
-    expect(lineup?.examples.map((e) => e.tool)).toEqual(["mark_out", "mark_in", "add_sub"]);
+    expect(lineup?.examples.map((e) => e.tool)).toEqual(["show_lineup", "mark_out", "mark_in", "add_sub"]);
   });
 });

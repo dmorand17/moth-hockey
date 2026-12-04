@@ -132,14 +132,14 @@ test-milkman:
 [confirm('Deploy the Milkman agent to production?')]
 [working-directory: 'agent-milkman']
 deploy-milkman:
-    lk agent deploy
+    lk agent deploy --project moth-milkman
 
 # Show the Milkman agent's status on LiveKit Cloud
 [working-directory: 'agent-milkman']
 status-milkman:
-    lk agent status
+    lk agent status --project moth-milkman
 
 # Tail the Milkman agent's logs (e.g. `just logs-milkman --log-type build`)
 [working-directory: 'agent-milkman']
 logs-milkman *args:
-    lk agent logs {{args}}
+    lk agent logs --project moth-milkman {{args}}

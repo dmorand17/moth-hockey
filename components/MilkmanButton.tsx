@@ -61,7 +61,7 @@ export function MilkmanButton({
 }: {
   firstName: string | null;
   canScore: boolean;
-  /** Admins (and local dev) see the session log: both sides' words, tool calls and tab requests. */
+  /** Only admins see the session log: both sides' words, tool calls and tab requests. */
   showLog: boolean;
 }) {
   const [log, setLog] = useState<LogEntry[]>([]);

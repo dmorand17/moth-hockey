@@ -217,7 +217,7 @@ bye", "You ended the call" or "Lost the connection". The note clears when you cl
 
 ### Admin step log
 
-Admins, and everyone in local dev, see each tool the agent ran and each request it made to the tab. The steps
+Only admins see each tool the agent ran and each request it made to the tab. The steps
 between two messages fold into one line ("4 steps · 1 failed") with a dot per step: gold for an agent tool,
 blue for a tab request, red for a failure. Tap the line to see each step's arguments and result.
 

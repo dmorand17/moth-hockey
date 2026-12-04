@@ -87,6 +87,8 @@ export type VoiceDeps = {
     lastName: string;
     position: LineupPosition;
   }) => Promise<{ ok: true; id: string } | { ok: false; error: string }>;
+  /** Opens the lineup sheet on the scorekeeper's screen. */
+  showLineup: () => void;
 };
 
 const PERIOD_WORDS = ["", "first period", "second period", "third period", "overtime", "shootout"];
@@ -392,6 +394,10 @@ export async function runVoiceTool(
 
     case "mark_in":
       return markIn(ctx, args, deps);
+
+    case "show_lineup":
+      deps.showLineup();
+      return { ok: true, say: "Here's the lineup." };
   }
 }
 

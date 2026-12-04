@@ -26,6 +26,7 @@ export const VOICE_HELP: VoiceHelpGroup[] = [
   {
     title: "Lineup",
     examples: [
+      { say: "Pull up the lineup", tool: "show_lineup" },
       { say: "Blue twelve is out", tool: "mark_out" },
       { say: "Garvin's back in", tool: "mark_in" },
       { say: "Add sub Jordan Lee for Yellow on defense", tool: "add_sub" },

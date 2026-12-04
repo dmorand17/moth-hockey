@@ -181,6 +181,7 @@ export async function runMcpTool(name: McpToolName, args: Args, backend: Scoring
     addToLineup: noLineup,
     removeFromLineup: noLineup,
     createPlayer: noLineup,
+    showLineup: () => {},
   };
 
   switch (name) {

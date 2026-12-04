@@ -50,6 +50,7 @@ function deps(result: ActionResult = { ok: true }) {
     addToLineup: async (input) => (calls.push({ name: "addToLineup", input }), result),
     removeFromLineup: async (input) => (calls.push({ name: "removeFromLineup", input }), result),
     createPlayer: async (input) => (calls.push({ name: "createPlayer", input }), { ok: true, id: "new1" }),
+    showLineup: () => calls.push({ name: "showLineup", input: null }),
   };
   return { d, calls, running, clocks };
 }
@@ -440,5 +441,13 @@ describe("mark_in", () => {
   test("asks who when no player is said", async () => {
     const { d } = deps();
     expect(await runVoiceTool("mark_in", { team: "Blue" }, ctx(bench), d)).toEqual({ ok: false, ask: "Who's back in?" });
+  });
+});
+
+describe("show_lineup", () => {
+  test("opens the lineup sheet and writes nothing", async () => {
+    const { d, calls } = deps();
+    expect(await runVoiceTool("show_lineup", {}, ctx(), d)).toEqual({ ok: true, say: "Here's the lineup." });
+    expect(calls).toEqual([{ name: "showLineup", input: null }]);
   });
 });

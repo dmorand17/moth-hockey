@@ -32,9 +32,9 @@ export default async function ConfirmPage({ searchParams }: { searchParams: Sear
 
         <button
           type="submit"
-          className="w-full min-h-11 bg-goal hover:bg-goal-glow text-board font-semibold tracking-[0.06em] text-[15px] rounded transition-colors"
+          className="w-full min-h-11 bg-ice hover:brightness-110 text-board font-bold text-[16px] rounded-md transition"
         >
-          SIGN IN
+          Sign in
         </button>
       </form>
     </div>

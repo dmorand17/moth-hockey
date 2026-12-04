@@ -67,7 +67,7 @@ export async function testMilkmanModels(input: { llm?: string; tts?: string; tts
     const voice = pick("ttsVoice");
     out.tts =
       isValidId("tts", tts) && isValidId("ttsVoice", voice)
-        ? await checkTts(jwt, tts, voice, "Hey, Virtual Milkman here. What can I do for you?")
+        ? await checkTts(jwt, tts, voice, "Hey, the Milkman here. What can I do for you?")
         : { ok: false, error: "Check the model (provider/model) and the voice (id or name alone)." };
   }
   return out;

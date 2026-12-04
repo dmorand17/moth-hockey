@@ -4,7 +4,7 @@
 export const AWARD_LABELS: Record<string, string> = {
   champion: "Champion",
   mvp: "MVP",
-  mvd: "MVD",
+  mvd: "Most Valuable Defenseman",
   goon: "Goon",
   sniper: "Sniper",
   playmaker: "Playmaker",

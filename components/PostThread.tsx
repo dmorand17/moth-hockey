@@ -54,7 +54,7 @@ export function PostThread({
             <p className="text-[14px] text-ink-dim">Join the conversation.</p>
             <Link
               href="/login"
-              className="inline-flex items-center min-h-11 px-5 rounded-full whitespace-nowrap text-[14px] font-bold bg-ice text-board hover:brightness-110 transition"
+              className="inline-flex items-center min-h-11 px-5 rounded-md whitespace-nowrap text-[14px] font-bold bg-ice text-board hover:brightness-110 transition"
             >
               Sign in to post
             </Link>

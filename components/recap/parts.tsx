@@ -3,7 +3,6 @@ import { GameList, GameRow } from "@/components/GameRow";
 import { SectionHeader } from "@/components/SectionHeader";
 import { BigNightsList, type BigNightRow } from "@/components/recap/BigNightsList";
 import { HatTrickChips } from "@/components/recap/HatTrickChips";
-import { ScrollFade } from "@/components/ScrollFade";
 import { formatShortDate } from "@/lib/format";
 import type { SeasonTotals } from "@/lib/season-finalize";
 import { describeMoment, topGoalies, topSkaters, type Moment, type Names, type RecapGame, type SeasonNumbers } from "@/lib/season-recap";
@@ -11,8 +10,8 @@ import { describeMoment, topGoalies, topSkaters, type Moment, type Names, type R
 export type Team = { id: string; name: string; slug: string; color: string };
 export type { Names };
 
-const Dot = ({ color }: { color: string }) => (
-  <span aria-hidden className="swatch h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />
+const Bar = ({ color }: { color: string }) => (
+  <span aria-hidden className="swatch h-3 w-1 shrink-0 rounded-[1px]" style={{ background: color }} />
 );
 
 const ref = (t: Team | undefined) => (t ? { name: t.name, slug: t.slug, color: t.color } : null);
@@ -91,7 +90,7 @@ function LeaderList({
                 <span className="text-[15px] font-semibold leading-5 text-ink">{player?.name ?? "Unknown player"}</span>
                 {team && (
                   <span className="flex items-center gap-1.5 text-[12px] text-ink-faint">
-                    <Dot color={team.color} />
+                    <Bar color={team.color} />
                     {team.name}
                   </span>
                 )}
@@ -138,23 +137,17 @@ export function RecapLeaders({
   return (
     <section>
       <SectionHeader eyebrow={eyebrow} title={title} />
-      {/* Phones: a swipe row of category cards (next one peeks); grid from sm. */}
-      <ScrollFade className="-mx-4 sm:mx-0">
-        <div className="flex gap-3 px-4 pb-1 snap-x sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-4">
-          {lists
-            .filter((l) => l.rows.length > 0)
-            .map((l) => (
-              <div key={l.key} className="w-[270px] shrink-0 snap-start sm:w-auto">
-                <LeaderList title={l.title} rows={l.rows} value={l.value} unit={l.unit} names={names} />
-              </div>
-            ))}
-          {goalies.length > 0 && (
-            <div className="w-[270px] shrink-0 snap-start sm:w-auto">
-              <LeaderList title="Goalies · GAA" rows={goalies} value={gaa} unit="GAA" names={names} />
-            </div>
-          )}
-        </div>
-      </ScrollFade>
+      {/* Stacked on phones so every name and number fits; a grid from sm. */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {lists
+          .filter((l) => l.rows.length > 0)
+          .map((l) => (
+            <LeaderList key={l.key} title={l.title} rows={l.rows} value={l.value} unit={l.unit} names={names} />
+          ))}
+        {goalies.length > 0 && (
+          <LeaderList title="Goalies · GAA" rows={goalies} value={gaa} unit="GAA" names={names} />
+        )}
+      </div>
     </section>
   );
 }

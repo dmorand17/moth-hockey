@@ -125,7 +125,7 @@ export default async function AdminSchedulePage() {
       <section>
         <details className="group">
           <summary className="flex items-center gap-2 cursor-pointer list-none select-none min-h-9">
-            <span className="text-ink-faint text-[10px] transition-transform duration-150 group-open:rotate-90 inline-block shrink-0">
+            <span className="text-ink-faint text-[12px] transition-transform duration-150 group-open:rotate-90 inline-block shrink-0">
               ▶
             </span>
             <h2 className="font-display text-xl tracking-[0.04em] text-ink">
@@ -203,7 +203,7 @@ export default async function AdminSchedulePage() {
       <section>
         <details className="group">
           <summary className="flex items-center gap-2 cursor-pointer list-none select-none min-h-9">
-            <span className="text-ink-faint text-[10px] transition-transform duration-150 group-open:rotate-90 inline-block shrink-0">
+            <span className="text-ink-faint text-[12px] transition-transform duration-150 group-open:rotate-90 inline-block shrink-0">
               ▶
             </span>
             <h2 className="font-display text-xl tracking-[0.04em] text-ink">
@@ -248,7 +248,7 @@ export default async function AdminSchedulePage() {
                 <ActionForm action={removeScheduleSkip}>
                   <input type="hidden" name="id" value={s.id} />
                   <SubmitButton
-                    className="px-2.5 py-1 min-h-8 text-goal border border-goal/40 hover:bg-goal/10 font-semibold tracking-[0.1em] text-[11px] rounded transition-colors"
+                    className="px-2.5 py-1 min-h-8 text-loss border border-loss/40 hover:bg-loss/10 font-semibold tracking-[0.1em] text-[12px] rounded transition-colors"
                   >
                     UNDO
                   </SubmitButton>
@@ -278,7 +278,7 @@ export default async function AdminSchedulePage() {
             {weekGroups.map(({ date, weekGames }) => (
               <div key={date} className="space-y-1">
                 <div className="flex items-center gap-3 mb-1">
-                  <span className="eyebrow text-goal">{formatWeekLabel(date)}</span>
+                  <span className="eyebrow text-ink-dim">{formatWeekLabel(date)}</span>
                   <span className="flex-1 h-px bg-rule" />
                   {(byesByDate[date]?.length ?? 0) > 0 && (
                     <span className="eyebrow text-ink-faint">
@@ -290,7 +290,7 @@ export default async function AdminSchedulePage() {
             <details key={game.id} className="group border border-rule rounded">
               {/* Summary row */}
               <summary className="flex flex-wrap items-center gap-3 px-3 py-2.5 cursor-pointer list-none select-none hover:bg-board-3 transition-colors rounded">
-                <span className="text-ink-faint text-[10px] transition-transform duration-150 group-open:rotate-90 inline-block shrink-0">
+                <span className="text-ink-faint text-[12px] transition-transform duration-150 group-open:rotate-90 inline-block shrink-0">
                   ▶
                 </span>
 
@@ -306,7 +306,7 @@ export default async function AdminSchedulePage() {
                   <span className="text-ink text-[13px]">
                     {game.home_team?.name ?? "TBD"}
                   </span>
-                  <span className="text-ink-faint text-[11px]">vs</span>
+                  <span className="text-ink-faint text-[12px]">vs</span>
                   <span
                     className="h-2 w-2 rounded-sm shrink-0"
                     style={{ background: game.away_team?.color ?? "#3a4150" }}
@@ -318,7 +318,7 @@ export default async function AdminSchedulePage() {
 
                 <span className="shrink-0 flex items-center gap-2">
                   {game.kind === "playoff" && (
-                    <span className="chip chip-playoff text-[10px] px-1.5 py-0.5">
+                    <span className="chip chip-playoff text-[12px] px-1.5 py-0.5">
                       {game.playoff_round === "final"
                         ? "FINAL"
                         : (game.playoff_round?.toUpperCase() ?? "PYO")}
@@ -329,12 +329,12 @@ export default async function AdminSchedulePage() {
                       <span className="font-mono text-ink text-[13px]">
                         {game.home_score}–{game.away_score}
                       </span>
-                      <span className="chip chip-final text-[10px] px-1.5 py-0.5">
+                      <span className="chip chip-final text-[12px] px-1.5 py-0.5">
                         {decidedLabel[game.decided_in ?? "regulation"]}
                       </span>
                     </>
                   ) : game.status === "live" ? (
-                    <span className="chip chip-live text-[10px] px-1.5 py-0.5">
+                    <span className="chip chip-live text-[12px] px-1.5 py-0.5">
                       LIVE
                     </span>
                   ) : (
@@ -501,7 +501,7 @@ export default async function AdminSchedulePage() {
                 <ActionForm action={deleteGame}>
                   <input type="hidden" name="id" value={game.id} />
                   <SubmitButton
-                    className="text-goal/60 hover:text-goal font-semibold tracking-[0.1em] text-[12px] transition-colors"
+                    className="text-loss/60 hover:text-loss font-semibold tracking-[0.1em] text-[12px] transition-colors"
                   >
                     DELETE GAME
                   </SubmitButton>

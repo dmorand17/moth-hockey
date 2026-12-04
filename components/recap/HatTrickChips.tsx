@@ -18,7 +18,7 @@ export function HatTrickChips({ chips }: { chips: HatTrickChip[] }) {
           <li key={p.playerId}>
             <Link
               href={`/players/${p.playerId}`}
-              className="inline-flex items-center gap-1.5 min-h-11 px-3 rounded-full border border-rule-strong bg-board-3 text-[14px] font-semibold text-ink hover:text-ice"
+              className="inline-flex items-center gap-1.5 min-h-11 px-3 rounded-md border border-rule-strong bg-board-3 text-[14px] font-semibold text-ink hover:text-ice"
             >
               {p.name}
               {p.count > 1 && <span className="tnum text-ink-dim">×{p.count}</span>}

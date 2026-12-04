@@ -253,6 +253,11 @@
         "name": "header-slide",
         "value": "transform 0.2s ease",
         "purpose": "Phone header hides on scroll down."
+      },
+      {
+        "name": "milkman-away",
+        "value": "transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 200ms",
+        "purpose": "Milkman pill hides on scroll down; opacity only under reduced motion."
       }
     ],
     "breakpoints": [
@@ -322,6 +327,14 @@
       "description": "Phone tab bar; active tab in Rink Ice with a 2px top bar.",
       "html": "<nav class=\"ds-nav\"><a class=\"ds-tab ds-active\">Home</a><a class=\"ds-tab\">Standings</a><a class=\"ds-tab\">Schedule</a><a class=\"ds-tab\">Stats</a><a class=\"ds-tab\">More</a></nav>",
       "css": ".ds-nav{display:grid;grid-template-columns:repeat(5,1fr);width:390px;background:rgba(11,13,16,.95);border-top:1px solid #262b34;backdrop-filter:blur(12px)}.ds-tab{position:relative;display:grid;place-items:center;min-height:56px;font:600 11px Inter,system-ui,sans-serif;color:#c3c9d4;text-decoration:none;cursor:pointer}.ds-tab:hover{color:#f4f6f8}.ds-active{color:#7ce3f0}.ds-active::before{content:'';position:absolute;top:0;left:16px;right:16px;height:2px;background:#7ce3f0}.ds-tab:focus-visible{outline:2px solid #7ce3f0;outline-offset:-2px}"
+    },
+    {
+      "name": "Milkman Pill",
+      "kind": "button",
+      "refersTo": "",
+      "description": "The single floating action: solid Rink Ice, carton icon, 48px, fully round, cut out by a 2px Board Black ring.",
+      "html": "<button class=\"ds-milkman\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 2h6v2H9z\"/><path d=\"M6 10l3-6h6l3 6v10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z\"/><path d=\"M15 4l-3 6v11M6 10h12\"/></svg>Milkman</button>",
+      "css": ".ds-milkman{display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 16px 0 14px;background:#7ce3f0;color:#0b0d10;border:0;border-radius:999px;box-shadow:0 0 0 2px #0b0d10;font:700 15px Inter,system-ui,sans-serif;cursor:pointer;transition:filter .15s}.ds-milkman svg{width:24px;height:24px}.ds-milkman:hover{filter:brightness(1.1)}.ds-milkman:focus-visible{outline:2px solid #7ce3f0;outline-offset:2px}"
     }
   ],
   "narrative": {
@@ -359,6 +372,16 @@
         "name": "The Flat Board Rule",
         "body": "Depth is a darker or lighter board, or a stronger rule. If you reach for a box-shadow, use the next board tone instead.",
         "section": "elevation"
+      },
+      {
+        "name": "The One Floating Action",
+        "body": "The Milkman pill is the only floating control and the only fully round button: solid Rink Ice, Board Black text, 48px, a 2px Board Black ring instead of a shadow. It hides while the page scrolls down and returns on scroll up or stop, never during a call.",
+        "section": "components"
+      },
+      {
+        "name": "The Monospace Exception",
+        "body": "No system monospace anywhere except the admin-only voice log, where raw tool names and payloads are code.",
+        "section": "typography"
       }
     ],
     "dos": [

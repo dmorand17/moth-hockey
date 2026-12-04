@@ -3,11 +3,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Log in" };
+export const metadata: Metadata = { title: "Sign in" };
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requestLoginLink } from "./actions";
+import { ResendLink } from "./ResendLink";
 
-type SearchParams = Promise<{ sent?: string; error?: string }>;
+type SearchParams = Promise<{ sent?: string; email?: string; t?: string; error?: string }>;
 
 // Map raw error codes / Supabase messages to friendly, actionable copy.
 // Expired/used links are common when an email scanner pre-opens the one-time
@@ -41,20 +42,32 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
         className="mx-auto mb-3 h-16 w-16"
       />
       <header className="mb-5 text-center">
-        <h1 className="font-display text-[40px] leading-[44px] tracking-[0.02em] text-ink">Log in</h1>
+        <h1 className="font-display text-[40px] leading-[44px] tracking-[0.02em] text-ink">Sign in</h1>
         <p className="mt-1 text-[14px] text-ink-faint">We&apos;ll email you a magic link</p>
       </header>
 
       {sent ? (
         <div className="panel p-5 md:p-6" role="status">
           <p className="text-ink">Check your email.</p>
-          <p className="text-ink-dim mt-2 text-sm">
-            If an account exists for that address, a sign-in link is on its way.
+          <p className="text-ink-dim mt-2 text-sm break-words">
+            {params.email ? (
+              <>
+                If <span className="font-semibold text-ink">{params.email}</span> has an account, a sign-in link is on its way.
+              </>
+            ) : (
+              "If an account exists for that address, a sign-in link is on its way."
+            )}
           </p>
           <p className="text-ink-faint mt-2 text-sm">
             No email after a minute? Check your spam or junk folder — and mark it
             &ldquo;not spam&rdquo; so future links land in your inbox.
           </p>
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+            {params.email && <ResendLink key={params.t} email={params.email} />}
+            <Link href="/login" className="text-[14px] font-semibold text-ice hover:underline min-h-11 inline-flex items-center">
+              Use a different email
+            </Link>
+          </div>
         </div>
       ) : (
         <form aria-describedby={error ? "form-error" : undefined} action={requestLoginLink} className="panel p-5 md:p-6 space-y-4" noValidate>

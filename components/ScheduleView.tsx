@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ScrollFade } from "./ScrollFade";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { GameList, GameRow } from "@/components/GameRow";
+import { scheduleFocus } from "@/lib/game-status";
 
 type TeamRef = { name: string; slug: string; color: string };
 
@@ -39,16 +40,19 @@ function weekLabel(isoDate: string) {
 const plays = (g: ScheduleGame, slug: string) => g.home_team?.slug === slug || g.away_team?.slug === slug;
 
 // Season schedule grouped by game night, with a team filter (kept in the URL
-// as ?team=<slug> so it's shareable) and a jump link to the next unplayed
-// night — or the latest played night once the season is over.
+// as ?team=<slug> so it's shareable). It opens at, and offers a jump link to,
+// the live night, else the next night with a game to come, else the latest
+// results. `now` comes from the server so both renders agree.
 export function ScheduleView({
   weeks,
   teams,
   initialTeam,
+  now,
 }: {
   weeks: ScheduleWeek[];
   teams: TeamRef[];
   initialTeam: string;
+  now: string;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -72,19 +76,17 @@ export function ScheduleView({
       .filter((w) => w.games.length > 0 || (teamName && w.byes.includes(teamName)) || w.skipReason);
   }, [weeks, team, teamName]);
 
-  // Next night with an unplayed game, and the most recent night with results.
-  const nextDate = visible.find((w) => w.games.some((g) => g.status !== "final"))?.date;
-  const latestDate = [...visible].reverse().find((w) => w.games.some((g) => g.status === "final"))?.date;
-  // The night to jump to and highlight.
-  const focusDate = nextDate ?? latestDate;
+  // Live night, next night with a game to come, latest results night, and
+  // the one to open at and highlight (live > next > latest).
+  const { liveDate, nextDate, latestDate, focusDate } = scheduleFocus(visible, new Date(now));
 
-  // Open at the latest results night (unless the URL already targets an
-  // anchor). Runs on mount: a fresh visit, or a back/forward that remounts
-  // the view (keyed on ?team=); team filter clicks use router.replace and
-  // don't remount it.
+  // Open at the focus night (unless the URL already targets an anchor); the
+  // section's scroll-margin clears the sticky header and chips. Runs on
+  // mount: a fresh visit, or a back/forward that remounts the view (keyed on
+  // ?team=); team filter clicks use router.replace and don't remount it.
   useEffect(() => {
-    if (window.location.hash || !latestDate) return;
-    document.getElementById(latestDate === focusDate ? "focus-night" : `night-${latestDate}`)?.scrollIntoView({ block: "start" });
+    if (window.location.hash || !focusDate) return;
+    document.getElementById("focus-night")?.scrollIntoView({ block: "start" });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount only
   }, []);
 
@@ -105,11 +107,11 @@ export function ScheduleView({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setTeam(t.slug)}
-                  className={`shrink-0 inline-flex items-center gap-2 min-h-[44px] px-3.5 rounded-full border text-[14px] font-semibold whitespace-nowrap transition-colors ${
+                  className={`shrink-0 inline-flex items-center gap-2 min-h-[44px] px-3.5 rounded-md border text-[14px] font-semibold whitespace-nowrap transition-colors ${
                     active ? "bg-ice text-board border-ice" : "border-rule-strong text-ink-dim hover:text-ink hover:bg-board-3"
                   }`}
                 >
-                  {t.color && <span aria-hidden className="swatch h-2.5 w-2.5 rounded-full" style={{ background: t.color }} />}
+                  {t.color && <span aria-hidden className="swatch w-1 h-4 shrink-0 rounded-[1px]" style={{ background: t.color }} />}
                   {t.name}
                 </button>
               );
@@ -122,7 +124,7 @@ export function ScheduleView({
           href="#focus-night"
           className="inline-flex items-center min-h-[44px] text-[14px] font-semibold text-ice hover:text-ink transition-colors"
         >
-          {nextDate ? "Jump to next game" : "Jump to latest results"} <span aria-hidden className="ml-1">↓</span>
+          {liveDate ? "Jump to live game" : nextDate ? "Jump to next game" : "Jump to latest results"} <span aria-hidden className="ml-1">↓</span>
         </a>
       )}
 
@@ -130,7 +132,8 @@ export function ScheduleView({
         <p className="text-[14px] text-ink-faint">No games for {teamName ?? "this team"} yet.</p>
       ) : (
         visible.map((w) => {
-          const isNext = w.date === nextDate;
+          const isLive = w.date === liveDate;
+          const isNext = w.date === nextDate && !isLive;
           const isLatest = w.date === latestDate;
           const isFocus = w.date === focusDate;
           const byes = teamName ? w.byes.filter((b) => b === teamName) : w.byes;
@@ -142,11 +145,16 @@ export function ScheduleView({
               className="scroll-mt-[calc(var(--header-h)+56px)]! sm:scroll-mt-[calc(var(--header-h)+12px)]!"
             >
               <div className="sticky top-[calc(var(--header-h)+(1-var(--header-shown))*48px)] sm:top-[var(--header-h)] z-[3] -mx-4 px-4 sm:mx-0 sm:px-0 py-1 sm:py-1.5 bg-board/95 backdrop-blur-sm flex items-center gap-2 flex-wrap">
-                <h2 id={`wk-${w.date}`} className={`text-[15px] font-bold ${isFocus ? "text-goal" : "text-ink"}`}>
+                <h2 id={`wk-${w.date}`} className="text-[15px] font-bold text-ink">
                   {weekLabel(w.date)}
                 </h2>
-                {isNext && <span className="chip chip-live">Next up</span>}
-                {isLatest && !isNext && <span className={`chip ${isFocus ? "chip-live" : ""}`}>Latest results</span>}
+                {isLive && (
+                  <span className="chip chip-live">
+                    <span className="live-dot" aria-hidden /> Live
+                  </span>
+                )}
+                {isNext && <span className="chip chip-final">Next up</span>}
+                {isLatest && !isNext && !isLive && <span className="chip">Latest results</span>}
                 {byes.length > 0 && (
                   <span className="ml-auto text-[13px] text-ink-faint">
                     {teamName ? "Bye week" : `Bye: ${byes.join(", ")}`}

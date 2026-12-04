@@ -1,7 +1,8 @@
 import Image from "next/image";
 import { DataTable } from "@/components/DataTable";
 import Link from "next/link";
-import { GameCard, GameList, GameRow } from "@/components/GameRow";
+import { GameCard, GameList, GameRow, LiveScoreCard } from "@/components/GameRow";
+import { NextGameCard } from "@/components/NextGameCard";
 import { ScrollFade } from "@/components/ScrollFade";
 import { TeamBadge } from "@/components/TeamBadge";
 import { SectionHeader } from "@/components/SectionHeader";
@@ -14,7 +15,10 @@ import {
   getUpcomingGames,
   getRecentResults,
   getScoringLeaders,
+  getLiveGames,
+  getMyNextGame,
 } from "@/lib/queries";
+import { formatClock, formatPeriod } from "@/lib/format";
 import { seasonQuery, seasonSlug } from "@/lib/seasons";
 import { NoSeason } from "@/components/NoSeason";
 import { getSessionIfRole } from "@/lib/auth";
@@ -38,18 +42,24 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   // games, leaders from the saved season totals, and links that stay on it.
   const isPast = !season.is_current;
   const q = seasonQuery(season);
-  const [standings, upcoming, recent, leaders, championId] = await Promise.all([
+  const [standings, live, upcoming, recent, leaders, championId, myNext] = await Promise.all([
     getStandings(season.id),
+    isPast ? Promise.resolve([]) : getLiveGames(season.id),
     isPast ? Promise.resolve([]) : getUpcomingGames(season.id, 3),
     getRecentResults(season.id, 3),
     isPast ? getSavedScoringLeaders(season.id) : getScoringLeaders(season.id),
     season.finalized_at ? getChampionTeamId(season.id) : Promise.resolve(null),
+    isPast ? Promise.resolve(null) : getMyNextGame(season.id),
   ]);
   const champion = standings.find((r) => r.team_id === championId);
 
   const totalGames = standings.reduce((s, r) => s + r.gp, 0) / 2;
   const top = (key: "points" | "goals" | "assists") =>
     [...leaders].sort((a, b) => b[key] - a[key] || a.name.localeCompare(b.name))[0] ?? null;
+  const liveDetail = (g: (typeof live)[number]) => `${formatPeriod(g.period)} · ${formatClock(g.clock_seconds)}`;
+  // Phones: live games get their own full-width cards above the strip, so the
+  // strip runs next games (soonest first), then latest results (newest first).
+  const strip = [...upcoming, ...recent.map((g) => ({ ...g, status: "final" as const }))];
   const leaderRows = [
     { label: "Points", unit: "PTS", key: "points" as const },
     { label: "Goals", unit: "G", key: "goals" as const },
@@ -58,30 +68,36 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
 
   return (
     <div className="space-y-8 md:space-y-10">
-      {/* HERO */}
-      <section className="rise flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6 md:gap-8">
+      {/* HERO: phones get a compact season lockup; the banner shows from md up. */}
+      <section className="rise flex flex-col md:flex-row md:items-center gap-1 md:gap-8">
         <Image
           src="/moth-banner-strip.webp"
           alt="M.O.T.H Hockey League — Mostly Over the Hill"
           width={1200}
           height={432}
-          priority
-          sizes="(min-width: 1024px) 560px, (min-width: 768px) 460px, (min-width: 640px) 400px, calc(100vw - 32px)"
-          className="block w-full h-auto rounded-lg border border-rule sm:w-[400px] md:w-[460px] lg:w-[560px] sm:shrink-0"
+          fetchPriority="high"
+          sizes="(min-width: 1024px) 560px, 460px"
+          className="hidden md:block h-auto rounded-lg border border-rule md:w-[460px] lg:w-[560px] md:shrink-0"
         />
-        {/* Phones: title and games-played share one row to keep the hero short. */}
-        <div className="min-w-0 flex items-baseline justify-between gap-3 sm:block">
-          <p className="eyebrow hidden sm:block">Mostly Over The Hill Hockey League</p>
-          <h1 className="font-display text-[28px] leading-8 sm:text-[40px] sm:leading-[44px] md:text-[56px] md:leading-[64px] tracking-[0.02em]">
+        <div className="min-w-0">
+          <p className="eyebrow hidden md:block">Mostly Over The Hill Hockey League</p>
+          <h1 className="font-display text-[40px] leading-[44px] md:text-[56px] md:leading-[64px] tracking-[0.02em]">
             <span className="sr-only">M.O.T.H Hockey — </span>
             {season.name}
           </h1>
-          <p className="text-[14px] leading-5 text-ink-faint whitespace-nowrap">
-            {!isPast && <span className="hidden sm:inline">Season in progress · </span>}
+          <p className="text-[14px] leading-5 text-ink-faint tnum">
+            {!isPast && "Season in progress · "}
             {totalGames} {totalGames === 1 ? "game" : "games"} played
           </p>
         </div>
       </section>
+
+      {/* Linked players: their own next game and check-in, before anything else. */}
+      {myNext && (
+        <div className="rise md:max-w-xl">
+          <NextGameCard next={myNext} />
+        </div>
+      )}
 
       {/* Season finished: point everyone at the recap. */}
       {(season.finalized_at || isPast) && (
@@ -100,30 +116,43 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
         </Link>
       )}
 
-      {/* PHONES: scores strip first — latest results, then upcoming */}
-      {recent.length + upcoming.length > 0 && (
-        <section className="md:hidden rise delay-1">
-          <SectionHeader eyebrow="Latest & next" title="Scores" linkHref={`/schedule${q}`} linkLabel="Schedule" />
-          <ScrollFade className="-mx-4">
-            <ul className="flex gap-3 px-4 pb-1">
-              {[...recent.map((g) => ({ ...g, status: "final" as const })), ...upcoming].map((g) => (
-                <li key={g.id}>
-                  <GameCard
-                    id={g.id}
-                    scheduled_at={g.scheduled_at}
-                    status={g.status}
-                    home_team={g.home_team}
-                    away_team={g.away_team}
-                    home_score={"home_score" in g ? g.home_score : undefined}
-                    away_score={"away_score" in g ? g.away_score : undefined}
-                    decided_in={"decided_in" in g ? g.decided_in : undefined}
-                    kind={g.kind}
-                    playoff_round={g.playoff_round}
-                  />
-                </li>
-              ))}
-            </ul>
-          </ScrollFade>
+      {/* PHONES: live games full width, then the scores strip (next, then latest results). */}
+      {(live.length > 0 || strip.length > 0) && (
+        <section className="md:hidden rise delay-1 space-y-3">
+          <SectionHeader eyebrow={live.length > 0 ? "Live now" : "Next & latest"} title="Scores" linkHref={`/schedule${q}`} linkLabel="Schedule" />
+          {live.map((g) => (
+            <LiveScoreCard
+              key={g.id}
+              id={g.id}
+              home_team={g.home_team}
+              away_team={g.away_team}
+              home_score={g.home_score}
+              away_score={g.away_score}
+              liveDetail={liveDetail(g)}
+            />
+          ))}
+          {strip.length > 0 && (
+            <ScrollFade className="-mx-4 scroll-px-4">
+              <ul className="flex gap-3 px-4 pb-1 w-max">
+                {strip.map((g) => (
+                  <li key={g.id}>
+                    <GameCard
+                      id={g.id}
+                      scheduled_at={g.scheduled_at}
+                      status={g.status}
+                      home_team={g.home_team}
+                      away_team={g.away_team}
+                      home_score={"home_score" in g ? g.home_score : undefined}
+                      away_score={"away_score" in g ? g.away_score : undefined}
+                      decided_in={"decided_in" in g ? g.decided_in : undefined}
+                      kind={g.kind}
+                      playoff_round={g.playoff_round}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </ScrollFade>
+          )}
         </section>
       )}
 
@@ -182,6 +211,46 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
             )}
           </section>
 
+          {!isPast && (
+            <section className="hidden md:block">
+              <SectionHeader eyebrow={live.length > 0 ? "Live & next" : "Next up"} title="Upcoming" />
+              {live.length + upcoming.length === 0 ? (
+                <EmptyState compact title="No upcoming games." linkHref="/schedule" linkLabel="Full schedule" />
+              ) : (
+                <GameList>
+                  {live.map((g) => (
+                    <GameRow
+                      key={g.id}
+                      id={g.id}
+                      scheduled_at={g.scheduled_at}
+                      status="live"
+                      home_team={g.home_team}
+                      away_team={g.away_team}
+                      home_score={g.home_score}
+                      away_score={g.away_score}
+                      kind={g.kind}
+                      playoff_round={g.playoff_round}
+                      showDate
+                    />
+                  ))}
+                  {upcoming.map((g) => (
+                    <GameRow
+                      key={g.id}
+                      id={g.id}
+                      scheduled_at={g.scheduled_at}
+                      status={g.status}
+                      home_team={g.home_team}
+                      away_team={g.away_team}
+                      kind={g.kind}
+                      playoff_round={g.playoff_round}
+                      showDate
+                    />
+                  ))}
+                </GameList>
+              )}
+            </section>
+          )}
+
           <section className="hidden md:block">
             <SectionHeader eyebrow="Latest" title="Recent results" linkHref={`/schedule${q}`} linkLabel="Schedule" />
             {recent.length === 0 ? (
@@ -207,55 +276,36 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
               </GameList>
             )}
           </section>
-
-          {!isPast && (
-            <section className="hidden md:block">
-              <SectionHeader eyebrow="Next up" title="Upcoming" />
-              {upcoming.length === 0 ? (
-                <EmptyState compact title="No upcoming games." linkHref="/schedule" linkLabel="Full schedule" />
-              ) : (
-                <GameList>
-                  {upcoming.map((g) => (
-                    <GameRow
-                      key={g.id}
-                      id={g.id}
-                      scheduled_at={g.scheduled_at}
-                      status={g.status}
-                      home_team={g.home_team}
-                      away_team={g.away_team}
-                      kind={g.kind}
-                      playoff_round={g.playoff_round}
-                      showDate
-                    />
-                  ))}
-                </GameList>
-              )}
-            </section>
-          )}
         </div>
 
         {/* SIDEBAR */}
         <aside className="space-y-8 md:space-y-10 min-w-0 min-[900px]:sticky min-[900px]:top-[calc(var(--header-h)+24px)]" aria-label="League leaders">
           <section className="rise delay-2">
-            <SectionHeader eyebrow={season.name} title="League leaders" linkHref={`/stats${q}`} linkLabel="All stats" />
-            {/* One 3-up row: a player who leads several categories reads once per tile, compactly. */}
-            <ul className="grid grid-cols-3 gap-2">
+            <SectionHeader
+              eyebrow={isPast ? season.name : `${season.name} · Final games`}
+              title="League leaders"
+              linkHref={`/stats${q}`}
+              linkLabel="All stats"
+            />
+            {/* Phones/tablets: one 3-up row (a player who leads several categories
+                reads once per tile). In the desktop side column: a list of rows. */}
+            <ul className="grid grid-cols-3 gap-2 min-[900px]:grid-cols-1">
               {leaderRows.map(({ label, unit, key, player }) => (
                 <li key={label}>
                   {player ? (
                     <Link
                       href={`/players/${player.player_id}`}
-                      className="panel h-full p-3 flex flex-col gap-1 hover:bg-board-hover hover:border-rule-strong transition-colors"
+                      className="panel h-full p-3 flex flex-col gap-1 min-[900px]:grid min-[900px]:grid-cols-[1fr_auto] min-[900px]:gap-x-3 min-[900px]:gap-y-0.5 hover:bg-board-hover hover:border-rule-strong transition-colors"
                     >
                       <span className="eyebrow">{label}</span>
-                      <span className="flex items-baseline gap-1">
+                      <span className="flex items-baseline gap-1 min-[900px]:col-start-2 min-[900px]:row-start-1 min-[900px]:row-span-3 min-[900px]:self-center">
                         <span className="digit text-[26px] leading-none text-gold">{player[key]}</span>
                         <span className="text-[12px] font-semibold text-ink-faint">{unit}</span>
                       </span>
                       <span className="text-[14px] font-semibold leading-5 text-ink line-clamp-2">{player.name}</span>
                       {player.team && (
                         <span className="flex items-start gap-1.5 text-[12px] leading-4 text-ink-faint min-w-0">
-                          <span aria-hidden className="swatch mt-1 h-2 w-2 shrink-0 rounded-full" style={{ background: player.team.color }} />
+                          <span aria-hidden className="swatch w-1 h-4 shrink-0 rounded-[1px]" style={{ background: player.team.color }} />
                           <span>{player.team.name}</span>
                         </span>
                       )}

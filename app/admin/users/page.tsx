@@ -27,7 +27,7 @@ function fmt(ts: string | null): string {
 }
 
 const ROLE_CLASS: Record<Role, string> = {
-  admin: "text-goal border-goal/40 bg-goal/10",
+  admin: "text-ink border-rule-strong bg-board-3",
   scorekeeper: "text-ice border-ice/40 bg-ice/10",
   team_captain: "text-[#fbbf24] border-[#fbbf24]/40 bg-[#fbbf24]/10",
   player: "text-ink-dim border-rule bg-board-3",
@@ -106,13 +106,13 @@ export default async function AdminUsersPage() {
                   <td className="pl-5">
                     <span className="block text-ink">{u.full_name || u.email}</span>
                     {u.full_name && (
-                      <span className="block font-mono text-[11px] text-ink-faint">{u.email}</span>
+                      <span className="block font-mono text-[12px] text-ink-faint">{u.email}</span>
                     )}
                   </td>
                   <td>
                     {u.role === "team_captain" ? (
                       <span
-                        className={`inline-flex items-center px-1.5 py-0.5 rounded-[2px] border font-mono text-[10.5px] uppercase tracking-[0.12em] ${ROLE_CLASS.team_captain}`}
+                        className={`inline-flex items-center px-1.5 py-0.5 rounded-[2px] border font-mono text-[12px] uppercase tracking-[0.12em] ${ROLE_CLASS.team_captain}`}
                         title="Captaincy is set on Teams"
                       >
                         captain
@@ -131,7 +131,7 @@ export default async function AdminUsersPage() {
                             </option>
                           ))}
                         </select>
-                        <SubmitButton className="px-2 py-1 min-h-8 bg-ice/10 hover:bg-ice/20 border border-ice/40 text-ice font-semibold tracking-[0.1em] text-[11px] rounded transition-colors">
+                        <SubmitButton className="px-2 py-1 min-h-8 bg-ice/10 hover:bg-ice/20 border border-ice/40 text-ice font-semibold tracking-[0.1em] text-[12px] rounded transition-colors">
                           SAVE
                         </SubmitButton>
                       </ActionForm>
@@ -141,14 +141,14 @@ export default async function AdminUsersPage() {
                     {u.player ? (
                       <span className="text-ink">{u.player.name}</span>
                     ) : (
-                      <span className="eyebrow text-goal/80">Unlinked</span>
+                      <span className="eyebrow text-loss/80">Unlinked</span>
                     )}
                   </td>
                   <td className="font-mono text-[12px] whitespace-nowrap">
                     {u.last_sign_in_at ? (
                       <span className="text-ink-dim">{fmt(u.last_sign_in_at)}</span>
                     ) : (
-                      <span className="eyebrow text-goal/80">Never</span>
+                      <span className="eyebrow text-ink-faint">Never</span>
                     )}
                   </td>
                   <td className="text-ink-dim font-mono text-[12px] whitespace-nowrap">

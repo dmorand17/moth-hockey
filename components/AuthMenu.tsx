@@ -6,9 +6,10 @@ import { useEffect, useRef, useState } from "react";
 
 type Item = { href: string; label: string; match?: string };
 
-// Auth / role links (Admin, Scorekeeper, Account — or Log in) as a hamburger
-// dropdown, keeping the header uncluttered. A single link (logged out) renders
-// inline instead of behind a menu.
+// Auth / role links (Admin, Scorekeeper, Account — or Sign in) as a hamburger
+// dropdown on desktop, keeping the header uncluttered. Phones get a plain
+// account link instead: the bottom bar's More sheet holds the role links. A
+// single link (signed out) renders inline instead of behind a menu.
 export function AuthMenu({ links }: { links: Item[] }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -45,63 +46,82 @@ export function AuthMenu({ links }: { links: Item[] }) {
     );
   }
 
+  const account = links.find((l) => l.href === "/account");
   return (
-    <div ref={ref} className="relative shrink-0">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-label="Account menu"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] text-ice hover:text-ink transition-colors"
-      >
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          aria-hidden
+    <>
+      {account && (
+        <Link
+          href={account.href}
+          aria-label="Account"
+          aria-current={isActive(account) ? "page" : undefined}
+          className={`md:hidden inline-flex items-center justify-center min-h-[44px] min-w-[44px] transition-colors ${
+            isActive(account) ? "text-ink" : "text-ice hover:text-ink"
+          }`}
         >
-          {open ? (
-            <>
-              <line x1="6" y1="6" x2="18" y2="18" />
-              <line x1="6" y1="18" x2="18" y2="6" />
-            </>
-          ) : (
-            <>
-              <line x1="3" y1="6" x2="21" y2="6" />
-              <line x1="3" y1="12" x2="21" y2="12" />
-              <line x1="3" y1="18" x2="21" y2="18" />
-            </>
-          )}
-        </svg>
-      </button>
-
-      {open && (
-        <div
-          role="menu"
-          className="absolute right-0 top-full mt-1 min-w-[180px] rounded-md border border-rule-strong bg-board-2 shadow-lg overflow-hidden z-20"
-        >
-          {links.map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              role="menuitem"
-              onClick={() => setOpen(false)}
-              className={`block px-4 py-3 text-[15px] font-semibold transition-colors ${
-                isActive(l)
-                  ? "text-ink bg-board-3"
-                  : "text-ice hover:text-ink hover:bg-board-3"
-              }`}
-            >
-              {l.label}
-            </Link>
-          ))}
-        </div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="h-7 w-7">
+            <circle cx="12" cy="12" r="9.5" />
+            <circle cx="12" cy="10" r="3.2" />
+            <path d="M6.2 18.6a6.5 6.5 0 0 1 11.6 0" />
+          </svg>
+        </Link>
       )}
-    </div>
+      <div ref={ref} className="relative shrink-0 hidden md:block">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-label="Account menu"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] text-ice hover:text-ink transition-colors"
+        >
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden
+          >
+            {open ? (
+              <>
+                <line x1="6" y1="6" x2="18" y2="18" />
+                <line x1="6" y1="18" x2="18" y2="6" />
+              </>
+            ) : (
+              <>
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </>
+            )}
+          </svg>
+        </button>
+
+        {open && (
+          <div
+            role="menu"
+            className="absolute right-0 top-full mt-1 min-w-[180px] rounded-md border border-rule-strong bg-board-2 shadow-lg overflow-hidden z-20"
+          >
+            {links.map((l) => (
+              <Link
+                key={l.href}
+                href={l.href}
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className={`block px-4 py-3 text-[15px] font-semibold transition-colors ${
+                  isActive(l)
+                    ? "text-ink bg-board-3"
+                    : "text-ice hover:text-ink hover:bg-board-3"
+                }`}
+              >
+                {l.label}
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+    </>
   );
 }

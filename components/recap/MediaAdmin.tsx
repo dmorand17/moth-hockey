@@ -181,7 +181,7 @@ export function MediaAdmin({
           type="button"
           disabled={!uploadsEnabled}
           onClick={() => input.current?.click()}
-          className="min-h-11 px-4 rounded-md border border-ice bg-ice text-board text-[14px] font-semibold disabled:opacity-50"
+          className="min-h-11 px-4 rounded-md border border-ice bg-ice text-board text-[14px] font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
         >
           Add photos &amp; videos
         </button>
@@ -191,7 +191,7 @@ export function MediaAdmin({
               <span className="hidden sm:inline">Or drop files here. </span>Photos, videos and PDFs; up to 20 MB (videos 200 MB).
             </>
           ) : (
-            "Uploads are off: BLOB_READ_WRITE_TOKEN isn't set."
+            "Photo uploads aren't set up yet."
           )}
         </p>
         <input

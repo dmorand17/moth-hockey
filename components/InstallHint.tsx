@@ -38,7 +38,7 @@ export function InstallHint() {
 
   return (
     <div className="panel-bare p-2 px-3 flex items-center gap-2 text-[12px] text-ink-dim">
-      <span className="eyebrow text-[10px] text-ice shrink-0">Tip</span>
+      <span className="eyebrow text-[12px] text-ice shrink-0">Tip</span>
       <span className="flex-1 leading-snug">
         Add to home screen for full-screen scoring. Tap{" "}
         <span className="font-mono text-ink">⎙</span> then{" "}
@@ -51,7 +51,7 @@ export function InstallHint() {
           setShow(false);
         }}
         aria-label="Dismiss tip"
-        className="eyebrow text-[10px] text-ink-faint hover:text-ink min-h-[32px] px-2"
+        className="eyebrow text-[12px] text-ink-faint hover:text-ink min-h-[32px] px-2"
       >
         ✕
       </button>

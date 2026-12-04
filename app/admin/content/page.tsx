@@ -73,7 +73,7 @@ export default async function AdminContentPage() {
             {/* Create */}
             <details className="group border border-rule rounded">
               <summary className="flex items-center gap-2 px-3 py-2 cursor-pointer list-none select-none hover:bg-board-3 transition-colors rounded">
-                <span className="text-ink-faint text-[10px] transition-transform duration-150 group-open:rotate-90 inline-block">
+                <span className="text-ink-faint text-[12px] transition-transform duration-150 group-open:rotate-90 inline-block">
                   ▶
                 </span>
                 <span className="font-semibold text-[13px] tracking-[0.06em] text-ice">
@@ -146,16 +146,16 @@ export default async function AdminContentPage() {
                     className="group border border-rule rounded"
                   >
                     <summary className="flex flex-wrap items-center gap-3 px-3 py-2.5 cursor-pointer list-none select-none hover:bg-board-3 transition-colors rounded">
-                      <span className="text-ink-faint text-[10px] transition-transform duration-150 group-open:rotate-90 inline-block shrink-0">
+                      <span className="text-ink-faint text-[12px] transition-transform duration-150 group-open:rotate-90 inline-block shrink-0">
                         ▶
                       </span>
-                      <span className="font-mono text-[11px] text-ink-faint shrink-0 w-8 text-right">
+                      <span className="font-mono text-[12px] text-ink-faint shrink-0 w-8 text-right">
                         {entry.sort_order}
                       </span>
                       <span className="font-semibold text-[14px] tracking-[0.04em] text-ink flex-1 min-w-[160px]">
                         {entry.title.toUpperCase()}
                       </span>
-                      <span className="font-mono text-[11px] text-ink-faint">
+                      <span className="font-mono text-[12px] text-ink-faint">
                         /{entry.slug}
                       </span>
                     </summary>
@@ -224,7 +224,7 @@ export default async function AdminContentPage() {
                           name="section"
                           value={entry.section}
                         />
-                        <SubmitButton className="text-goal/60 hover:text-goal font-semibold tracking-[0.1em] text-[12px] transition-colors">
+                        <SubmitButton className="text-loss/60 hover:text-loss font-semibold tracking-[0.1em] text-[12px] transition-colors">
                           DELETE ENTRY
                         </SubmitButton>
                       </ActionForm>

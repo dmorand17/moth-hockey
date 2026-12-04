@@ -89,10 +89,10 @@ function PlayerRow({ gameId, player }: { gameId: string; player: ManagedPlayer }
           onClick={() => set("in")}
           disabled={pending}
           aria-pressed={player.status === "in"}
-          className={`min-w-[36px] min-h-[28px] px-2 eyebrow text-[10px] rounded border transition-colors disabled:opacity-50 ${
+          className={`min-w-[36px] min-h-[28px] px-2 eyebrow text-[12px] rounded border transition-colors disabled:opacity-50 ${
             player.status === "in"
-              ? "bg-goal text-board border-goal"
-              : "bg-board-3 text-ink-faint border-rule hover:border-goal hover:text-ink"
+              ? "bg-ice text-board border-ice"
+              : "bg-board-3 text-ink-faint border-rule hover:border-ice hover:text-ink"
           }`}
         >
           IN
@@ -102,7 +102,7 @@ function PlayerRow({ gameId, player }: { gameId: string; player: ManagedPlayer }
           onClick={() => set("out")}
           disabled={pending}
           aria-pressed={player.status === "out"}
-          className={`min-w-[36px] min-h-[28px] px-2 eyebrow text-[10px] rounded border transition-colors disabled:opacity-50 ${
+          className={`min-w-[36px] min-h-[28px] px-2 eyebrow text-[12px] rounded border transition-colors disabled:opacity-50 ${
             player.status === "out"
               ? "bg-ice text-board border-ice"
               : "bg-board-3 text-ink-faint border-rule hover:border-ice hover:text-ink"

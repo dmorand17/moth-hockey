@@ -5,6 +5,11 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { setAvailability } from "@/app/account/actions";
 
+// 52px primary-size toggles; the chosen answer fills with Rink Ice.
+const btn = "min-h-13 font-bold tracking-[0.06em] text-[15px] rounded-md border transition-colors disabled:opacity-50";
+const on = "bg-ice text-board border-ice";
+const off = "bg-board-3 text-ink-dim border-rule-strong hover:border-ice hover:text-ink";
+
 export function CheckInToggle({
   gameId,
   status,
@@ -39,11 +44,7 @@ export function CheckInToggle({
           onClick={() => set("in")}
           disabled={pending}
           aria-pressed={status === "in"}
-          className={`min-h-11 font-semibold tracking-[0.06em] text-[14px] rounded border transition-colors disabled:opacity-50 ${
-            status === "in"
-              ? "bg-goal text-board border-goal"
-              : "bg-board-3 text-ink-dim border-rule hover:border-goal hover:text-ink"
-          }`}
+className={`${btn} ${status === "in" ? on : off}`}
         >
           IN
         </button>
@@ -52,21 +53,17 @@ export function CheckInToggle({
           onClick={() => set("out")}
           disabled={pending}
           aria-pressed={status === "out"}
-          className={`min-h-11 font-semibold tracking-[0.06em] text-[14px] rounded border transition-colors disabled:opacity-50 ${
-            status === "out"
-              ? "bg-ice text-board border-ice"
-              : "bg-board-3 text-ink-dim border-rule hover:border-ice hover:text-ink"
-          }`}
+className={`${btn} ${status === "out" ? on : off}`}
         >
           OUT
         </button>
       </div>
       {error && (
-        <p role="alert" className="text-goal text-[12px]">
+        <p role="alert" className="text-loss text-[12px]">
           {error}
         </p>
       )}
-      <p className="eyebrow text-[10px] text-ink-faint">
+      <p className="eyebrow text-[12px] text-ink-faint">
         {status === "in"
           ? "You're in. Tap IN again to clear."
           : status === "out"

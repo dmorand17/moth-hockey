@@ -1,6 +1,6 @@
 # The Milkman (voice assistant)
 
-A voice-only assistant for **signed-in** members. Tap **Ask the Milkman** (the milk carton pill) to open its panel,
+A voice-only assistant for **signed-in** members. Tap **Milkman** (the solid ice carton pill, bottom right) or **More → Ask the Milkman** to open its panel,
 then **Start a conversation**. Opening the panel costs nothing; only Start connects. Say
 "when is my next game?" or "who's leading in goals?", and hear a one- or two-sentence answer. It can also
 open pages in your tab, mark you in or out of a game, and post to the message board (see
@@ -138,9 +138,9 @@ does the agent get the check-in tools (`CheckInMilkmanAgent` in `tools.py`) and 
 
 ## Persona and greeting
 
-The assistant's name is one value, `MILKMAN_PERSONA_NAME` on the agent (default `Virtual Milkman`), used in the
+The assistant's name is one value, `MILKMAN_PERSONA_NAME` on the agent (default `the Milkman`), used in the
 prompt (`agent-milkman/src/milkman/config.py`, `instructions.py`). The greeting is one static line through TTS (no
-LLM call): "Hey Doug, Virtual Milkman here. What can I do for you?" (no name when your account is not linked to a
+LLM call): "Hey Doug, the Milkman here. What can I do for you?" (no name when your account is not linked to a
 player). The panel in the tab lists what you can ask, with an example each (`lib/milkman/intro.ts`): marking in
 or out and posting only for linked players, check-in only for scorekeepers and admins. The greeting is ordinary
 agent speech, so it behaves like any other agent turn for the clocks: the idle timer is restarted when it plays,
@@ -183,8 +183,9 @@ plain text), then a reminder of what to say, any pending yes, and a **mute** but
   ("Still there? Say something…") and the last 30 seconds of its 3 minutes (`lib/milkman/countdown.ts`).
 - **After the Milkman opens a page** the call shrinks to its last few lines so the page shows; a header button
   switches between that and the whole conversation (`data-compact` in `milkman.css`).
-- **Collapsed**, the pill says ON THE LINE, or CONFIRM? in gold while a yes is waiting. Scrolled down the page,
-  the closed pill is just the carton, and the page bottom has room for it so it never covers the last row.
+- **Collapsed**, the pill says ON THE LINE, or CONFIRM? in gold while a yes is waiting. The closed pill
+  slides away while you scroll down and comes back when you scroll up or stop, so it doesn't sit on the page; the page
+  bottom also has room for it so it never covers the last row.
 - **On a phone** the panel is a bottom sheet you can swipe down from its header. A phone on its side gets the
   sheet too (the card needs at least 600px of height).
 
@@ -222,7 +223,7 @@ metadata, so a change takes effect on the **next session** with no agent redeplo
   name on its own (no `model:` prefix). Anything else falls back to the env default. The two pattern sets are
   kept in step by a test.
 - **Test buttons.** **Test language model** sends one tiny chat request to LiveKit Inference. **Test voice**
-  speaks "Hey, Virtual Milkman here…" with the typed TTS model and voice and plays it back, with LiveKit's
+  speaks "Hey, the Milkman here…" with the typed TTS model and voice and plays it back, with LiveKit's
   silent fallback turned off so a wrong voice fails instead of quietly using another
   (`lib/milkman/inference-check.ts`). Each is a real request billed to the Milkman's LiveKit project, a few
   seconds of audio at most. Speech to text isn't tested here because it needs audio in.
@@ -269,7 +270,7 @@ Agent (`agent-milkman/`, LiveKit Cloud injects the `LIVEKIT_*` ones):
    lk agent logs
    ```
    Use the agent name `milkman` (or set `MILKMAN_AGENT_NAME` on both sides). Commit `livekit.toml`.
-3. Sign in, tap **Ask the Milkman**, then **Start a conversation**, and ask something.
+3. Sign in, tap **Milkman**, then **Start a conversation**, and ask something.
 
 Preview deployments behind Vercel Deployment Protection can't be reached by the agent's tool calls.
 Point `MILKMAN_TOOLS_URL` at an unprotected deployment, or test on staging/prod.

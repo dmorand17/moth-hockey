@@ -2,25 +2,16 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import PhoneInput from "@/components/PhoneInput";
-import { CheckInToggle } from "@/components/CheckInToggle";
-import { getCurrentSeason } from "@/lib/queries";
-import { formatDate, formatTime } from "@/lib/format";
+import { NextGameCard } from "@/components/NextGameCard";
+import { getCurrentSeason, getMyNextGame } from "@/lib/queries";
 import { signOut, updateProfile } from "./actions";
 import { ActionForm } from "@/components/ActionForm";
 import { SubmitButton } from "@/components/SubmitButton";
 
-type TeamRef = { id: string; name: string; slug: string; color: string };
 type RosterRow = {
   jersey_number: number | null;
   position: "forward" | "defense" | "goalie";
-  team: TeamRef | null;
-};
-type NextGame = {
-  id: string;
-  scheduled_at: string;
-  location: string | null;
-  home_team: TeamRef | null;
-  away_team: TeamRef | null;
+  team: { id: string; name: string; slug: string; color: string } | null;
 };
 const POSITION_LABELS: Record<RosterRow["position"], string> = {
   forward: "Forward",
@@ -64,51 +55,9 @@ export default async function AccountPage() {
       .maybeSingle(),
   ]);
 
-  let roster: RosterRow | null = null;
-  let nextGame: NextGame | null = null;
-  let availability: "in" | "out" | null = null;
-
-  if (linkedPlayer) {
-    const season = await getCurrentSeason();
-    if (season) {
-      const { data: rosterRaw } = await supabase
-        .from("team_players")
-        .select("jersey_number, position, team:team_id(id, name, slug, color)")
-        .eq("player_id", linkedPlayer.id)
-        .eq("season_id", season.id)
-        .maybeSingle();
-      roster = rosterRaw as unknown as RosterRow | null;
-
-      if (roster?.team) {
-        const teamId = roster.team.id;
-        const { data: gameRaw } = await supabase
-          .from("games")
-          .select(
-            "id, scheduled_at, location, " +
-              "home_team:home_team_id(id, name, slug, color), " +
-              "away_team:away_team_id(id, name, slug, color)",
-          )
-          .eq("season_id", season.id)
-          .eq("status", "scheduled")
-          .or(`home_team_id.eq.${teamId},away_team_id.eq.${teamId}`)
-          .gte("scheduled_at", new Date().toISOString())
-          .order("scheduled_at", { ascending: true })
-          .limit(1)
-          .maybeSingle();
-        nextGame = gameRaw as unknown as NextGame | null;
-
-        if (nextGame) {
-          const { data: avail } = await supabase
-            .from("game_availability")
-            .select("status")
-            .eq("game_id", nextGame.id)
-            .eq("player_id", linkedPlayer.id)
-            .maybeSingle();
-          availability = (avail?.status as "in" | "out" | undefined) ?? null;
-        }
-      }
-    }
-  }
+  const season = linkedPlayer ? await getCurrentSeason() : null;
+  const next = season ? await getMyNextGame(season.id) : null;
+  const roster: RosterRow | null = next;
 
   const roleLabel = roleRow?.role ? ROLE_LABELS[roleRow.role] ?? roleRow.role : "—";
 
@@ -196,7 +145,7 @@ export default async function AccountPage() {
             </span>
             <span
               aria-hidden
-              className="eyebrow text-ice text-[10px] transition-transform group-open:rotate-90"
+              className="eyebrow text-ice text-[12px] transition-transform group-open:rotate-90"
             >
               ▶
             </span>
@@ -220,70 +169,22 @@ export default async function AccountPage() {
                 className="mt-1 w-full bg-board-3 border border-rule rounded px-3 py-2 min-h-11 text-ink focus:outline-none focus:border-ice"
               />
             </label>
-            <SubmitButton className="w-full min-h-11 bg-goal hover:bg-goal-glow text-board font-semibold tracking-[0.06em] text-[15px] rounded transition-colors">
-              SAVE
+            <SubmitButton className="w-full min-h-11 bg-ice hover:brightness-110 text-board font-bold text-[16px] rounded-md transition">
+              Save
             </SubmitButton>
           </ActionForm>
         </details>
       </section>
 
-      {roster?.team && (
-        <section
-          className="panel p-5 space-y-4 mt-5"
-          style={{ borderLeftWidth: 3, borderLeftColor: roster.team!.color }}
-        >
-          <div className="flex items-center justify-between gap-3">
-            <h2
-              className="font-display text-xl tracking-[0.06em]"
-              style={{ color: roster.team!.color }}
-            >
-              YOUR NEXT GAME
-            </h2>
-            {nextGame && (
-              <Link
-                href={`/games/${nextGame.id}`}
-                className="eyebrow text-ice hover:text-ink shrink-0"
-              >
-                View game →
-              </Link>
-            )}
-          </div>
-
-          {nextGame ? (
-            <>
-              {(() => {
-                const teamId = roster.team!.id;
-                const opponent =
-                  nextGame.home_team?.id === teamId
-                    ? nextGame.away_team
-                    : nextGame.home_team;
-                return (
-                  <div className="text-ink">
-                    <div className="text-[15px]">
-                      vs {opponent?.name ?? "TBD"}
-                    </div>
-                    <div className="eyebrow text-ink-faint mt-1">
-                      {formatDate(nextGame.scheduled_at)} ·{" "}
-                      {formatTime(nextGame.scheduled_at)}
-                      {nextGame.location ? ` · ${nextGame.location}` : ""}
-                    </div>
-                  </div>
-                );
-              })()}
-              <CheckInToggle gameId={nextGame.id} status={availability} />
-            </>
-          ) : (
-            <p className="text-ink-faint text-sm">No upcoming games scheduled.</p>
-          )}
-        </section>
+      {next && (
+        <div className="mt-5">
+          <NextGameCard next={next} />
+        </div>
       )}
 
       {!roster?.team && (
-        <section
-          className="panel p-5 space-y-2 mt-5"
-          style={{ borderLeftWidth: 3, borderLeftColor: "var(--goal)" }}
-        >
-          <div className="eyebrow text-goal">Almost there</div>
+        <section className="panel p-5 space-y-2 mt-5">
+          <div className="eyebrow">Almost there</div>
           <h2 className="font-display text-xl tracking-[0.06em] text-ink">
             NOT ON A TEAM YET
           </h2>
@@ -301,7 +202,7 @@ export default async function AccountPage() {
           type="submit"
           className="w-full min-h-11 bg-board-3 hover:bg-rule border border-rule text-ink-dim hover:text-ink font-semibold tracking-[0.06em] text-[15px] rounded transition-colors"
         >
-          SIGN OUT
+          Sign out
         </button>
       </form>
     </div>

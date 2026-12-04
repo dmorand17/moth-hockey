@@ -307,7 +307,7 @@ export function RosterCheckIn({
       />
 
       {error && (
-        <div className="panel-bare p-3 text-goal text-[13px]">{error}</div>
+        <div className="panel-bare p-3 text-loss text-[13px]">{error}</div>
       )}
 
       {voiceChange && (
@@ -316,7 +316,7 @@ export function RosterCheckIn({
           role="status"
           className="fixed top-3 inset-x-3 md:left-auto md:w-[420px] z-40 flex items-center gap-3 rounded-[2px] border border-ice/50 bg-board-2 shadow-2xl pl-3 pr-1 py-1"
         >
-          <span className="text-[11px] font-semibold tracking-[0.14em] text-ice shrink-0">MILKMAN</span>
+          <span className="text-[12px] font-semibold tracking-[0.14em] text-ice shrink-0">MILKMAN</span>
           <span className="flex-1 min-w-0 text-[14px] text-ink leading-snug py-1.5">{voiceChange.text}</span>
           <button
             type="button"
@@ -335,7 +335,7 @@ export function RosterCheckIn({
           onClick={mode === "start" ? () => setConfirming(true) : onSubmit}
           className={`w-full min-h-[52px] font-semibold text-[18px] tracking-[0.06em] rounded-[2px] border transition-colors ${
             canStart
-              ? "bg-goal text-board border-goal hover:bg-goal-glow"
+              ? "bg-ice text-board border-ice font-bold hover:brightness-110"
               : "bg-board-3 text-ink-faint border-rule cursor-not-allowed"
           }`}
         >
@@ -411,7 +411,7 @@ function StartConfirm({
         <button
           type="button"
           onClick={onConfirm}
-          className="w-full min-h-[52px] font-semibold text-[18px] tracking-[0.06em] rounded-[2px] border bg-goal text-board border-goal hover:bg-goal-glow"
+          className="w-full min-h-[52px] font-semibold text-[18px] tracking-[0.06em] rounded-[2px] border bg-ice text-board border-ice font-bold hover:brightness-110"
         >
           Start Game
         </button>
@@ -468,9 +468,9 @@ function TeamRoster({
           <span className="font-semibold text-[18px] tracking-[0.06em] truncate">
             {team.name}
           </span>
-          <span className="eyebrow text-[10px] text-ink-faint">{sideLabel}</span>
+          <span className="eyebrow text-[12px] text-ink-faint">{sideLabel}</span>
         </div>
-        <span className="eyebrow text-[10px] text-ink-dim shrink-0">
+        <span className="eyebrow text-[12px] text-ink-dim shrink-0">
           {checkedCount} in · {goalieCount} G
         </span>
       </header>
@@ -492,7 +492,7 @@ function TeamRoster({
                 } ${isLocked && isChecked ? "cursor-not-allowed" : ""}`}
               >
                 <span
-                  className={`flex-shrink-0 w-5 h-5 rounded-[2px] border flex items-center justify-center text-[11px] font-mono ${
+                  className={`flex-shrink-0 w-5 h-5 rounded-[2px] border flex items-center justify-center text-[12px] font-mono ${
                     isChecked
                       ? "bg-ice text-board border-ice"
                       : "border-rule-strong"
@@ -506,15 +506,15 @@ function TeamRoster({
                 </span>
                 <span className="flex-1 truncate text-[14px]">{p.name}</span>
                 {isLocked && (
-                  <span className="eyebrow text-[10px] text-ink-faint" aria-hidden>🔒</span>
+                  <span className="eyebrow text-[12px] text-ink-faint" aria-hidden>🔒</span>
                 )}
                 {!p.isSub && (
                   <span
-                    className={`eyebrow text-[10px] ${
+                    className={`eyebrow text-[12px] ${
                       p.availability === "in"
                         ? "text-ice"
                         : p.availability === "out"
-                          ? "text-goal"
+                          ? "text-loss"
                           : "text-ink-faint"
                     }`}
                     title={
@@ -529,14 +529,14 @@ function TeamRoster({
                   </span>
                 )}
                 <span
-                  className={`eyebrow text-[10px] ${
+                  className={`eyebrow text-[12px] ${
                     p.position === "goalie" ? "text-ice" : "text-ink-faint"
                   }`}
                 >
                   {posLabel(p.position)}
                 </span>
                 {p.isSub && (
-                  <span className="eyebrow text-[10px] text-goal">SUB</span>
+                  <span className="eyebrow text-[12px] text-ink">SUB</span>
                 )}
               </button>
             </li>
@@ -583,14 +583,14 @@ export function SubControls({
         <button
           type="button"
           onClick={() => setMode("search")}
-          className="flex-1 min-h-[40px] eyebrow text-[11px] border border-rule rounded-[2px] hover:border-rule-strong hover:text-ink text-ink-dim"
+          className="flex-1 min-h-[40px] eyebrow text-[12px] border border-rule rounded-[2px] hover:border-rule-strong hover:text-ink text-ink-dim"
         >
           + Add sub
         </button>
         <button
           type="button"
           onClick={() => setMode("new")}
-          className="flex-1 min-h-[40px] eyebrow text-[11px] border border-rule rounded-[2px] hover:border-rule-strong hover:text-ink text-ink-dim"
+          className="flex-1 min-h-[40px] eyebrow text-[12px] border border-rule rounded-[2px] hover:border-rule-strong hover:text-ink text-ink-dim"
         >
           + New sub
         </button>
@@ -616,7 +616,7 @@ export function SubControls({
                   setSearchQuery("");
                   setPickedExisting(null);
                 }}
-                className="flex-1 min-h-[40px] eyebrow text-[11px] border border-rule rounded-[2px] hover:border-rule-strong hover:text-ink text-ink-dim"
+                className="flex-1 min-h-[40px] eyebrow text-[12px] border border-rule rounded-[2px] hover:border-rule-strong hover:text-ink text-ink-dim"
               >
                 {posLabel(pos)}
               </button>
@@ -625,7 +625,7 @@ export function SubControls({
           <button
             type="button"
             onClick={() => setPickedExisting(null)}
-            className="eyebrow text-[10px] text-ink-dim hover:text-ink min-h-[40px] w-full"
+            className="eyebrow text-[12px] text-ink-dim hover:text-ink min-h-[40px] w-full"
           >
             Cancel
           </button>
@@ -650,14 +650,14 @@ export function SubControls({
               setMode("closed");
               setSearchQuery("");
             }}
-            className="eyebrow text-[10px] text-ink-dim hover:text-ink min-h-[40px] px-2"
+            className="eyebrow text-[12px] text-ink-dim hover:text-ink min-h-[40px] px-2"
           >
             Cancel
           </button>
         </div>
         <ul className="space-y-1">
           {filtered.length === 0 ? (
-            <li className="eyebrow text-[10px] text-ink-faint">No matches</li>
+            <li className="eyebrow text-[12px] text-ink-faint">No matches</li>
           ) : (
             filtered.map((p) => (
               <li key={p.id}>
@@ -702,7 +702,7 @@ export function SubControls({
             type="button"
             onClick={() => setPosition(pos)}
             aria-pressed={position === pos}
-            className={`flex-1 min-h-[40px] eyebrow text-[11px] border rounded-[2px] ${
+            className={`flex-1 min-h-[40px] eyebrow text-[12px] border rounded-[2px] ${
               position === pos
                 ? "bg-board-3 text-ink border-rule-strong"
                 : "border-rule text-ink-dim"
@@ -729,7 +729,7 @@ export function SubControls({
           }}
           // Not `.eyebrow`: that class is unlayered CSS, so its color beats any
           // Tailwind text-* utility and left this label gray-on-cyan.
-          className="flex-1 min-h-[40px] text-[11px] font-semibold uppercase tracking-[0.08em] bg-ice text-board rounded-[2px] disabled:opacity-50 disabled:cursor-not-allowed"
+          className="flex-1 min-h-[40px] text-[12px] font-semibold uppercase tracking-[0.08em] bg-ice text-board rounded-[2px] disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {busy ? "Adding…" : "Add"}
         </button>
@@ -740,7 +740,7 @@ export function SubControls({
             setFirst("");
             setLast("");
           }}
-          className="eyebrow text-[10px] text-ink-dim hover:text-ink min-h-[40px] px-3"
+          className="eyebrow text-[12px] text-ink-dim hover:text-ink min-h-[40px] px-3"
         >
           Cancel
         </button>

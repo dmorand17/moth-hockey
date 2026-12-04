@@ -174,7 +174,7 @@ describe("pending lifecycle and caps", () => {
 });
 
 describe("check-in", () => {
-  const OFF = { ok: false, error: "Open the game's check-in screen on the Score page first." };
+  const OFF: RpcReply = { ok: false, error: "Open the game's check-in screen on the Score page first." };
   function bridgeFor(dirty = false) {
     let current: CheckInState = {
       home: { team: { id: "blue", name: "Blue" }, players: [

@@ -1,44 +1,100 @@
 # Cost tracker (`/admin/costs`)
 
-Admin-only page that estimates what the LiveKit voice agents and other AI calls
-cost. Usage is **reported** by the agents/site, then priced from an editable
-price table. Estimates are list prices; they ignore plan-included minutes and
-Inference credits, so the real invoice is usually lower.
+`/admin/costs` is an admin-only page that estimates what the voice agents and other AI calls cost. Read this to turn on usage reporting, add a price, or record usage from new code.
 
-## Pieces
+The agents and the site report how much they used. The page prices that usage from an editable price table. Estimates use list prices and ignore plan-included minutes and Inference credits, so the real invoice is usually lower. All days and months on the page are in America/New_York time.
 
-| Piece | Where |
-| --- | --- |
-| Tables `ai_usage_events`, `ai_price_table` (RLS: admin only) | `supabase/migrations/0033_ai_usage_costs.sql` |
-| Cost math (`findPrice`, `estimateCostUsd`) | `lib/usage/cost.ts` |
-| Ingest endpoint `POST /api/admin/usage/ingest` | `app/api/admin/usage/ingest/route.ts` |
-| Auth (`USAGE_INGEST_TOKEN`, ≥32 chars, constant-time) / validation | `lib/usage/auth.ts`, `lib/usage/validate.ts` |
-| Agent-side reporter (TS reference; Python port in `agent/src/moth_agent/usage.py`) | `lib/usage/report.ts` |
-| In-site recording (write-ups, AI SDK) | `lib/usage/record.ts`, `lib/usage/ai-sdk.ts` |
-| Page, charts, price editor | `app/admin/costs/` |
-| Optional LiveKit Analytics API panel | `lib/usage/livekit-analytics.ts` |
+## Turn on usage reporting
 
-All days/months on the page are America/New_York.
+1. Make a shared secret of at least 32 characters:
+
+   ```bash
+   openssl rand -hex 32
+   ```
+
+2. Add it to the app in Vercel, for each environment:
+
+   ```bash
+   just vercel-env USAGE_INGEST_TOKEN staging
+   just vercel-env USAGE_INGEST_TOKEN prod
+   ```
+
+3. Give each agent the same token and the endpoint URL as LiveKit Cloud agent secrets (see `lk agent --help`):
+
+   | Secret | Value |
+   | --- | --- |
+   | `USAGE_INGEST_TOKEN` | The same token as the app |
+   | `USAGE_INGEST_URL` | `https://<site>/api/admin/usage/ingest` |
+
+4. Redeploy the agents:
+
+   ```bash
+   just deploy-scorekeeper
+   just deploy-milkman
+   ```
+
+An agent only reports when both secrets are set. To test locally, put both in `agent/.env.local` or `agent-milkman/.env.local`, with the URL `http://127.0.0.1:3001/api/admin/usage/ingest` and the token from the app's `.env.local`.
 
 ## Env vars
 
-| Var | Where | Purpose |
+| Variable | Where | Purpose |
 | --- | --- | --- |
-| `USAGE_INGEST_TOKEN` | Vercel (app) **and** the agents' env | Shared secret, ≥32 random chars (`openssl rand -hex 32`). If unset/short the endpoint answers 503. |
-| `USAGE_INGEST_URL` | agents' env | e.g. `https://<site>/api/admin/usage/ingest` |
-| `SUPABASE_SECRET_KEY` | Vercel (already set) | Ingest writes with the service role. |
+| `USAGE_INGEST_TOKEN` | Vercel and both agents | Shared secret, at least 32 characters. If it's missing or too short, the endpoint returns 503. |
+| `USAGE_INGEST_URL` | Both agents | `https://<site>/api/admin/usage/ingest` |
+| `SUPABASE_SECRET_KEY` | Vercel (already set) | The endpoint writes with the service role. |
 | `LIVEKIT_ANALYTICS_ENABLED` | Vercel, optional | `true` shows the "LiveKit reported" panel. |
-| `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_PROJECT_ID` | Vercel, optional | Server-side only; project id is `p_…` from the dashboard URL. |
+| `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_PROJECT_ID` | Vercel, optional | For that panel. Server only. The project ID is the `p_…` value in the LiveKit Cloud dashboard URL. |
+
+## Add or change a price
+
+Edit prices in the price editor on `/admin/costs`. Prices live in the `ai_price_table` table, keyed by model and unit, with the date each price takes effect.
+
+Usage with no matching price is saved as **unpriced** and flagged on the page. When that happens, add a price row for the model and unit it shows.
+
+How a cost is worked out:
+
+- Cost = quantity × the price in effect on that day.
+- The price is matched on the full `provider/model` id first, then on the bare model name.
+- If an event carries its own `est_cost_usd` (an exact cost from the provider), that wins.
+
+## What reports usage
+
+| Source | Where | Session id |
+| --- | --- | --- |
+| `scorekeeper_agent` | `agent/src/moth_agent/main.py` | `<room name>:<job id>`, plus the game and user ids from the dispatch metadata |
+| `milkman` | `agent-milkman/src/milkman/main.py` | `<room name>:<job id>`, plus the signed-in user's id (no game) |
+| `write_ups` | `lib/write-ups/generate.ts` | Records the exact OpenRouter cost |
+| `other` | Anything else on the site | Your choice |
+
+Both agents report once, when the session shuts down. They read cumulative per-model usage from LiveKit Agents (`session.usage.model_usage` in Python). See the [LiveKit session usage docs](https://docs.livekit.io/testing/observability/data/#session-usage). A report never raises an error. For long sessions that might crash, you can also report from a `SessionUsageUpdated` handler: resending the same `session_id` replaces the earlier rows.
+
+The agents' reporters (`agent/src/moth_agent/usage.py`, `agent-milkman/src/milkman/usage.py`) are Python ports of `lib/usage/report.ts`. Change all three together.
+
+LiveKit Inference reports model ids such as `deepgram/nova-3`, `openai/gpt-4.1-mini`, `cartesia/sonic-3` and `fishaudio/s2.1-pro`. These are the seeded price keys. Sonic 3 and Fish Audio are billed per character, so their `tts_audio_seconds` rows have a $0 price (migrations `0034` and `0035`). If a plugin reports a different name, add a price row for it.
+
+## Record usage from site code
+
+For an AI SDK call:
+
+```ts
+import { recordAiSdkUsage } from "@/lib/usage/record";
+
+const r = await generateText({ model, prompt });
+await recordAiSdkUsage({ source: "other", model: "openai/gpt-4.1-mini", usage: r.usage });
+```
+
+For anything else, use `recordUsage({ source, sessionId, events })` from the same file. Both are best effort: a tracking failure never fails the call.
 
 ## Ingest API
 
-`POST /api/admin/usage/ingest` with `Authorization: Bearer $USAGE_INGEST_TOKEN`:
+Agents send usage to `POST /api/admin/usage/ingest` with `Authorization: Bearer $USAGE_INGEST_TOKEN`:
 
 ```json
 {
-  "source": "scorekeeper_agent",          // scorekeeper_agent | milkman | write_ups | other
-  "session_id": "moth-game-<id>:<jobId>", // idempotency key: re-sending replaces rows
-  "user_id": null, "game_id": "<uuid>",   // optional uuids
+  "source": "scorekeeper_agent",
+  "session_id": "moth-game-<id>:<jobId>",
+  "user_id": null,
+  "game_id": "<uuid>",
   "events": [
     { "model": "deepgram/nova-3", "metric": "stt_audio_seconds", "quantity": 42.5 },
     { "model": "livekit/agent-session", "metric": "agent_session_minutes", "quantity": 61.2 }
@@ -46,72 +102,60 @@ All days/months on the page are America/New_York.
 }
 ```
 
-Metrics: `agent_session_minutes`, `stt_audio_seconds`, `llm_input_tokens`,
-`llm_output_tokens`, `llm_cached_tokens`, `tts_characters`, `tts_audio_seconds`.
-Cost = quantity × price in force on the day (`ai_price_table`, matched on the
-`provider/model` id, falling back to the bare model name). An event may carry
-`est_cost_usd` (exact provider cost); that wins. No price and no override →
-the row is stored **unpriced** and flagged on the page.
-Responses: 200 `{ok, inserted, unpriced}`, 400 invalid, 401 bad token, 413 too
-large, 422 unknown user/game, 503 not configured. ≤100 events, ≤64 KB.
+| Field | Notes |
+| --- | --- |
+| `source` | `scorekeeper_agent`, `milkman`, `write_ups` or `other` |
+| `session_id` | Resending the same id replaces that session's rows. |
+| `user_id`, `game_id` | Optional UUIDs |
+| `events[].metric` | `agent_session_minutes`, `stt_audio_seconds`, `llm_input_tokens`, `llm_output_tokens`, `llm_cached_tokens`, `tts_characters`, `tts_audio_seconds` |
+| `events[].est_cost_usd` | Optional exact cost. Overrides the price table. |
 
-## LiveKit agents
+Limits: at most 100 events and 64 KB per request.
 
-LiveKit Agents exposes cumulative per-model usage as `session.usage.model_usage`
-(Python; `session.usage.modelUsage` in Node.js), with durations in seconds; the older
-`UsageCollector` is deprecated. See
-<https://docs.livekit.io/testing/observability/data/#session-usage>.
+| Status | Meaning |
+| --- | --- |
+| 200 | `{ok, inserted, unpriced}` |
+| 400 | Invalid JSON or payload |
+| 401 | Wrong token |
+| 413 | Body over 64 KB |
+| 422 | Unknown `user_id` or `game_id` |
+| 503 | `USAGE_INGEST_TOKEN` isn't set on the app |
 
-**Scorekeeper agent: wired.** `agent/src/moth_agent/usage.py` is a Python port of
-`lib/usage/report.ts` (keep them in step). `agent/src/moth_agent/main.py` adds a shutdown
-callback that reports with `source: 'scorekeeper_agent'`, session id `<room name>:<job id>`,
-and the `gameId` / `userId` from the dispatch metadata the token route sets
-(`agent/src/moth_agent/dispatch.py`). It only reports when the agent has both env vars:
+## Code map
 
-1. Set `USAGE_INGEST_TOKEN` in Vercel (`just vercel-env USAGE_INGEST_TOKEN staging|prod`).
-2. Set `USAGE_INGEST_URL` (`https://<site>/api/admin/usage/ingest`) and the same
-   `USAGE_INGEST_TOKEN` as agent secrets (`lk agent --help` → secrets), then `just deploy-scorekeeper`.
+| Piece | Where |
+| --- | --- |
+| Tables `ai_usage_events`, `ai_price_table` (admin-only RLS) | `supabase/migrations/0033_ai_usage_costs.sql` |
+| Cost math (`findPrice`, `estimateCostUsd`) | `lib/usage/cost.ts` |
+| Ingest endpoint | `app/api/admin/usage/ingest/route.ts` |
+| Token check and payload validation | `lib/usage/auth.ts`, `lib/usage/validate.ts` |
+| Reporter (TypeScript reference) | `lib/usage/report.ts` |
+| Site-side recording | `lib/usage/record.ts`, `lib/usage/ai-sdk.ts` |
+| Page, charts, price editor | `app/admin/costs/` |
+| Optional LiveKit Analytics panel | `lib/usage/livekit-analytics.ts` |
 
-**Milkman agent: wired.** `agent-milkman/src/milkman/usage.py` is the same Python port
-(keep it in step with `lib/usage/report.ts`). `agent-milkman/src/milkman/main.py` reports at shutdown with
-`source: 'milkman'`, session id `<room name>:<job id>`, and the signed-in user's id from the dispatch
-metadata (no game id). Set the same two agent secrets on the Milkman agent.
+## Prices used (checked 2026-12-02)
 
-`report_session_usage` never raises and posts once at shutdown. For long sessions
-that may crash, also call it from a `SessionUsageUpdated` handler (it is
-idempotent per `session_id`). Inference reports ids such as
-`deepgram/nova-3`, `openai/gpt-4.1-mini`, `cartesia/sonic-3`; those are the
-seeded price keys. Sonic 3 is billed per character, so its `tts_audio_seconds`
-rows are priced at $0 (`0034`). If a plugin reports a different name, add a price row for it.
+From [LiveKit pricing](https://livekit.io/pricing):
 
-## Other AI calls on the site
+| Item | Price |
+| --- | --- |
+| Agent session minutes | $0.01/min beyond included minutes (Build 1,000/mo, Ship 5,000, Scale 50,000). Only agents hosted on LiveKit Cloud pay this. |
+| STT: Deepgram Nova-3 (one language) | $0.0048/min on Build/Ship, which is $0.00008/s |
+| LLM: GPT-4.1 mini, per 1M tokens | $0.40 input, $0.10 cached, $1.60 output |
+| LLM: GPT-4.1, per 1M tokens | $2.00 input, $0.50 cached, $8.00 output |
+| LLM: GPT-4.1 nano, per 1M tokens | $0.10 input, $0.03 cached, $0.40 output |
+| TTS: Cartesia Sonic 3 (scorekeeper) | $50 per 1M characters on Build/Ship, $37.50 on Scale |
+| TTS: Fish Audio S2.1 Pro (Milkman) | $15 per 1M characters on all plans (checked 2026-12-03) |
 
-```ts
-import { recordAiSdkUsage } from "@/lib/usage/record";
-const r = await generateText({ model, prompt });
-await recordAiSdkUsage({ source: "other", model: "openai/gpt-4.1-mini", usage: r.usage });
-```
+The Build plan includes a $2.50 Inference credit (about 50 minutes). The tracker doesn't subtract it.
 
-For raw calls use `recordUsage({ source, sessionId, events })`. Both are
-best-effort (a tracking failure never fails the call). The write-ups
-generator already records its OpenRouter cost (`source = write_ups`).
+## LiveKit's own numbers
 
-## Pricing sources (checked 2026-12-02)
+LiveKit Cloud has an [Analytics API](https://docs.livekit.io/deploy/admin/analytics-api/) (`https://cloud-api.livekit.io/api/project/<id>/sessions`). It's limited:
 
-From LiveKit's pricing (docs MCP `get_pricing_info`; <https://livekit.io/pricing>):
+- Scale plan only.
+- Last 7 days only.
+- It returns room sessions, connection minutes and bandwidth, not agent-session minutes or Inference spend.
 
-- Agent session minutes: $0.01/min beyond included minutes (Build 1,000/mo, Ship 5,000, Scale 50,000). Only hosted agents on LiveKit Cloud incur this; self-hosted agents don't.
-- Inference STT, Deepgram Nova-3 (monolingual): $0.0048/min (Build/Ship) = $0.00008/s.
-- Inference LLM per 1M tokens (input / cached / output): GPT-4.1 mini $0.40 / $0.10 / $1.60; GPT-4.1 $2.00 / $0.50 / $8.00; GPT-4.1 nano $0.10 / $0.03 / $0.40.
-- Inference TTS, Cartesia Sonic 3: $50 per 1M characters (Build/Ship; Scale $37.50).
-- Inference TTS, Fish Audio S2.1 Pro (the Milkman): $15 per 1M characters (all plans), checked 2026-12-03.
-- Build plan includes $2.50 Inference credit (~50 min), which this tracker does not subtract.
-
-## LiveKit usage API
-
-LiveKit Cloud has an **Analytics API** (`https://cloud-api.livekit.io/api/project/<id>/sessions`,
-<https://docs.livekit.io/deploy/admin/analytics-api/>), but it is **Scale plan only**, limited to the
-last 7 days, and returns room sessions, connection minutes and bandwidth, not agent-session
-minutes or Inference spend. The optional panel (flag `LIVEKIT_ANALYTICS_ENABLED`) shows those
-numbers next to self-tracked agent minutes as a sanity check. Invoice-level numbers are only in the
-dashboard's Billing page.
+The optional "LiveKit reported" panel (`LIVEKIT_ANALYTICS_ENABLED=true`) shows these numbers next to the tracked agent minutes as a sanity check. Invoice totals are only on the Billing page of the LiveKit Cloud dashboard.

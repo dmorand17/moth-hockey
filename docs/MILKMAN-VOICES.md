@@ -1,15 +1,25 @@
 # Milkman voice options
 
-Voices worth trying for the Milkman on a sports site, from LiveKit Inference's
-[suggested voices](https://docs.livekit.io/agents/models/tts/) (checked December 2026). Set the TTS model and
-voice on **`/admin/settings`**. Each ID below is `model:voice`: the part before the colon is the TTS model, the part
-after it is the voice.
+A short list of voices worth trying for the Milkman. Read it when you want to change how the Milkman sounds.
+The voices come from LiveKit Inference's [suggested voices](https://docs.livekit.io/agents/models/tts/),
+checked December 2026.
 
-The Milkman runs in [expressive mode](https://docs.livekit.io/agents/models/tts/expressive/): the agent adds
-emotion, emphasis and pauses to its speech. Only Fish Audio, Cartesia and Inworld voices support it. Voices from
-other providers still work, but they read the replies flat.
+## Change the voice
 
-## With expressive mode
+1. Open **`/admin/settings`** as an admin.
+2. Pick a voice below. Each ID is `model:voice`.
+3. Put the part before the colon in the TTS model field, and the part after it in the TTS voice field.
+4. Tap **Test voice** to hear it, then save. The next call uses it.
+
+See [Change the models or voice](./MILKMAN.md#change-the-models-or-voice) for the full rules.
+
+## Expressive mode
+
+The Milkman runs in [expressive mode](https://docs.livekit.io/agents/models/tts/expressive/). The agent adds
+emotion, emphasis and pauses to its speech. Only Fish Audio, Cartesia and Inworld voices support it. Other
+voices still work, but they read replies flat.
+
+## Voices with expressive mode
 
 | Voice | Provider | Sound | Model:voice |
 |---|---|---|---|
@@ -24,7 +34,7 @@ other providers still work, but they read the replies flat.
 
 Fish Audio voices also run on the newer `fishaudio/s3-pro` model (English only).
 
-## Without expressive mode
+## Voices without expressive mode
 
 | Voice | Provider | Sound | Model:voice |
 |---|---|---|---|
@@ -33,9 +43,9 @@ Fish Audio voices also run on the newer `fishaudio/s3-pro` model (English only).
 | Sterling | Gradium | Warm, energetic American male with theatrical flair | `gradium/default:6MFfc37kq0sBjBjy` |
 | Astra | Rime | Chipper, upbeat American female | `rime/coda:astra` |
 
-## Finding more
+## Find more voices
 
-Each provider has many more voices than this list. Their catalogs are linked from the provider pages under
+Each provider has many more voices. Their catalogs are linked from the provider pages under
 [TTS models](https://docs.livekit.io/agents/models/tts/). LiveKit can also clone a
-[custom voice](https://docs.livekit.io/agents/models/tts/custom-voices/) from a short audio sample, for example
+[custom voice](https://docs.livekit.io/agents/models/tts/custom-voices/) from a short audio sample, such as
 your league's announcer. Only clone someone who has agreed to it.

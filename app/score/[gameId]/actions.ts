@@ -140,8 +140,16 @@ export async function startGame(input: {
     })),
   ];
 
+  // The game is still "scheduled" (checked above), so any appearances already
+  // on it are leftovers from an interrupted earlier start (insert committed,
+  // then the status update or rollback never finished). They'd collide with
+  // game_appearances_pkey on every retry and block the game from starting, so
+  // clear them; the check-in on screen is the lineup of record.
+  const { error: clearErr } = await supabase.from("game_appearances").delete().eq("game_id", input.gameId);
+  if (clearErr) return dbFail(clearErr, "start the game");
+
   const { error: insertErr } = await supabase.from("game_appearances").insert(appearances);
-  if (insertErr) return dbFail(insertErr);
+  if (insertErr) return dbFail(insertErr, "start the game");
 
   // `.select()` so an RLS-filtered update shows up as zero rows: PostgREST
   // reports that as success, which previously left the game "scheduled" with

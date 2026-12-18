@@ -37,8 +37,8 @@
                   Welcome to M.O.T.H
                 </h1>
                 <p style="margin:0 0 24px; font-family:Arial,Helvetica,sans-serif; font-size:15px; line-height:1.6; color:#3a4150;">
-                  Confirm your account to finish signing up. This link expires
-                  shortly and can only be used once.
+                  Confirm your account to finish signing up, or type the code.
+                  They expire shortly and work once.
                 </p>
 
                 <!-- Bulletproof button -->
@@ -52,6 +52,15 @@
                     </td>
                   </tr>
                 </table>
+
+                <!-- Sign-in code: for the iPhone home-screen app, where a tapped
+                     link opens Safari instead of the app. Same one-time token. -->
+                <p style="margin:24px 0 6px; font-family:Arial,Helvetica,sans-serif; font-size:14px; line-height:1.5; color:#3a4150;">
+                  Or type this code on the sign-up page:
+                </p>
+                <p style="margin:0; font-family:'Courier New',Courier,monospace; font-size:30px; line-height:1.2; font-weight:bold; letter-spacing:6px; color:#0b0d10;">
+                  {{ .Token }}
+                </p>
 
                 <p style="margin:24px 0 4px; font-family:Arial,Helvetica,sans-serif; font-size:12px; line-height:1.5; color:#6b7280;">
                   If the button doesn't work, copy and paste this link into your browser:

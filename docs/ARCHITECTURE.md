@@ -92,7 +92,7 @@ The site installs to a phone's home screen and opens full screen. `public/manife
 - **Service worker.** `components/PwaSetup.tsx` registers `public/sw.js` in production builds only. It caches nothing the app shows, so scores are never stale: its fetch handler only catches page loads that fail with no connection and serves `public/offline.html`. It exists because Chrome on Android shows its install prompt only to sites with a service worker. `next.config.ts` serves `sw.js` with `no-store`, and `proxy.ts` skips it.
 - **Install prompt.** `PwaSetup.tsx` also catches Chrome's `beforeinstallprompt` on the first page load and keeps it, so the Install button on `/about/app` (`components/InstallGuide.tsx`) can show the prompt later. iOS has no prompt, so the guide shows the Share → Add to Home Screen steps instead.
 - **Entry points.** About → Get the app, the phone More sheet (hidden inside the installed app) and the short link `/install`. The scoring screen also has its own iOS tip (`components/InstallHint.tsx`).
-- **iOS sign-in.** An installed app on iOS keeps its own cookies, separate from Safari, and email sign-in links open in Safari. Players can browse the app without signing in; signing in inside it needs a sign-in method that doesn't leave the app.
+- **iOS sign-in.** An installed app on iOS keeps its own cookies, separate from Safari, and email sign-in links open in Safari. So inside the app, players sign in with the code from the email instead (see [Sign-in](#sign-in)).
 
 ## Supabase clients
 
@@ -114,11 +114,13 @@ Next 16 renamed `middleware.ts` to `proxy.ts`, which exports `proxy(...)`. `lib/
 
 ### Sign-in
 
-Sign-in is a passwordless magic link.
+Sign-in is passwordless: an emailed link, or the code printed in the same email.
 
 1. `/login` and `/signup` call `supabase.auth.signInWithOtp(...)`.
 2. The emailed link goes to `/auth/confirm?token_hash=…`.
 3. `app/auth/confirm/page.tsx` shows a button. It POSTs to `app/auth/confirm/actions.ts`, which calls `verifyOtp` and sets the session cookie.
+
+Or, on the Check-your-email panel, the player types the code (`{{ .Token }}` in `supabase/templates/`, the same one-time token as the link). `components/SignInCodeForm.tsx` posts it to `verifySignInCode` in `app/login/actions.ts`, which calls `verifyOtp({ email, token, type: "email" })`. That type covers new signups and existing accounts. The code signs in whichever browser typed it, which is what the iPhone home-screen app needs.
 
 Verifying only on POST means email link scanners, which GET the link, can't use up the one-time token. `app/auth/callback/route.ts` (`exchangeCodeForSession`) remains as a fallback. It builds redirect URLs from the request's `host` header, so Next dev's `127.0.0.1` → `localhost` switch doesn't strand the cookie.
 

@@ -70,6 +70,8 @@ When you're done, stop the containers with `just db-stop`.
 4. Click **Sign in** in the email.
 5. On the confirm page (`/auth/confirm`), tap **Sign in**. You land on `/account`, signed in.
 
+Or type the code from the same email into the box on the Check-your-email panel and tap **Sign in with code**.
+
 To switch users, sign out and repeat with another email.
 
 Each link works once and expires soon. Always use the newest email. If a link seems dead, request a new one.
@@ -175,7 +177,7 @@ It finds the IP on its own. If it picks the wrong one, pass it: `scripts/dev-lan
 
 Limits:
 
-- **Public pages only.** Sign-in links use `site_url` from `supabase/config.toml` (`http://127.0.0.1:3001`), so on a phone they point at the phone.
+- **Sign in with the code.** Sign-in links use `site_url` from `supabase/config.toml` (`http://127.0.0.1:3001`), so on a phone they point at the phone. Type the code from the email on the phone instead.
 - **Some networks block it.** Guest and corporate Wi-Fi often stop devices from reaching each other. Use device mode on your computer instead.
 - **Data missing?** macOS may be blocking incoming connections to Supabase. Allow them when asked, or test from your computer with `curl http://<your-lan-ip>:54321/rest/v1/`.
 

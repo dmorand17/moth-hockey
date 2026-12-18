@@ -33,5 +33,5 @@ export async function requestSignupLink(formData: FormData) {
     redirect(`/signup?error=${encodeURIComponent(error.message)}`);
   }
 
-  redirect("/signup?sent=1");
+  redirect(`/signup?sent=1&email=${encodeURIComponent(email)}`);
 }

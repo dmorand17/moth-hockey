@@ -87,8 +87,7 @@ function IosCard({ mine, browser }: { mine: boolean; browser: IosBrowser | null 
         In Chrome on iPhone, tap the <Key>Share</Key> button in the address bar, then <Key>Add to Home Screen</Key>.
       </p>
       <p className="text-[15px] leading-6 text-ink-faint">
-        The app on an iPhone keeps its own sign-in, separate from Safari. Scores, standings and stats work without
-        signing in.
+        To sign in inside the app, type the code from the sign-in email. The link opens Safari, not the app.
       </p>
     </PlatformCard>
   );

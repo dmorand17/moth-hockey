@@ -80,7 +80,7 @@ describe("POST /api/milkman/token", () => {
     expect(meta.models).toEqual({
       stt: "deepgram/nova-3",
       sttLanguage: "en",
-      llm: "openai/gpt-4.1-mini",
+      llm: "google/gemma-4-31b-it",
       tts: "fishaudio/s2.1-pro",
       ttsVoice: "536d3a5e000945adb7038665781a4aca",
     });
@@ -90,7 +90,7 @@ describe("POST /api/milkman/token", () => {
     const body = (await (await tokenPost(tokenReq())).json()) as { token: string };
     const meta = JSON.parse(decodeJwt(body.token).roomConfig.agents[0].metadata);
     expect(meta.models.stt).toBe("cartesia/ink-whisper");
-    expect(meta.models.llm).toBe("openai/gpt-4.1-mini"); // unknown dropped
+    expect(meta.models.llm).toBe("google/gemma-4-31b-it"); // unknown dropped
     expect(meta.models.tts).toBe("fishaudio/s3-pro");
   });
   test("passes deployment on the dispatch when LIVEKIT_AGENT_DEPLOYMENT_TARGET is set", async () => {

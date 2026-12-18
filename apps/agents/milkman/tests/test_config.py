@@ -5,7 +5,7 @@ def test_defaults_use_the_fish_voice():
     c = load_config({})
     assert c.agent_name == "milkman"
     assert c.stt_model == "deepgram/nova-3" and c.stt_language == "en"
-    assert c.llm_model == "openai/gpt-4.1-mini"
+    assert c.llm_model == "google/gemma-4-31b-it"
     assert c.tts_model == "fishaudio/s2.1-pro"
     assert c.tts_voice == "536d3a5e000945adb7038665781a4aca"
     assert (c.idle_seconds, c.max_seconds, c.tool_timeout) == (30, 180, 8.0)

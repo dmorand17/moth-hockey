@@ -36,8 +36,8 @@ one, the env defaults below apply.
 | `MILKMAN_AGENT_NAME` | `milkman` | Must match the app's `MILKMAN_AGENT_NAME`. |
 | `MILKMAN_STT_MODEL` | `deepgram/nova-3` | LiveKit Inference model. |
 | `MILKMAN_STT_LANGUAGE` | `en` | |
-| `MILKMAN_LLM_MODEL` | `openai/gpt-4.1-mini` | |
-| `MILKMAN_TTS_MODEL` | `fishaudio/s2.1-pro` | Fish Audio on LiveKit Inference, with expressive mode on. |
+| `MILKMAN_LLM_MODEL` | `google/gemma-4-31b-it` | |
+| `MILKMAN_TTS_MODEL` | `fishaudio/s2.1-pro` | Fish Audio on LiveKit Inference, with expressive mode on. Fish Audio and Cartesia voices speak at 1.15× (`TTS_SPEED` in `models.py`). |
 | `MILKMAN_TTS_VOICE` | `536d3a5e000945adb7038665781a4aca` | Ethan. Other voices: [`docs/MILKMAN-VOICES.md`](../../../docs/MILKMAN-VOICES.md). |
 | `MILKMAN_IDLE_SECONDS` | `30` | Leave after this long with nobody talking. |
 | `MILKMAN_MAX_SECONDS` | `180` | Hard cap per session. |

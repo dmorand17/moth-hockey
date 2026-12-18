@@ -6,6 +6,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { headerVisible } from "@/lib/scroll-header";
 import { signOut } from "@/app/account/actions";
 import { MILKMAN_OPEN_EVENT, MORE_OPEN_EVENT } from "@/components/MilkmanButton";
+import { useIsStandalone } from "@/components/PwaSetup";
 
 const MOBILE = "(max-width: 767px)";
 
@@ -104,10 +105,12 @@ const isActive = (pathname: string, href: string, exact?: boolean) =>
 
 // Fixed bottom tab bar for phones (<768px). "More" opens a sheet with the
 // remaining destinations, roughly by how often they're used: the Milkman,
-// Scorekeeper, Season recap, Admin, Account, the About pages, then Sign in or out.
+// Scorekeeper, Season recap, Admin, Account, the About pages, Get the app
+// (hidden inside the installed app), then Sign in or out.
 // On phones this sheet replaces the header's account menu.
 export function BottomNav({ authLinks, milkman, signedIn }: { authLinks: AuthLink[]; milkman: boolean; signedIn: boolean }) {
   const pathname = usePathname();
+  const standalone = useIsStandalone();
   const dialog = useRef<HTMLDialogElement>(null);
   const role = (href: string) => authLinks.filter((l) => l.href === href);
   const roleLinks = authLinks.filter((l) => !["/score", "/account", "/login"].includes(l.href));
@@ -119,6 +122,7 @@ export function BottomNav({ authLinks, milkman, signedIn }: { authLinks: AuthLin
     { href: "/about/league", label: "About" },
     { href: "/about/rules", label: "Rules" },
     { href: "/about/faq", label: "FAQ" },
+    ...(standalone ? [] : [{ href: "/about/app", label: "Get the app" }]),
     ...role("/login"),
   ];
   const moreActive = moreLinks.some((l) => isActive(pathname, l.href)) || pathname === "/about";

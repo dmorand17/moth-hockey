@@ -5,9 +5,10 @@ import type { Metadata } from "next";
 export const metadata: Metadata = { title: "Sign up" };
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import PhoneInput from "@/components/PhoneInput";
+import { SignInCodeForm } from "@/components/SignInCodeForm";
 import { requestSignupLink } from "./actions";
 
-type SearchParams = Promise<{ sent?: string; error?: string }>;
+type SearchParams = Promise<{ sent?: string; email?: string; error?: string; code_error?: string }>;
 
 export default async function SignupPage({ searchParams }: { searchParams: SearchParams }) {
   const supabase = await createSupabaseServerClient();
@@ -27,14 +28,15 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
 
       {sent ? (
         <div className="panel p-5 md:p-6" role="status">
-          <p className="text-ink">Check your email — we sent a sign-in link.</p>
+          <p className="text-ink">Check your email — we sent a sign-in link and code.</p>
           <p className="text-ink-dim mt-2 text-sm">
-            Click the link to confirm your account. The link expires in an hour.
+            Click the link to confirm your account, or type the code below. Both expire in an hour.
           </p>
           <p className="text-ink-faint mt-2 text-sm">
             No email after a minute? Check your spam or junk folder — and mark it
             &ldquo;not spam&rdquo; so future links land in your inbox.
           </p>
+          {params.email && <SignInCodeForm email={params.email} from="signup" error={params.code_error} />}
         </div>
       ) : (
         <form aria-describedby={error ? "form-error" : undefined} action={requestSignupLink} className="panel p-5 md:p-6 space-y-4" noValidate>

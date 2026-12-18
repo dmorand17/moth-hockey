@@ -1,7 +1,7 @@
 # Voice scorekeeper
 
 Score a live game by talking instead of tapping. Read this to use it at the rink or to turn it on. The agent
-itself (how to run, test and deploy it) is in [`agent/README.md`](../agent/README.md).
+itself (how to run, test and deploy it) is in [`apps/agents/scorekeeper/README.md`](../apps/agents/scorekeeper/README.md).
 
 ## Use it
 
@@ -38,7 +38,7 @@ Good to know:
 ## Turn it on
 
 1. Create a LiveKit Cloud project. The free Build plan is enough to try it.
-2. Deploy the agent: see [`agent/README.md`](../agent/README.md#deploy).
+2. Deploy the agent: see [`apps/agents/scorekeeper/README.md`](../apps/agents/scorekeeper/README.md#deploy).
 3. Set these on Vercel (Preview first), then redeploy:
 
 | Variable | Value |

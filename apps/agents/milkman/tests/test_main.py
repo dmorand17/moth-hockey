@@ -55,5 +55,5 @@ def test_end_attribute_matches_the_app():
 
     from milkman.main import END_ATTRIBUTE
 
-    app = (Path(__file__).parents[2] / "lib/milkman/ended.ts").read_text()
+    app = (Path(__file__).parents[3] / "web/lib/milkman/ended.ts").read_text()
     assert f'END_ATTRIBUTE = "{END_ATTRIBUTE}"' in app

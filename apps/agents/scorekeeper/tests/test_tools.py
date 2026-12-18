@@ -10,7 +10,7 @@ from livekit.agents.llm.utils import build_strict_openai_schema
 
 from moth_agent.tools import RPC_PREFIX, WRITE_ACK, ScorekeeperAgent, reply_from_tool
 
-PROTOCOL = Path(__file__).resolve().parents[2] / "lib/voice/protocol.ts"
+PROTOCOL = Path(__file__).resolve().parents[3] / "web/lib/voice/protocol.ts"
 
 
 async def no_call(tool, args):

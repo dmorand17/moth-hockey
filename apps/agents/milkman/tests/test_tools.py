@@ -9,7 +9,7 @@ from livekit.agents.llm.utils import build_strict_openai_schema
 from milkman.tools import TOOL_DEFS, CheckInMilkmanAgent, MilkmanAgent, call_tool
 
 META = SimpleNamespace(tools_url="https://site.test/api/milkman/tools", tool_pass="pass123")
-APP_TOOLS = Path(__file__).resolve().parents[2] / "lib/milkman/tools.ts"
+APP_TOOLS = Path(__file__).resolve().parents[3] / "web/lib/milkman/tools.ts"
 FAIL = "I couldn't look that up right now."
 
 

@@ -22,7 +22,7 @@ You can also read a ref from the dashboard URL: `app.supabase.com/project/<ref>`
 | Stop, keeping the data | `just db-stop` |
 | Stop and wipe the local data volume | `bunx supabase stop --no-backup` |
 | Reapply every migration, then `seed.sql` | `just db-reset` |
-| Regenerate `lib/supabase/database.types.ts` | `just db-types` |
+| Regenerate `apps/web/lib/supabase/database.types.ts` | `just db-types` |
 
 Local addresses: app http://127.0.0.1:3001, API `:54321`, Postgres `postgresql://postgres:postgres@127.0.0.1:54322/postgres`, Studio `:54323`, Mailpit `:54324`.
 

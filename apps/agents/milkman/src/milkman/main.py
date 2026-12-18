@@ -37,7 +37,7 @@ from .config import load_config
 from .debuglog import LOG_TOPIC, tool_log_message
 from .instructions import build_instructions, greeting
 from .metadata import parse_metadata
-from .models import env_defaults, fallbacks, resolve_models
+from .models import env_defaults, fallbacks, resolve_models, tts_options
 from .rpc import ConfirmGate, make_browser_call
 from .tools import CheckInMilkmanAgent, MilkmanAgent, call_tool
 from .usage import report_session_usage
@@ -104,7 +104,12 @@ async def entrypoint(ctx: JobContext) -> None:
         llm=llm.FallbackAdapter([main_llm, inference.LLM(model=backup["llm"])])
         if backup["llm"]
         else main_llm,
-        tts=inference.TTS(model=models.tts, voice=models.tts_voice, **tts_kw),
+        tts=inference.TTS(
+            model=models.tts,
+            voice=models.tts_voice,
+            extra_kwargs=tts_options(models.tts),
+            **tts_kw,
+        ),
         turn_handling={"turn_detection": "stt"},
         # The LLM may add delivery tags (emotion, pacing) that the TTS renders;
         # they are stripped from transcripts.

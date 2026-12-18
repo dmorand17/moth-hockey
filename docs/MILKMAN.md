@@ -246,8 +246,8 @@ The audio visualizer in the panel header is the Agents UI bar visualizer
 The rate limit is kept in memory, so each warm Vercel instance counts separately. Treat it as a soft guard
 and also set a spend limit in LiveKit Cloud.
 
-Default models, all on LiveKit Inference: `deepgram/nova-3` STT (speech to text), `openai/gpt-4.1-mini` LLM,
-and Fish Audio `fishaudio/s2.1-pro` TTS ($15 per 1M characters) with
+Default models, all on LiveKit Inference: `deepgram/nova-3` STT (speech to text), `google/gemma-4-31b-it` LLM,
+and Fish Audio `fishaudio/s2.1-pro` TTS ($15 per 1M characters) at 1.15× speed, with
 [expressive mode](https://docs.livekit.io/agents/models/tts/expressive/) on. A typical call uses well under
 2 minutes of agent time.
 

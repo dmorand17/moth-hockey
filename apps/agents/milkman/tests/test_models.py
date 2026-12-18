@@ -1,7 +1,7 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-from milkman.models import DEFAULT_MODELS, ID_PATTERNS, fallbacks, is_valid_id, resolve_models
+from milkman.models import DEFAULT_MODELS, ID_PATTERNS, fallbacks, is_valid_id, resolve_models, tts_options
 
 APP = Path(__file__).resolve().parents[3] / "web/lib/milkman/models.ts"
 
@@ -63,11 +63,24 @@ def test_fallbacks_are_the_env_defaults_only_where_the_choice_differs():
     assert fallbacks(chosen, base) == {
         "stt": None,
         "llm": DEFAULT_MODELS["llm"],
-        "tts": {"model": DEFAULT_MODELS["tts"], "voice": DEFAULT_MODELS["tts_voice"]},
+        "tts": {
+            "model": DEFAULT_MODELS["tts"],
+            "voice": DEFAULT_MODELS["tts_voice"],
+            "extra_kwargs": {"speed": 1.15},
+        },
     }
     # Same model, new voice: the old voice is still a useful backup.
     only_voice = resolve_models({"ttsVoice": "Edward"}, cfg)
     assert fallbacks(only_voice, base)["tts"] == {
         "model": DEFAULT_MODELS["tts"],
         "voice": DEFAULT_MODELS["tts_voice"],
+        "extra_kwargs": {"speed": 1.15},
     }
+
+
+def test_tts_speed_only_for_providers_with_a_numeric_speed():
+    assert tts_options("fishaudio/s2.1-pro") == {"speed": 1.15}
+    assert tts_options("cartesia/sonic-3") == {"speed": 1.15}
+    # Inworld, Rime, Gradium and xAI take speed in other shapes; leave them at their default.
+    assert tts_options("inworld/inworld-tts-2") == {}
+    assert tts_options("rime/coda") == {}

@@ -109,7 +109,7 @@ just logs-milkman     # tail logs; e.g. `just logs-milkman --log-type build`
 ```
 
 These recipes pass `--project moth-milkman`, so the LiveKit CLI must know the Milkman's project by that name.
-Check with `lk project list`.
+Check with `lk project list`. The `just` recipes run `lk` as the LiveKit Cloud account that owns the MOTH projects (`lk_user` in the `justfile`), even when the CLI's default account is another one. To use a different account, set `MOTH_LK_USER` to its email or user id.
 
 Set `USAGE_INGEST_URL`, `USAGE_INGEST_TOKEN` and any overrides as agent secrets with the CLI (see
 `lk agent --help`). Don't set the three `LIVEKIT_*` variables there. LiveKit Cloud injects them.

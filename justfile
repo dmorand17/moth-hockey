@@ -1,5 +1,9 @@
 # Common commands. Run `just` to list them.
 
+# The LiveKit Cloud account that owns the MOTH projects, passed to every `lk` command so the
+# deploy works even when the CLI's default account is a different one. Override with MOTH_LK_USER.
+lk_user := env("MOTH_LK_USER", "cMDaVMWy5gpyw5PwQQepjP")
+
 default:
     @just --list
 
@@ -109,17 +113,17 @@ test-scorekeeper:
 [confirm('Deploy the voice agent to production?')]
 [working-directory: 'apps/agents/scorekeeper']
 deploy-scorekeeper:
-    lk agent deploy
+    lk agent deploy --user {{lk_user}}
 
 # Show the voice agent's status on LiveKit Cloud
 [working-directory: 'apps/agents/scorekeeper']
 status-scorekeeper:
-    lk agent status
+    lk agent status --user {{lk_user}}
 
 # Tail the voice agent's logs (e.g. `just logs-scorekeeper --log-type build`)
 [working-directory: 'apps/agents/scorekeeper']
 logs-scorekeeper *args:
-    lk agent logs {{args}}
+    lk agent logs --user {{lk_user}} {{args}}
 
 # Install the Milkman agent's dependencies
 [working-directory: 'apps/agents/milkman']
@@ -140,14 +144,14 @@ test-milkman:
 [confirm('Deploy the Milkman agent to production?')]
 [working-directory: 'apps/agents/milkman']
 deploy-milkman:
-    lk agent deploy --project moth-milkman
+    lk agent deploy --user {{lk_user}} --project moth-milkman
 
 # Show the Milkman agent's status on LiveKit Cloud
 [working-directory: 'apps/agents/milkman']
 status-milkman:
-    lk agent status --project moth-milkman
+    lk agent status --user {{lk_user}} --project moth-milkman
 
 # Tail the Milkman agent's logs (e.g. `just logs-milkman --log-type build`)
 [working-directory: 'apps/agents/milkman']
 logs-milkman *args:
-    lk agent logs --project moth-milkman {{args}}
+    lk agent logs --user {{lk_user}} --project moth-milkman {{args}}

@@ -1,7 +1,7 @@
-// Wire contract between the voice agent (agent/src/tools.ts) and the
+// Wire contract between the voice agent (apps/agents/scorekeeper/src/moth_agent/tools.py) and the
 // scorekeeper tab. The agent calls these RPC methods on the scorekeeper's
 // participant; the tab runs the matching server action under the signed-in
-// scorekeeper's session. Keep this list in sync with agent/src/tools.ts:
+// scorekeeper's session. Keep this list in sync with apps/agents/scorekeeper/src/moth_agent/tools.py:
 // lib/voice/protocol.test.ts fails if they drift.
 
 export const VOICE_TOOLS = [

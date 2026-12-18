@@ -70,7 +70,7 @@ Both agents report once, when the session shuts down. They read cumulative per-m
 
 The agents' reporters (`apps/agents/scorekeeper/src/moth_agent/usage.py`, `apps/agents/milkman/src/milkman/usage.py`) are Python ports of `lib/usage/report.ts`. Change all three together.
 
-LiveKit Inference reports model ids such as `deepgram/nova-3`, `openai/gpt-4.1-mini`, `cartesia/sonic-3` and `fishaudio/s2.1-pro`. These are the seeded price keys. Sonic 3 and Fish Audio are billed per character, so their `tts_audio_seconds` rows have a $0 price (migrations `0034` and `0035`). If a plugin reports a different name, add a price row for it.
+LiveKit Inference reports model ids such as `deepgram/nova-3`, `google/gemma-4-31b-it`, `cartesia/sonic-3` and `fishaudio/s2.1-pro`. These are the seeded price keys. Sonic 3 and Fish Audio are billed per character, so their `tts_audio_seconds` rows have a $0 price (migrations `0034` and `0035`). If a plugin reports a different name, add a price row for it.
 
 ## Record usage from site code
 

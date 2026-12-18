@@ -29,7 +29,7 @@ from livekit.agents import (
 )
 from livekit.plugins import ai_coustics
 
-from .config import load_config
+from .config import load_config, tts_options
 from .dispatch import parse_dispatch_metadata
 from .instructions import GameState, build_instructions, keyterms_from
 from .rpc import make_tool_caller, register_turn_rpcs
@@ -94,9 +94,14 @@ async def entrypoint(ctx: JobContext) -> None:
     session = AgentSession(
         stt=inference.STT(model=config.stt_model, language=config.stt_language),
         llm=inference.LLM(model=config.llm_model),
-        tts=inference.TTS(model=config.tts_model, voice=config.tts_voice),
+        tts=inference.TTS(
+            model=config.tts_model, voice=config.tts_voice, extra_kwargs=tts_options(config.tts_model)
+        ),
         stt_context_options=STTContextOptions(keyterms=keyterms_from(state)),
         turn_handling={"turn_detection": "manual"},
+        # The LLM may add delivery tags (emotion, pacing) that the TTS renders;
+        # they are stripped from transcripts.
+        expressive=True,
     )
 
     # Report this session's usage to the app's cost tracker (docs/COSTS.md).

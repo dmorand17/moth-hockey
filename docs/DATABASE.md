@@ -51,6 +51,7 @@ To add a migration, follow [`DEVELOPMENT.md`](./DEVELOPMENT.md#add-a-migration),
 | `0034_tts_audio_seconds_price.sql` | $0 `ai_price_table` row for `cartesia/sonic-3` `tts_audio_seconds` (Sonic 3 bills per character), so voice sessions aren't flagged unpriced |
 | `0035_fishaudio_tts_price.sql` | `ai_price_table` rows for `fishaudio/s2.1-pro` (the Milkman's voice): `tts_characters` at $15 per 1M, `tts_audio_seconds` at $0 |
 | `0036_milkman_settings.sql` | `milkman_settings`: one row of Milkman model choices, edited on `/admin/settings` |
+| `0037_gemma_llm_price.sql` | `ai_price_table` rows for `google/gemma-4-31b-it` (both agents' LLM): $0.40 input, $0.20 cached, $1.20 output per 1M tokens |
 
 `0003`, `0013` and `0015` add enum values on their own because Postgres won't use a new enum value in the transaction that adds it.
 

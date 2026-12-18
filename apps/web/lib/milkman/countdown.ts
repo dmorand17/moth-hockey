@@ -1,5 +1,5 @@
 // The warning shown before a call ends on its own: the agent leaves after 30 s of
-// quiet or at 3 minutes (agent-milkman config: MILKMAN_IDLE_SECONDS, MILKMAN_MAX_SECONDS).
+// quiet or at 3 minutes (apps/agents/milkman config: MILKMAN_IDLE_SECONDS, MILKMAN_MAX_SECONDS).
 export const AGENT_IDLE_MS = 30_000;
 export const AGENT_MAX_MS = 180_000;
 const IDLE_WARN_MS = 8_000;

@@ -1,5 +1,5 @@
 // "What can I say?" on the live voice panel (components/VoiceControl.tsx).
-// Phrasings follow the examples in agent/src/moth_agent/instructions.py; a test
+// Phrasings follow the examples in apps/agents/scorekeeper/src/moth_agent/instructions.py; a test
 // checks every tool in VOICE_TOOLS has at least one.
 import type { VoiceToolName } from "./protocol";
 

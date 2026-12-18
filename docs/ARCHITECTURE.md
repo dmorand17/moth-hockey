@@ -11,7 +11,7 @@ How M.O.T.H Hockey is built today: the stack, where code lives, how pages read a
 | Supabase | Postgres and Auth. |
 | Vercel | Hosting, cron (`vercel.json`), and Blob storage for recap media. |
 | bun | Package manager and runtime (`bun.lock`). |
-| TypeScript | The `@/*` path alias points at the repo root (`tsconfig.json`). |
+| TypeScript | The `@/*` path alias points at `apps/web/` (`apps/web/tsconfig.json`). |
 | LiveKit Agents (Python, uv) | The two voice agents in `apps/agents/scorekeeper/` and `apps/agents/milkman/`. They deploy to LiveKit Cloud, not Vercel. |
 
 ## Where code lives

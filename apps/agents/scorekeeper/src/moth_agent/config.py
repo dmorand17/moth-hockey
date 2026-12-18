@@ -8,6 +8,7 @@ LIVEKIT_URL / LIVEKIT_API_KEY / LIVEKIT_API_SECRET are read by the SDK itself
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 from dotenv import load_dotenv
 
@@ -30,6 +31,18 @@ class Config:
     identity_prefix: str = "scorekeeper-"
 
 
+# Speaking rate for the voices that take a numeric speed multiplier on LiveKit
+# Inference (Fish Audio and Cartesia). Other providers shape speed differently,
+# so they keep their default.
+TTS_SPEED = 1.15
+_SPEED_PROVIDERS = ("fishaudio/", "cartesia/")
+
+
+def tts_options(model: str) -> dict[str, Any]:
+    """extra_kwargs for inference.TTS: the speed, where the provider takes one."""
+    return {"speed": TTS_SPEED} if model.startswith(_SPEED_PROVIDERS) else {}
+
+
 def load_config(env: Mapping[str, str] | None = None) -> Config:
     if env is None:
         load_dotenv(".env.local")
@@ -43,7 +56,7 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         agent_name=get("LIVEKIT_AGENT_NAME", "moth-scorekeeper"),
         stt_model=get("VOICE_STT_MODEL", "deepgram/nova-3"),
         stt_language=get("VOICE_STT_LANGUAGE", "en"),
-        llm_model=get("VOICE_LLM_MODEL", "openai/gpt-4.1-mini"),
+        llm_model=get("VOICE_LLM_MODEL", "google/gemma-4-31b-it"),
         tts_model=get("VOICE_TTS_MODEL", "cartesia/sonic-3"),
         tts_voice=get("VOICE_TTS_VOICE", "9626c31c-bec5-4cca-baa8-f8ba9e84c8bc"),
         noise_cancellation=get("VOICE_NOISE_CANCELLATION", "1") == "1",

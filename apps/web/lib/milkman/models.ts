@@ -18,11 +18,11 @@ export type ModelOption = {
   note?: string;
 };
 
-/** Env / code defaults. Match agent-milkman/src/milkman/config.py. */
+/** Env / code defaults. Match apps/agents/milkman/src/milkman/config.py. */
 export const DEFAULT_MODELS = {
   stt: "deepgram/nova-3",
   sttLanguage: "en",
-  llm: "openai/gpt-4.1-mini",
+  llm: "google/gemma-4-31b-it",
   tts: "fishaudio/s2.1-pro",
   ttsVoice: "536d3a5e000945adb7038665781a4aca",
 } as const;
@@ -43,11 +43,11 @@ export const STT_LANGUAGES: ModelOption[] = [
 ];
 
 export const LLM_MODELS: ModelOption[] = [
-  { id: "openai/gpt-4.1-mini", label: "GPT-4.1 mini", verified: true, note: "env default; deprecated in LiveKit Inference" },
+  { id: "openai/gpt-4.1-mini", label: "GPT-4.1 mini", verified: true, note: "deprecated in LiveKit Inference" },
   { id: "openai/gpt-4.1", label: "GPT-4.1", verified: true, note: "deprecated in LiveKit Inference" },
   { id: "openai/gpt-4o-mini", label: "GPT-4o mini", verified: true, note: "deprecated in LiveKit Inference" },
   { id: "openai/gpt-5.4-mini", label: "GPT-5.4 mini", verified: true },
-  { id: "google/gemma-4-31b-it", label: "Gemma 4 31B", verified: true },
+  { id: "google/gemma-4-31b-it", label: "Gemma 4 31B", verified: true, note: "env default" },
   { id: "google/gemini-3.8-flash", label: "Gemini 3.8 Flash", verified: true },
 ];
 
@@ -92,7 +92,7 @@ export const OPTIONS: Record<ModelSlot, ModelOption[]> = {
   ttsVoice: TTS_VOICES,
 };
 
-// Shapes only, kept in step with ID_PATTERNS in agent-milkman/src/milkman/models.py.
+// Shapes only, kept in step with ID_PATTERNS in apps/agents/milkman/src/milkman/models.py.
 const MODEL_ID = /^[a-z0-9-]+\/[A-Za-z0-9._-]{1,80}$/;
 const ID_PATTERNS: Record<ModelSlot, RegExp> = {
   stt: MODEL_ID,

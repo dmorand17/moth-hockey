@@ -1,5 +1,5 @@
 // The Milkman panel's intro bubble: the same line the Milkman speaks
-// (agent-milkman instructions.greeting), then what you can ask, with an example
+// (apps/agents/milkman instructions.greeting), then what you can ask, with an example
 // each: three bullets at most for members. Only members linked to a player can
 // mark in or out and post, and only scorekeepers and admins run check-in.
 /** `tap`: the example can be tapped to start a call with it (reads, page opens, and writes the Milkman confirms). */

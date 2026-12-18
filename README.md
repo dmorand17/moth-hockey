@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/moth-logo.png" alt="M.O.T.H Hockey logo" width="140">
+  <img src="apps/web/public/moth-logo.png" alt="M.O.T.H Hockey logo" width="140">
 </p>
 
 <h1 align="center">M.O.T.H Hockey</h1>

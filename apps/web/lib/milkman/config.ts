@@ -50,7 +50,7 @@ export function milkmanServerConfig(env: Record<string, string | undefined> = pr
 export const MILKMAN_TOKEN_TTL = "2m";
 /** The tool pass must outlive the longest session (hard cap below) with slack. */
 export const MILKMAN_TOOL_PASS_SECONDS = 10 * 60;
-/** Client-side backstops. The agent ends first (30 s idle, 3 min cap, see agent-milkman) and says
+/** Client-side backstops. The agent ends first (30 s idle, 3 min cap, see apps/agents/milkman) and says
  *  goodbye; these run a few seconds later so they only fire if the agent didn't. */
 export const MILKMAN_IDLE_MS = 35_000;
 export const MILKMAN_MAX_MS = 3 * 60_000 + 10_000;

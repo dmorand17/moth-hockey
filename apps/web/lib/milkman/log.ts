@@ -1,6 +1,6 @@
 // The session log admins see in the Milkman panel: what was said on both sides,
 // the tools the agent ran (sent by the agent on MILKMAN_LOG_TOPIC, see
-// agent-milkman/src/milkman/debuglog.py), and the requests it made to this tab.
+// apps/agents/milkman/src/milkman/debuglog.py), and the requests it made to this tab.
 import type { RpcReply } from "./rpc";
 
 export const MILKMAN_LOG_TOPIC = "milkman.log";

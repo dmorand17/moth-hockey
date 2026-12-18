@@ -20,7 +20,7 @@ the Next.js build, and runs on LiveKit Cloud or any container host.
    every tool call, to the game's admin-only voice log.
 
 The agent has no database access. Its only app secret is the optional cost-tracker token. At shutdown it
-posts the session's usage to the app (`src/moth_agent/usage.py`, see [`docs/COSTS.md`](../docs/COSTS.md)).
+posts the session's usage to the app (`src/moth_agent/usage.py`, see [`docs/COSTS.md`](../../../docs/COSTS.md)).
 
 The tab leaves the room after 3 minutes of quiet, or 2 minutes with the page hidden, because agent minutes
 bill while the agent is in the room. The next press reconnects.
@@ -58,8 +58,8 @@ The in-app "What can I say?" list is `lib/voice/help.ts`. A test checks that eve
 | `LIVEKIT_AGENT_NAME` | `moth-scorekeeper` | Must match the app's `LIVEKIT_AGENT_NAME`. To test a local copy without taking sessions from the deployed agent, use another name in both (for example `moth-scorekeeper-dev`). |
 | `VOICE_STT_MODEL` | `deepgram/nova-3` | LiveKit Inference model. Player names are sent as keyterms. |
 | `VOICE_STT_LANGUAGE` | `en` | |
-| `VOICE_LLM_MODEL` | `openai/gpt-4.1-mini` | A small model with reliable tool calls. |
-| `VOICE_TTS_MODEL` | `cartesia/sonic-3` | |
+| `VOICE_LLM_MODEL` | `google/gemma-4-31b-it` | A small model with reliable tool calls. |
+| `VOICE_TTS_MODEL` | `cartesia/sonic-3` | Expressive mode is on, and Cartesia and Fish Audio voices speak at 1.15× (`TTS_SPEED` in `config.py`). |
 | `VOICE_TTS_VOICE` | `9626c31c-bec5-4cca-baa8-f8ba9e84c8bc` | Voice id for the TTS model. |
 | `VOICE_NOISE_CANCELLATION` | `1` | ai-coustics noise cancellation on the scorekeeper's audio. `0` turns it off. |
 | `USAGE_INGEST_URL` | | Cost tracker endpoint, for example `https://<site>/api/admin/usage/ingest`. |
@@ -141,6 +141,8 @@ just deploy-scorekeeper   # deploy to production (asks first; disconnects active
 just status-scorekeeper   # show the agent's status
 just logs-scorekeeper     # tail logs; e.g. `just logs-scorekeeper --log-type build`
 ```
+
+The `just` recipes run `lk` as the LiveKit Cloud account that owns the MOTH projects (`lk_user` in the `justfile`), even when the CLI's default account is another one. To use a different account, set `MOTH_LK_USER` to its email or user id.
 
 Set `USAGE_INGEST_URL`, `USAGE_INGEST_TOKEN` and any overrides (for example `VOICE_LLM_MODEL`) as agent
 secrets with the CLI (see `lk agent --help`). Don't set the three `LIVEKIT_*` variables there. LiveKit Cloud

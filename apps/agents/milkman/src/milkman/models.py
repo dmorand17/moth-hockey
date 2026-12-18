@@ -18,7 +18,7 @@ from .config import Config
 DEFAULT_MODELS = {
     "stt": "deepgram/nova-3",
     "stt_language": "en",
-    "llm": "openai/gpt-4.1-mini",
+    "llm": "google/gemma-4-31b-it",
     "tts": "fishaudio/s2.1-pro",
     "tts_voice": "536d3a5e000945adb7038665781a4aca",
 }
@@ -32,6 +32,18 @@ ID_PATTERNS = {
     "tts": _MODEL_ID,
     "tts_voice": re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}$"),
 }
+
+
+# Speaking rate for the voices that take a numeric speed multiplier on LiveKit
+# Inference (Fish Audio and Cartesia). Other providers shape speed differently,
+# so they keep their default.
+TTS_SPEED = 1.15
+_SPEED_PROVIDERS = ("fishaudio/", "cartesia/")
+
+
+def tts_options(model: str) -> dict[str, Any]:
+    """extra_kwargs for inference.TTS: the speed, where the provider takes one."""
+    return {"speed": TTS_SPEED} if model.startswith(_SPEED_PROVIDERS) else {}
 
 
 def is_valid_id(slot: str, value: str) -> bool:
@@ -92,5 +104,7 @@ def fallbacks(chosen: SessionModels, base: SessionModels) -> dict[str, Any]:
     return {
         "stt": base.stt if chosen.stt != base.stt else None,
         "llm": base.llm if chosen.llm != base.llm else None,
-        "tts": {"model": base.tts, "voice": base.tts_voice} if tts_differs else None,
+        "tts": {"model": base.tts, "voice": base.tts_voice, "extra_kwargs": tts_options(base.tts)}
+        if tts_differs
+        else None,
     }

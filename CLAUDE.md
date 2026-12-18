@@ -23,11 +23,9 @@ This project uses **Next.js 16.2.6** and **React 19.2.4**. Both have breaking ch
 
 ## Package Manager
 
-The web app lives in `apps/web/` and uses **bun** (see `apps/web/bun.lock`); run bun commands from there. Use `bun install` / `bun add` rather than npm or yarn. Use `bunx` instead of `npx` for running local binaries (e.g. `bunx supabase`). `apps/web/package.json` declares `sharp` and `unrs-resolver` as `trustedDependencies` and lists them in `ignoreScripts` — preserve that arrangement when modifying dependencies.
+The web app lives in `apps/web/` and uses **bun** (see `apps/web/bun.lock`); run bun commands from there (`just` recipes and `bunx supabase` run from the repo root, where `supabase/` lives). Use `bun install` / `bun add` rather than npm or yarn. Use `bunx` instead of `npx` for running local binaries (e.g. `bunx supabase`). `apps/web/package.json` declares `sharp` and `unrs-resolver` as `trustedDependencies` and lists them in `ignoreScripts` — preserve that arrangement when modifying dependencies.
 
 ## Commands
-
-The `bun` commands run inside `apps/web/`; `just` recipes run from the repo root.
 
 - `bun dev` — start the dev server (Next.js, runs on http://localhost:3001)
 - `bun run build` — production build
@@ -47,6 +45,6 @@ This repo uses a `feature → staging → main` branching model:
 
 ## Architecture
 
-The repo has two kinds of app under `apps/`: `apps/web/` is the Next.js App Router project (`app/`), and `apps/agents/scorekeeper/` and `apps/agents/milkman/` are the Python voice agents. `supabase/` (migrations, seed) and `docs/` stay at the root. The web app is backed by Supabase (Postgres / Auth). Server-first: pages are React Server Components that read via `lib/queries.ts`; mutations live in colocated `actions.ts` server actions gated by `lib/auth.ts`. Tailwind v4 is configured in `app/globals.css`, not `tailwind.config.*`. TypeScript path alias `@/*` → `apps/web/`.
+Next.js app in `apps/web/`, Python voice agents in `apps/agents/*`. The web app is an App Router project (`app/`) backed by Supabase (Postgres / Auth). Server-first: pages are React Server Components that read via `lib/queries.ts`; mutations live in colocated `actions.ts` server actions gated by `lib/auth.ts`. Tailwind v4 is configured in `app/globals.css`, not `tailwind.config.*`. TypeScript path alias `@/*` → `apps/web/`.
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full directory layout, data-flow model, and Supabase client split, and [`docs/DATABASE.md`](docs/DATABASE.md) for the schema.

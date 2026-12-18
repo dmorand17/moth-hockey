@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* The site running as a home-screen app (iPhone or Android), not in a browser tab. */
+@custom-variant standalone (@media (display-mode: standalone));
+
 :root {
   --ink: #f4f6f8;
   --ink-dim: #c3c9d4;

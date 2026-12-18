@@ -27,12 +27,16 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
       </header>
 
       {sent ? (
-        <div className="panel p-5 md:p-6" role="status">
-          <p className="text-ink">Check your email — we sent a sign-in link and code.</p>
-          <p className="text-ink-dim mt-2 text-sm">
-            Click the link to confirm your account, or type the code below. Both expire in an hour.
+        <div className="panel p-5 md:p-6 flex flex-col" role="status">
+          <p className="text-ink">
+            <span className="standalone:hidden">Check your email — we sent a sign-in link and code.</span>
+            <span className="hidden standalone:inline">Check your email — we sent a sign-in code.</span>
           </p>
-          <p className="text-ink-faint mt-2 text-sm">
+          <p className="text-ink-dim mt-2 text-sm">
+            <span className="standalone:hidden">Click the link to confirm your account, or type the code below. Both expire in an hour.</span>
+            <span className="hidden standalone:inline">Type it below to confirm your account and sign in here. It expires in an hour.</span>
+          </p>
+          <p className="text-ink-faint mt-2 text-sm standalone:order-1 standalone:mt-4">
             No email after a minute? Check your spam or junk folder — and mark it
             &ldquo;not spam&rdquo; so future links land in your inbox.
           </p>

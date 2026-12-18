@@ -8,7 +8,8 @@ const ERRORS: Record<string, string> = {
 
 // "Or type the code" box under the Check-your-email panel on /login and
 // /signup. Signs in inside this browser, which is what the iPhone home-screen
-// app needs (see verifySignInCode).
+// app needs (see verifySignInCode). In the home-screen app (`standalone:`) the
+// code is the only way in, so the box drops the "or" and says not to tap the link.
 export function SignInCodeForm({
   email,
   from,
@@ -22,12 +23,15 @@ export function SignInCodeForm({
 }) {
   const message = error ? (ERRORS[error] ?? ERRORS.invalid) : null;
   return (
-    <form action={verifySignInCode} className="mt-4 border-t border-rule pt-4 space-y-3" noValidate>
+    <form action={verifySignInCode} className="mt-4 border-t border-rule pt-4 space-y-3 standalone:border-t-0 standalone:pt-0" noValidate>
       <input type="hidden" name="email" value={email} />
       <input type="hidden" name="from" value={from} />
       {t && <input type="hidden" name="t" value={t} />}
       <label className="block">
-        <span className="text-[14px] font-semibold text-ink-dim">Or type the code from the email</span>
+        <span className="text-[14px] font-semibold text-ink-dim">
+          <span className="standalone:hidden">Or type the code from the email</span>
+          <span className="hidden standalone:inline">Code from the email</span>
+        </span>
         <input
           type="text"
           name="code"
@@ -52,8 +56,8 @@ export function SignInCodeForm({
       >
         Sign in with code
       </SubmitButton>
-      <p className="text-[13px] leading-5 text-ink-faint">
-        Using M.O.T.H from your iPhone home screen? Use the code, since the link opens in Safari instead of the app.
+      <p className="hidden standalone:block text-[14px] leading-5 text-ink-dim">
+        Don&apos;t tap the link in the email. It opens your browser, not this app.
       </p>
     </form>
   );

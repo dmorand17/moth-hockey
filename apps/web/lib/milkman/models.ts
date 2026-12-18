@@ -18,7 +18,7 @@ export type ModelOption = {
   note?: string;
 };
 
-/** Env / code defaults. Match agent-milkman/src/milkman/config.py. */
+/** Env / code defaults. Match apps/agents/milkman/src/milkman/config.py. */
 export const DEFAULT_MODELS = {
   stt: "deepgram/nova-3",
   sttLanguage: "en",
@@ -92,7 +92,7 @@ export const OPTIONS: Record<ModelSlot, ModelOption[]> = {
   ttsVoice: TTS_VOICES,
 };
 
-// Shapes only, kept in step with ID_PATTERNS in agent-milkman/src/milkman/models.py.
+// Shapes only, kept in step with ID_PATTERNS in apps/agents/milkman/src/milkman/models.py.
 const MODEL_ID = /^[a-z0-9-]+\/[A-Za-z0-9._-]{1,80}$/;
 const ID_PATTERNS: Record<ModelSlot, RegExp> = {
   stt: MODEL_ID,

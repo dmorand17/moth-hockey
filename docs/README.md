@@ -1,5 +1,7 @@
 # M.O.T.H Hockey — Docs
 
+Web app paths in these docs (`app/…`, `lib/…`, `components/…`, `public/…`) are relative to `apps/web/`. Paths outside the web app (`apps/agents/…`, `supabase/…`, `scripts/…`) are from the repo root.
+
 ## Reference (current state)
 
 - [PRODUCT.md](../PRODUCT.md) — product truth: users, purpose, voice, binding constraints and principles. Read by `/impeccable` design work.

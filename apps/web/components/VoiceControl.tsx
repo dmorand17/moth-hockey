@@ -108,7 +108,7 @@ function LeaveButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-// The agent's spoken acks after a write (WRITE_ACK in agent/src/tools.ts).
+// The agent's spoken acks after a write (WRITE_ACK in apps/agents/scorekeeper/src/moth_agent/tools.py).
 const SHORT_ACK =
   /^(goal's in|penalty's in|puck's dropped|clock's (running|stopped|set)|end of the period|scratched that|marked out|sub's in)\.?$/i;
 

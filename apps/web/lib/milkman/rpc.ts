@@ -3,7 +3,7 @@
 // signed-in user (existing server actions, existing permissions). The agent
 // holds no write access. Everything the agent sends is untrusted input: it is
 // parsed and re-validated here, and again by the server actions themselves.
-// agent-milkman/src/milkman/rpc.py mirrors the method names and reply shape.
+// apps/agents/milkman/src/milkman/rpc.py mirrors the method names and reply shape.
 // Docs: https://docs.livekit.io/transport/data/rpc/
 import { BODY_MAX } from "@/lib/board";
 

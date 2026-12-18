@@ -2,7 +2,7 @@
 
 The voice agent behind the Milkman, the app's voice assistant for signed-in members. Read this to run, test or
 deploy it. What the Milkman does, how the app side works, and the app's env vars are in
-[`docs/MILKMAN.md`](../docs/MILKMAN.md).
+[`docs/MILKMAN.md`](../../../docs/MILKMAN.md).
 
 It is built with [LiveKit Agents for Python](https://docs.livekit.io/agents/) (a uv project on Python 3.13)
 and lives outside the Next.js build.
@@ -38,12 +38,12 @@ one, the env defaults below apply.
 | `MILKMAN_STT_LANGUAGE` | `en` | |
 | `MILKMAN_LLM_MODEL` | `openai/gpt-4.1-mini` | |
 | `MILKMAN_TTS_MODEL` | `fishaudio/s2.1-pro` | Fish Audio on LiveKit Inference, with expressive mode on. |
-| `MILKMAN_TTS_VOICE` | `536d3a5e000945adb7038665781a4aca` | Ethan. Other voices: [`docs/MILKMAN-VOICES.md`](../docs/MILKMAN-VOICES.md). |
+| `MILKMAN_TTS_VOICE` | `536d3a5e000945adb7038665781a4aca` | Ethan. Other voices: [`docs/MILKMAN-VOICES.md`](../../../docs/MILKMAN-VOICES.md). |
 | `MILKMAN_IDLE_SECONDS` | `30` | Leave after this long with nobody talking. |
 | `MILKMAN_MAX_SECONDS` | `180` | Hard cap per session. |
 | `MILKMAN_TOOL_TIMEOUT_MS` | `8000` | Timeout for each data-route call. |
 | `MILKMAN_PERSONA_NAME` | `the Milkman` | What the assistant calls itself in the prompt. Up to 40 characters. The spoken greeting always says "the Milkman". |
-| `USAGE_INGEST_URL`, `USAGE_INGEST_TOKEN` | | Cost tracker ([`docs/COSTS.md`](../docs/COSTS.md)). Usage is reported at session end only when both are set. Locally: `http://127.0.0.1:3001/api/admin/usage/ingest` with the app's `USAGE_INGEST_TOKEN`. |
+| `USAGE_INGEST_URL`, `USAGE_INGEST_TOKEN` | | Cost tracker ([`docs/COSTS.md`](../../../docs/COSTS.md)). Usage is reported at session end only when both are set. Locally: `http://127.0.0.1:3001/api/admin/usage/ingest` with the app's `USAGE_INGEST_TOKEN`. |
 
 ## Run the agent locally
 

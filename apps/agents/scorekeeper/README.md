@@ -20,7 +20,7 @@ the Next.js build, and runs on LiveKit Cloud or any container host.
    every tool call, to the game's admin-only voice log.
 
 The agent has no database access. Its only app secret is the optional cost-tracker token. At shutdown it
-posts the session's usage to the app (`src/moth_agent/usage.py`, see [`docs/COSTS.md`](../docs/COSTS.md)).
+posts the session's usage to the app (`src/moth_agent/usage.py`, see [`docs/COSTS.md`](../../../docs/COSTS.md)).
 
 The tab leaves the room after 3 minutes of quiet, or 2 minutes with the page hidden, because agent minutes
 bill while the agent is in the room. The next press reconnects.

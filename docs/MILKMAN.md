@@ -338,5 +338,5 @@ just test           # app unit tests, including lib/milkman/*
 just test-milkman   # agent lint, format check and unit tests
 ```
 
-The agent is a separate Python project, excluded from the root `tsconfig.json` and ESLint. See
+The agent is a separate Python project. See
 [`apps/agents/milkman/README.md`](../apps/agents/milkman/README.md) for its setup and LLM turn tests.

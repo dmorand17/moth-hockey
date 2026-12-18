@@ -1,6 +1,6 @@
 // What the panel shows after a Milkman session: why it ended, and a recap of
 // what it changed. Agent reasons come from the agent's END_ATTRIBUTE
-// (agent-milkman/src/milkman/main.py); the rest are the tab's own.
+// (apps/agents/milkman/src/milkman/main.py); the rest are the tab's own.
 import { MILKMAN_RPC, type RpcReply } from "./rpc";
 
 /** Participant attribute the agent sets to its end reason just before it leaves. */

@@ -62,9 +62,12 @@ lib/
   media.ts              recap media rules: paths, types and limits, URL checks, reorder
   storage.ts            the only server code that talks to Vercel Blob
   players-export.ts     admin player filters and formula-safe CSV columns
+  install.ts            platform and browser detection for the Get the app guide
   format.ts, timezone.ts, paginate.ts, …  small pure helpers
   *.test.ts             `bun test` specs for the pure modules
 proxy.ts                Next 16 middleware: refreshes the auth cookie on each request
+public/                 icons, banners, manifest.webmanifest, sw.js (service worker) and
+                        offline.html
 vercel.json             Vercel cron (daily /api/cron/write-ups)
 agent/                  voice scorekeeper agent (Python/uv project with its own Dockerfile)
 agent-milkman/          Milkman voice agent (Python/uv project with its own Dockerfile)
@@ -81,6 +84,15 @@ docs/                   this folder
 - **Interactive UI** lives in client components (`"use client"`), such as `components/LiveScoring.tsx`, `components/RosterCheckIn.tsx`, `components/StatsExplorer.tsx` and `app/admin/seasons/color-swatches.tsx`.
 - **Season recap AI report.** An admin action builds a facts JSON from the page's own data (`lib/recap-summary/facts.ts`), calls OpenRouter, and saves a draft to `season_recap_drafts`. Publishing copies it to `season_recaps`, which the public can read. The rest of the recap page is computed on every request.
 - **Recap media.** The browser uploads straight to Vercel Blob with `upload()` from `@vercel/blob/client`. It gets a token from `/api/media/upload`, which only admins can get, and only for `seasons/{slug}/` (`dev/seasons/{slug}/` outside production). The browser then calls `recordSeasonMedia`, which checks the URL and the blob's real type and size before it inserts the `season_media` row.
+
+## Home-screen app (PWA)
+
+The site installs to a phone's home screen and opens full screen. `public/manifest.webmanifest` describes the app, and `app/layout.tsx` adds the iOS `appleWebApp` tags.
+
+- **Service worker.** `components/PwaSetup.tsx` registers `public/sw.js` in production builds only. It caches nothing the app shows, so scores are never stale: its fetch handler only catches page loads that fail with no connection and serves `public/offline.html`. It exists because Chrome on Android shows its install prompt only to sites with a service worker. `next.config.ts` serves `sw.js` with `no-store`, and `proxy.ts` skips it.
+- **Install prompt.** `PwaSetup.tsx` also catches Chrome's `beforeinstallprompt` on the first page load and keeps it, so the Install button on `/about/app` (`components/InstallGuide.tsx`) can show the prompt later. iOS has no prompt, so the guide shows the Share → Add to Home Screen steps instead.
+- **Entry points.** About → Get the app, the phone More sheet (hidden inside the installed app) and the short link `/install`. The scoring screen also has its own iOS tip (`components/InstallHint.tsx`).
+- **iOS sign-in.** An installed app on iOS keeps its own cookies, separate from Safari, and email sign-in links open in Safari. Players can browse the app without signing in; signing in inside it needs a sign-in method that doesn't leave the app.
 
 ## Supabase clients
 
@@ -129,9 +141,9 @@ RLS enforces the same rules in the database through helper functions: `is_admin(
 
 ### Public pages
 
-Anyone can read these: `/`, `/teams/[slug]`, `/players/[id]`, `/schedule`, `/games/[id]`, `/standings`, `/stats`, `/stats/all-time`, `/seasons/[slug]/recap` (plus its `opengraph-image` share card), `/about` and `/about/[section]`.
+Anyone can read these: `/`, `/teams/[slug]`, `/players/[id]`, `/schedule`, `/games/[id]`, `/standings`, `/stats`, `/stats/all-time`, `/seasons/[slug]/recap` (plus its `opengraph-image` share card), `/about`, `/about/[section]` and `/about/app` (the Get the app install guide).
 
-Redirects: `/teams` goes to `/standings` (`next.config.ts`). `/recap` goes to the latest season recap.
+Redirects: `/teams` goes to `/standings` and `/install` goes to `/about/app` (`next.config.ts`). `/recap` goes to the latest season recap.
 
 **Season selection.** Home, `/teams/[slug]`, `/standings`, `/schedule` and `/stats` show the season chosen by `selectedSeasonId()` in `lib/queries.ts`. It uses `?season=<id>` first, then the `season` cookie set by the header picker (`components/HeaderSeasonPicker.tsx` → `app/season-actions.ts`), then the current season.
 

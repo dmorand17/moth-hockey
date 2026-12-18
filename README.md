@@ -34,6 +34,7 @@ It's built for phones first: most people use it at the rink, on the bench or bet
 - **Season recap:** champion, AI season report, awards, final standings, leaders, playoffs and a photo and video gallery.
 - **Past seasons:** the season picker in the header switches every page to an earlier season.
 - **Rules, FAQ and About:** markdown pages that admins edit.
+- **Get the app:** add the site to your iPhone or Android home screen so it opens full screen. On Android there's an Install button; on iPhone the page walks you through Share → Add to Home Screen. Share the short link `/install`.
 
 **Players (signed in)**
 

@@ -11,6 +11,7 @@ const sections = [
   { href: "/about/league", title: "About the league", description: "History, format, and how to get in touch." },
   { href: "/about/rules", title: "Rules", description: "Penalty shots, OT, shootout — what's different about M.O.T.H." },
   { href: "/about/faq", title: "FAQ", description: "Common questions from players, subs, and spectators." },
+  { href: "/about/app", title: "Get the app", description: "Add M.O.T.H to your iPhone or Android home screen." },
 ];
 
 export default function AboutPage() {

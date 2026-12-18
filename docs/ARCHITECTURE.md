@@ -100,7 +100,7 @@ The site installs to a phone's home screen and opens full screen. `public/manife
 - **Service worker.** `components/PwaSetup.tsx` registers `public/sw.js` in production builds only. It caches nothing the app shows, so scores are never stale: its fetch handler only catches page loads that fail with no connection and serves `public/offline.html`. It exists because Chrome on Android shows its install prompt only to sites with a service worker. `next.config.ts` serves `sw.js` with `no-store`, and `proxy.ts` skips it.
 - **Install prompt.** `PwaSetup.tsx` also catches Chrome's `beforeinstallprompt` on the first page load and keeps it, so the Install button on `/about/app` (`components/InstallGuide.tsx`) can show the prompt later. iOS has no prompt, so the guide shows the Share → Add to Home Screen steps instead.
 - **Entry points.** About → Get the app, the phone More sheet (hidden inside the installed app) and the short link `/install`. The scoring screen also has its own iOS tip (`components/InstallHint.tsx`).
-- **iOS sign-in.** An installed app on iOS keeps its own cookies, separate from Safari, and email sign-in links open in Safari. So inside the app, players sign in with the code from the email instead (see [Sign-in](#sign-in)).
+- **iOS sign-in.** An installed app on iOS (added from Safari or Chrome) keeps its own cookies, separate from the browser, and email sign-in links open in the browser. So inside the app, players sign in with the code from the email instead (see [Sign-in](#sign-in)).
 
 ## Supabase clients
 

@@ -33,7 +33,7 @@ Related docs:
 3. Create your env file and fill in the "App" section. `just db-status` prints the local URL, publishable key and secret key.
 
    ```bash
-   cp .env.example .env.local
+   cp apps/web/.env.example apps/web/.env.local
    ```
 
 4. Start the dev server at http://127.0.0.1:3001.
@@ -46,12 +46,12 @@ To sign in, follow [`LOCAL-TESTING.md`](./LOCAL-TESTING.md).
 
 ## Everyday commands
 
-Run `just` to list every recipe.
+Run `just` to list every recipe. Run them from the repo root: the web recipes run their `bun` commands inside `apps/web/`.
 
 | Task | Command | Runs |
 | --- | --- | --- |
 | Dev server on :3001 | `just dev` | `bun dev` |
-| Dev server reachable from your phone on Wi-Fi | `just dev-lan` | `scripts/dev-lan.sh` |
+| Dev server reachable from your phone on Wi-Fi | `just dev-lan` | `apps/web/scripts/dev-lan.sh` |
 | Lint and unit tests | `just check` | `bun run lint` + `bun run test` |
 | Unit tests only | `just test` | `bun test lib` |
 | Production build | `just build` | `bun run build` |
@@ -60,13 +60,13 @@ Run `just` to list every recipe.
 | Print local URLs, ports and keys | `just db-status` | `bunx supabase status` |
 | Reapply migrations and reseed | `just db-reset` | `bunx supabase db reset` |
 | Regenerate DB types | `just db-types` | see [Regenerate the DB types](#regenerate-the-db-types) |
-| Reseed the current season with sample data | `just seed-sample 4` | `scripts/local/seed-sample.sh` |
+| Reseed the current season with sample data | `just seed-sample 4` | `apps/web/scripts/local/seed-sample.sh` |
 | Push migrations to staging or prod | `just db-push staging` | `scripts/supabase-push.sh` |
 | Add a Vercel env var | `just vercel-env NAME staging` | see [Add a Vercel env var](#add-a-vercel-env-var) |
 
 Unit tests cover only the pure, database-free modules in `lib/`. Check UI and database behavior in the browser against the local stack.
 
-The voice agents have their own recipes (`dev-scorekeeper`, `test-milkman`, and so on). See [`MILKMAN.md`](./MILKMAN.md) and `agent/README.md`.
+The voice agents have their own recipes (`dev-scorekeeper`, `test-milkman`, and so on). See [`MILKMAN.md`](./MILKMAN.md) and `apps/agents/scorekeeper/README.md`.
 
 `package.json` lists `sharp` and `unrs-resolver` under both `trustedDependencies` and `ignoreScripts`. Keep that arrangement when you change dependencies.
 
@@ -132,13 +132,13 @@ bunx supabase db diff -f my_change
 
 ## Regenerate the DB types
 
-`lib/supabase/database.types.ts` is generated from the local schema. Regenerate it after every schema change:
+`apps/web/lib/supabase/database.types.ts` is generated from the local schema. Regenerate it after every schema change:
 
 ```bash
 just db-types
 ```
 
-The raw command is `bunx supabase gen types typescript --local > lib/supabase/database.types.ts`. Don't add `2>&1`: a stderr line ("Connecting to db…") would land in the file and break the types.
+The raw command is `bunx supabase gen types typescript --local > apps/web/lib/supabase/database.types.ts` (from the repo root). Don't add `2>&1`: a stderr line ("Connecting to db…") would land in the file and break the types.
 
 ## Add a Vercel env var
 

@@ -34,7 +34,7 @@ Docker must be running before you start the stack.
 3. Create your env file, then fill in the keys from `just db-status` (see [Environment variables](#environment-variables)):
 
    ```bash
-   cp .env.example .env.local
+   cp apps/web/.env.example apps/web/.env.local
    just db-status
    ```
 
@@ -173,7 +173,7 @@ It prints the URL to open on the phone, such as `http://192.168.68.57:3001`. It 
 - The app listens on all network interfaces (`0.0.0.0`).
 - It points `NEXT_PUBLIC_SUPABASE_URL` at your computer's Wi-Fi IP. On the phone, `127.0.0.1` means the phone itself.
 
-It finds the IP on its own. If it picks the wrong one, pass it: `scripts/dev-lan.sh --ip 192.168.68.57`. It doesn't change `.env.local`.
+It finds the IP on its own. If it picks the wrong one, pass it: `apps/web/scripts/dev-lan.sh --ip 192.168.68.57`. It doesn't change `.env.local`.
 
 Limits:
 
@@ -183,16 +183,16 @@ Limits:
 
 ## Run the voice agents (optional)
 
-The voice scorekeeper (`agent/`) and the Milkman (`agent-milkman/`) are Python projects. They run on your machine and connect to LiveKit Cloud. You need [uv](https://docs.astral.sh/uv/) and a LiveKit project.
+The voice scorekeeper (`apps/agents/scorekeeper/`) and the Milkman (`apps/agents/milkman/`) are Python projects. They run on your machine and connect to LiveKit Cloud. You need [uv](https://docs.astral.sh/uv/) and a LiveKit project.
 
 1. Give each agent its own env file, then fill in `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`:
 
    ```bash
-   cp agent/.env.example agent/.env.local
-   cp agent-milkman/.env.example agent-milkman/.env.local
+   cp apps/agents/scorekeeper/.env.example apps/agents/scorekeeper/.env.local
+   cp apps/agents/milkman/.env.example apps/agents/milkman/.env.local
    ```
 
-2. Turn the features on in the app's `.env.local`:
+2. Turn the features on in the app's `apps/web/.env.local`:
 
    ```bash
    NEXT_PUBLIC_VOICE_SCOREKEEPER=1
@@ -200,13 +200,13 @@ The voice scorekeeper (`agent/`) and the Milkman (`agent-milkman/`) are Python p
    LIVEKIT_URL=...
    LIVEKIT_API_KEY=...
    LIVEKIT_API_SECRET=...
-   LIVEKIT_AGENT_NAME=moth-scorekeeper-dev   # must match agent/.env.local
-   MILKMAN_AGENT_NAME=milkman                # must match agent-milkman/.env.local
+   LIVEKIT_AGENT_NAME=moth-scorekeeper-dev   # must match apps/agents/scorekeeper/.env.local
+   MILKMAN_AGENT_NAME=milkman                # must match apps/agents/milkman/.env.local
    ```
 
    Give the scorekeeper a `-dev` name in both files. Otherwise a deployed agent with the default name (`moth-scorekeeper`) can take your local sessions.
 
-   If the Milkman has its own LiveKit project, also set `MILKMAN_LIVEKIT_URL`, `MILKMAN_LIVEKIT_API_KEY` and `MILKMAN_LIVEKIT_API_SECRET` to the values in `agent-milkman/.env.local`. If not, the Milkman uses the `LIVEKIT_*` project.
+   If the Milkman has its own LiveKit project, also set `MILKMAN_LIVEKIT_URL`, `MILKMAN_LIVEKIT_API_KEY` and `MILKMAN_LIVEKIT_API_SECRET` to the values in `apps/agents/milkman/.env.local`. If not, the Milkman uses the `LIVEKIT_*` project.
 
    Each agent must use the same LiveKit project the app uses for it, or it never joins the call.
 
@@ -236,7 +236,7 @@ Tool calls and errors show in the agent terminals. Both agents have tests that d
 
 ## Environment variables
 
-Copy `.env.example` to `.env.local`. Take the local values from `just db-status`.
+Copy `apps/web/.env.example` to `apps/web/.env.local`. Take the local values from `just db-status`.
 
 | Variable | Local value |
 | --- | --- |

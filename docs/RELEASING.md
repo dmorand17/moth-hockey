@@ -21,6 +21,7 @@ Rules:
 - Feature and fix PRs target `staging`. Merging deploys staging.
 - `main` only changes through the "Staging to Prod" PR. Don't commit to `main` directly.
 - Vercel deploys code, but it doesn't run database migrations. You push those yourself.
+- The Vercel project builds from `apps/web` (Settings → Build and Deployment → Root Directory).
 
 ## Ship a feature or fix
 

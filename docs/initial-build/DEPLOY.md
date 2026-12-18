@@ -72,8 +72,8 @@ no CLI needed.
 
 1. Go to https://vercel.com/new
 2. Import the GitHub repo `dmorand17/moth-hockey`
-3. Framework: **Next.js** (auto-detected)
-4. Build command: leave default (`bun run build` via `package.json`)
+3. Root Directory: **`apps/web`**. Framework: **Next.js** (auto-detected)
+4. Build command: leave default (`bun run build` via `apps/web/package.json`)
 5. **Environment Variables** — paste the two values from Supabase step 1.6:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`

@@ -19,11 +19,11 @@ Every change (feature, fix, migration, script, workflow) ends with a doc review 
 
 ## Critical: Next.js 16 + React 19
 
-This project uses **Next.js 16.2.6** and **React 19.2.4**. Both have breaking changes vs. older versions you may have been trained on. Before writing any Next.js code, consult the local docs in `node_modules/next/dist/docs/` rather than relying on memory — APIs, conventions, and file structure differ. Honor any deprecation notices you encounter there.
+This project uses **Next.js 16.2.6** and **React 19.2.4**. Both have breaking changes vs. older versions you may have been trained on. Before writing any Next.js code, consult the local docs in `apps/web/node_modules/next/dist/docs/` rather than relying on memory — APIs, conventions, and file structure differ. Honor any deprecation notices you encounter there.
 
 ## Package Manager
 
-Uses **bun** (see `bun.lock`). Use `bun install` / `bun add` rather than npm or yarn. Use `bunx` instead of `npx` for running local binaries (e.g. `bunx supabase`). The `package.json` declares `sharp` and `unrs-resolver` as `trustedDependencies` and lists them in `ignoreScripts` — preserve that arrangement when modifying dependencies.
+The web app lives in `apps/web/` and uses **bun** (see `apps/web/bun.lock`); run bun commands from there (`just` recipes and `bunx supabase` run from the repo root, where `supabase/` lives). Use `bun install` / `bun add` rather than npm or yarn. Use `bunx` instead of `npx` for running local binaries (e.g. `bunx supabase`). `apps/web/package.json` declares `sharp` and `unrs-resolver` as `trustedDependencies` and lists them in `ignoreScripts` — preserve that arrangement when modifying dependencies.
 
 ## Commands
 
@@ -32,7 +32,7 @@ Uses **bun** (see `bun.lock`). Use `bun install` / `bun add` rather than npm or 
 - `bun start` — run the production build
 - `bun run lint` — ESLint (flat config in `eslint.config.mjs`, extends `eslint-config-next/core-web-vitals` and `eslint-config-next/typescript`)
 - `bun run test` — `bun test` over `lib/` (the pure, DB-free modules). UI and DB behavior are verified in the browser against the local stack.
-- `just` — lists the `justfile` recipes, which wrap the above plus local Supabase commands (`db-start`, `db-reset`, `db-types`, `seed-sample`, `db-push`, …), Vercel env vars (`vercel-env`), the voice scorekeeper agent in `agent/` (`dev-scorekeeper`, `test-scorekeeper`, `deploy-scorekeeper`, `logs-scorekeeper`, …) and the Milkman agent in `agent-milkman/` (`dev-milkman`, `test-milkman`, `deploy-milkman`, `logs-milkman`, …).
+- `just` — lists the `justfile` recipes, which wrap the above plus local Supabase commands (`db-start`, `db-reset`, `db-types`, `seed-sample`, `db-push`, …), Vercel env vars (`vercel-env`), the voice scorekeeper agent in `apps/agents/scorekeeper/` (`dev-scorekeeper`, `test-scorekeeper`, `deploy-scorekeeper`, `logs-scorekeeper`, …) and the Milkman agent in `apps/agents/milkman/` (`dev-milkman`, `test-milkman`, `deploy-milkman`, `logs-milkman`, …).
 
 ## Git Workflow
 
@@ -45,6 +45,6 @@ This repo uses a `feature → staging → main` branching model:
 
 ## Architecture
 
-App Router project (`app/`) backed by Supabase (Postgres / Auth). Server-first: pages are React Server Components that read via `lib/queries.ts`; mutations live in colocated `actions.ts` server actions gated by `lib/auth.ts`. Tailwind v4 is configured in `app/globals.css`, not `tailwind.config.*`. TypeScript path alias `@/*` → repo root.
+Next.js app in `apps/web/`, Python voice agents in `apps/agents/*`. The web app is an App Router project (`app/`) backed by Supabase (Postgres / Auth). Server-first: pages are React Server Components that read via `lib/queries.ts`; mutations live in colocated `actions.ts` server actions gated by `lib/auth.ts`. Tailwind v4 is configured in `app/globals.css`, not `tailwind.config.*`. TypeScript path alias `@/*` → `apps/web/`.
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full directory layout, data-flow model, and Supabase client split, and [`docs/DATABASE.md`](docs/DATABASE.md) for the schema.

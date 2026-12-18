@@ -33,7 +33,7 @@ The agents and the site report how much they used. The page prices that usage fr
    just deploy-milkman
    ```
 
-An agent only reports when both secrets are set. To test locally, put both in `agent/.env.local` or `agent-milkman/.env.local`, with the URL `http://127.0.0.1:3001/api/admin/usage/ingest` and the token from the app's `.env.local`.
+An agent only reports when both secrets are set. To test locally, put both in `apps/agents/scorekeeper/.env.local` or `apps/agents/milkman/.env.local`, with the URL `http://127.0.0.1:3001/api/admin/usage/ingest` and the token from the app's `apps/web/.env.local`.
 
 ## Env vars
 
@@ -61,16 +61,16 @@ How a cost is worked out:
 
 | Source | Where | Session id |
 | --- | --- | --- |
-| `scorekeeper_agent` | `agent/src/moth_agent/main.py` | `<room name>:<job id>`, plus the game and user ids from the dispatch metadata |
-| `milkman` | `agent-milkman/src/milkman/main.py` | `<room name>:<job id>`, plus the signed-in user's id (no game) |
+| `scorekeeper_agent` | `apps/agents/scorekeeper/src/moth_agent/main.py` | `<room name>:<job id>`, plus the game and user ids from the dispatch metadata |
+| `milkman` | `apps/agents/milkman/src/milkman/main.py` | `<room name>:<job id>`, plus the signed-in user's id (no game) |
 | `write_ups` | `lib/write-ups/generate.ts` | Records the exact OpenRouter cost |
 | `other` | Anything else on the site | Your choice |
 
 Both agents report once, when the session shuts down. They read cumulative per-model usage from LiveKit Agents (`session.usage.model_usage` in Python). See the [LiveKit session usage docs](https://docs.livekit.io/testing/observability/data/#session-usage). A report never raises an error. For long sessions that might crash, you can also report from a `SessionUsageUpdated` handler: resending the same `session_id` replaces the earlier rows.
 
-The agents' reporters (`agent/src/moth_agent/usage.py`, `agent-milkman/src/milkman/usage.py`) are Python ports of `lib/usage/report.ts`. Change all three together.
+The agents' reporters (`apps/agents/scorekeeper/src/moth_agent/usage.py`, `apps/agents/milkman/src/milkman/usage.py`) are Python ports of `lib/usage/report.ts`. Change all three together.
 
-LiveKit Inference reports model ids such as `deepgram/nova-3`, `openai/gpt-4.1-mini`, `cartesia/sonic-3` and `fishaudio/s2.1-pro`. These are the seeded price keys. Sonic 3 and Fish Audio are billed per character, so their `tts_audio_seconds` rows have a $0 price (migrations `0034` and `0035`). If a plugin reports a different name, add a price row for it.
+LiveKit Inference reports model ids such as `deepgram/nova-3`, `google/gemma-4-31b-it`, `cartesia/sonic-3` and `fishaudio/s2.1-pro`. These are the seeded price keys. Sonic 3 and Fish Audio are billed per character, so their `tts_audio_seconds` rows have a $0 price (migrations `0034` and `0035`). If a plugin reports a different name, add a price row for it.
 
 ## Record usage from site code
 

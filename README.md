@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/moth-logo.png" alt="M.O.T.H Hockey logo" width="140">
+  <img src="apps/web/public/moth-logo.png" alt="M.O.T.H Hockey logo" width="140">
 </p>
 
 <h1 align="center">M.O.T.H Hockey</h1>
@@ -99,7 +99,7 @@ Want a season full of games? Run `just seed-sample 5`. More in [docs/LOCAL-TESTI
 
 ## 🧰 Commands
 
-Run `just` to list everything. The common ones:
+Run `just` from the repo root to list everything. The common ones:
 
 | Command | Does |
 | --- | --- |
@@ -125,10 +125,10 @@ Never merge a feature branch straight into `main`. Details, including database m
 
 | Part | Uses |
 | --- | --- |
-| Web app | Next.js 16 (App Router) and React 19, TypeScript, Tailwind v4 |
+| Web app | Next.js 16 (App Router) and React 19, TypeScript, Tailwind v4, in `apps/web/` |
 | Data and sign-in | Supabase (Postgres and Auth) |
 | AI write-ups | OpenRouter |
-| Voice | LiveKit Agents (Python): the scorekeeper in `agent/`, the Milkman in `agent-milkman/` |
+| Voice | LiveKit Agents (Python): the scorekeeper in `apps/agents/scorekeeper/`, the Milkman in `apps/agents/milkman/` |
 | Photos and video | Vercel Blob |
 | Hosting | Vercel and Supabase cloud |
 | Tooling | bun, just |

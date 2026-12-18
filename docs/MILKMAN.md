@@ -103,7 +103,7 @@ signed-in browser ──POST /api/milkman/token──▶ Next.js (Supabase sessi
       │                                             `milkman-<uuid>`, dispatches agent `milkman`
       │                                             with metadata { userId, playerId, playerName,
       │                                             canScore, toolPass, toolsUrl, models }
-      └──── LiveKit room (mic ⇄ agent audio) ────▶ agent-milkman/ (Python, LiveKit Agents)
+      └──── LiveKit room (mic ⇄ agent audio) ────▶ apps/agents/milkman/ (Python, LiveKit Agents)
                                                      STT → LLM → TTS (LiveKit Inference)
                                                      tools ──POST /api/milkman/tools/<name>──▶ Next.js
                                                        Authorization: Bearer <toolPass>
@@ -149,7 +149,7 @@ The agent asks your open tab to act over LiveKit RPC (remote procedure calls).
 - `lib/milkman/rpc.ts`: the contract.
 - `lib/milkman/rpc-handlers.ts`: the tab side.
 - `components/MilkmanButton.tsx`: registers the methods.
-- `agent-milkman/src/milkman/rpc.py` and `tools.py`: the agent side.
+- `apps/agents/milkman/src/milkman/rpc.py` and `tools.py`: the agent side.
 
 The tab accepts calls only from the agent, and the room holds at most two people: you and the agent.
 
@@ -201,7 +201,7 @@ The greeting is one fixed line sent straight to TTS (text to speech), with no LL
 Milkman here. What can I do for you?" It drops the name when the account isn't linked to a player.
 
 The prompt calls the assistant by `MILKMAN_PERSONA_NAME` (default `the Milkman`, from
-`DEFAULT_PERSONA_NAME` in `agent-milkman/src/milkman/config.py`). The greeting always says "the Milkman".
+`DEFAULT_PERSONA_NAME` in `apps/agents/milkman/src/milkman/config.py`). The greeting always says "the Milkman".
 
 Before a call, the panel lists what you can ask (`lib/milkman/intro.ts`). Mark in/out and posting show only
 for linked players. Check-in shows only for scorekeepers and admins. Only reads, page opens and confirmed
@@ -211,7 +211,7 @@ has greeted. A blocked or missing microphone shows how to fix it (`lib/milkman/m
 ### End-of-call note
 
 Just before it leaves, the agent sets its participant attribute `milkman.end` to the reason
-(`END_ATTRIBUTE` in `agent-milkman/src/milkman/main.py` and `lib/milkman/ended.ts`; a test keeps them in
+(`END_ATTRIBUTE` in `apps/agents/milkman/src/milkman/main.py` and `lib/milkman/ended.ts`; a test keeps them in
 step). The panel turns that into "Ended after 30 seconds of quiet", "Ended at the 3-minute limit", "You said
 bye", "You ended the call" or "Lost the connection". The note clears when you close the panel.
 
@@ -223,7 +223,7 @@ blue for a tab request, red for a failure. Tap the line to see each step's argum
 
 How it's built: the tab already sees transcripts and its own requests. Lookups run in the agent, so after
 each batch of tool calls the agent sends a summary on the `milkman.log` text stream
-(`agent-milkman/src/milkman/debuglog.py`, outputs cut to 400 characters). The tab builds the log in
+(`apps/agents/milkman/src/milkman/debuglog.py`, outputs cut to 400 characters). The tab builds the log in
 `lib/milkman/log.ts` (`chatItems`, `stepResult`). Nothing is stored. Closing the tab loses it.
 
 The audio visualizer in the panel header is the Agents UI bar visualizer
@@ -246,8 +246,8 @@ The audio visualizer in the panel header is the Agents UI bar visualizer
 The rate limit is kept in memory, so each warm Vercel instance counts separately. Treat it as a soft guard
 and also set a spend limit in LiveKit Cloud.
 
-Default models, all on LiveKit Inference: `deepgram/nova-3` STT (speech to text), `openai/gpt-4.1-mini` LLM,
-and Fish Audio `fishaudio/s2.1-pro` TTS ($15 per 1M characters) with
+Default models, all on LiveKit Inference: `deepgram/nova-3` STT (speech to text), `google/gemma-4-31b-it` LLM,
+and Fish Audio `fishaudio/s2.1-pro` TTS ($15 per 1M characters) at 1.15× speed, with
 [expressive mode](https://docs.livekit.io/agents/models/tts/expressive/) on. A typical call uses well under
 2 minutes of agent time.
 
@@ -264,7 +264,7 @@ in the admin nav). A change takes effect on the next call, with no agent redeplo
   the row and puts the models in the dispatch metadata.
 - **Only well-formed ids are accepted:** `provider/model` for models, a language code such as `en` or `en-US`,
   and a bare voice id (no `model:` prefix). Anything else falls back to the env default. The app and the
-  agent (`agent-milkman/src/milkman/models.py`) share these patterns, and a test keeps them in step.
+  agent (`apps/agents/milkman/src/milkman/models.py`) share these patterns, and a test keeps them in step.
 - Set language in its own field (default `en`), not as a `:en` suffix on the model id.
 - **Test language model** sends one tiny chat request. **Test voice** speaks "Hey, the Milkman here…" with the
   typed model and voice, with LiveKit's silent fallback off so a wrong voice fails instead of quietly using
@@ -290,7 +290,7 @@ in the admin nav). A change takes effect on the next call, with no agent redeplo
 
 ### Agent
 
-See the table in [`agent-milkman/README.md`](../agent-milkman/README.md#configuration). It lists
+See the table in [`apps/agents/milkman/README.md`](../apps/agents/milkman/README.md#configuration). It lists
 `MILKMAN_AGENT_NAME`, the model and voice defaults, `MILKMAN_IDLE_SECONDS`, `MILKMAN_MAX_SECONDS`,
 `MILKMAN_TOOL_TIMEOUT_MS`, `MILKMAN_PERSONA_NAME`, and `USAGE_INGEST_URL` / `USAGE_INGEST_TOKEN` for the cost
 tracker ([`COSTS.md`](./COSTS.md)).
@@ -303,7 +303,7 @@ tracker ([`COSTS.md`](./COSTS.md)).
 3. **Create the agent** (first time only), from your machine:
 
    ```bash
-   cd agent-milkman
+   cd apps/agents/milkman
    lk cloud auth
    lk agent create      # registers the agent, writes livekit.toml, builds and deploys production
    ```
@@ -312,7 +312,7 @@ tracker ([`COSTS.md`](./COSTS.md)).
 4. **Try it:** sign in, tap **Milkman**, tap **Start a conversation**, and ask something.
 
 Later deploys, status and logs use the `just` recipes in
-[`agent-milkman/README.md`](../agent-milkman/README.md#deploy).
+[`apps/agents/milkman/README.md`](../apps/agents/milkman/README.md#deploy).
 
 **Gotcha:** the agent's tool calls can't reach Preview deployments behind Vercel Deployment Protection.
 Point `MILKMAN_TOOLS_URL` at an unprotected deployment, or test on staging or production.
@@ -322,7 +322,7 @@ Point `MILKMAN_TOOLS_URL` at an unprotected deployment, or test on staging or pr
 A separate `staging` deployment of the agent needs the LiveKit
 [Ship plan or higher](https://livekit.com/pricing). To use it:
 
-1. Deploy it: `lk agent deploy --project moth-milkman --deployment staging` from `agent-milkman/`.
+1. Deploy it: `lk agent deploy --project moth-milkman --deployment staging` from `apps/agents/milkman/`.
 2. Set `LIVEKIT_AGENT_DEPLOYMENT_TARGET=staging` on the Vercel staging / Preview environment. Leave it unset
    on Production.
 
@@ -333,10 +333,10 @@ with `lk agent promote --project moth-milkman --deployment staging`, or deploy p
 
 ```bash
 just dev            # the app; set NEXT_PUBLIC_MILKMAN=1 in .env.local to show the pill
-just dev-milkman    # the agent, waiting for dispatches (needs agent-milkman/.env.local)
+just dev-milkman    # the agent, waiting for dispatches (needs apps/agents/milkman/.env.local)
 just test           # app unit tests, including lib/milkman/*
 just test-milkman   # agent lint, format check and unit tests
 ```
 
-The agent is a separate Python project, excluded from the root `tsconfig.json` and ESLint. See
-[`agent-milkman/README.md`](../agent-milkman/README.md) for its setup and LLM turn tests.
+The agent is a separate Python project. See
+[`apps/agents/milkman/README.md`](../apps/agents/milkman/README.md) for its setup and LLM turn tests.

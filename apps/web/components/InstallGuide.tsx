@@ -81,13 +81,14 @@ function IosCard({ mine, browser }: { mine: boolean; browser: IosBrowser | null 
           <>
             If there&apos;s an <Key>Open as Web App</Key> switch, leave it on. Tap <Key>Add</Key>.
           </>,
+          <>
+            Open M.O.T.H from your home screen and sign in there with the code from the sign-in email.
+            The app doesn&apos;t share Safari&apos;s sign-in, and the email&apos;s link opens Safari.
+          </>,
         ]}
       />
       <p className="text-[15px] leading-6 text-ink-faint">
         In Chrome on iPhone, tap the <Key>Share</Key> button in the address bar, then <Key>Add to Home Screen</Key>.
-      </p>
-      <p className="text-[15px] leading-6 text-ink-faint">
-        To sign in inside the app, type the code from the sign-in email. The link opens Safari, not the app.
       </p>
     </PlatformCard>
   );

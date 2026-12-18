@@ -48,22 +48,28 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
       </header>
 
       {sent ? (
-        <div className="panel p-5 md:p-6" role="status">
+        <div className="panel p-5 md:p-6 flex flex-col" role="status">
           <p className="text-ink">Check your email.</p>
           <p className="text-ink-dim mt-2 text-sm break-words">
             {params.email ? (
               <>
-                If <span className="font-semibold text-ink">{params.email}</span> has an account, a sign-in link and code are on the way.
+                If <span className="font-semibold text-ink">{params.email}</span> has an account,{" "}
+                <span className="standalone:hidden">a sign-in link and code are on the way.</span>
+                <span className="hidden standalone:inline">a sign-in code is on the way. Type it below to sign in here.</span>
               </>
             ) : (
-              "If an account exists for that address, a sign-in link and code are on the way."
+              <>
+                If an account exists for that address,{" "}
+                <span className="standalone:hidden">a sign-in link and code are on the way.</span>
+                <span className="hidden standalone:inline">a sign-in code is on the way. Type it below to sign in here.</span>
+              </>
             )}
           </p>
-          <p className="text-ink-faint mt-2 text-sm">
+          <p className="text-ink-faint mt-2 text-sm standalone:order-1 standalone:mt-4">
             No email after a minute? Check your spam or junk folder — and mark it
             &ldquo;not spam&rdquo; so future links land in your inbox.
           </p>
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 standalone:order-1">
             {params.email && <ResendLink key={params.t} email={params.email} />}
             <Link href="/login" className="text-[14px] font-semibold text-ice hover:underline min-h-11 inline-flex items-center">
               Use a different email

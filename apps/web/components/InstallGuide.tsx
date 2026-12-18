@@ -65,15 +65,18 @@ function IosCard({ mine, browser }: { mine: boolean; browser: IosBrowser | null 
       {mine && browser === "other" && (
         <p className="text-[15px] leading-6 text-ink-dim">
           You&apos;re in an app&apos;s built-in browser, which can&apos;t add to the home screen. Open this page in{" "}
-          <Key>Safari</Key> first (look for <Key>Open in Safari</Key> in the ••• menu), then follow the steps.
+          <Key>Safari</Key> or <Key>Chrome</Key> first (look for <Key>Open in Safari</Key> in the ••• menu), then
+          follow the steps.
         </p>
       )}
-      <h3 className="eyebrow">In Safari</h3>
+      <h3 className="eyebrow">In Safari (or Chrome)</h3>
       <Steps
         items={[
           <>
-            Tap the <Key>Share</Key> button, the square with an arrow pointing up. If you don&apos;t see it, tap{" "}
-            <Key>•••</Key> next to the address bar first.
+            Tap the <Key>Share</Key>{" "}
+            button, the square with an arrow pointing up. In Safari, if you don&apos;t see
+            it, tap <Key>•••</Key>{" "}
+            next to the address bar first. In Chrome, it&apos;s in the address bar.
           </>,
           <>
             Scroll down and tap <Key>Add to Home Screen</Key>.
@@ -83,13 +86,10 @@ function IosCard({ mine, browser }: { mine: boolean; browser: IosBrowser | null 
           </>,
           <>
             Open M.O.T.H from your home screen and sign in there with the code from the sign-in email.
-            The app doesn&apos;t share Safari&apos;s sign-in, and the email&apos;s link opens Safari.
+            The app doesn&apos;t share your browser&apos;s sign-in, and the email&apos;s link opens your browser.
           </>,
         ]}
       />
-      <p className="text-[15px] leading-6 text-ink-faint">
-        In Chrome on iPhone, tap the <Key>Share</Key> button in the address bar, then <Key>Add to Home Screen</Key>.
-      </p>
     </PlatformCard>
   );
 }

@@ -12,6 +12,7 @@ import { milkmanFlagOn } from "@/lib/milkman/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
 import { HeaderSeasonPicker } from "@/components/HeaderSeasonPicker";
+import { PwaSetup } from "@/components/PwaSetup";
 import { getCurrentSeason, getSeasons, SEASON_COOKIE } from "@/lib/queries";
 import "./globals.css";
 
@@ -198,6 +199,7 @@ export default async function RootLayout({
           </div>
         </footer>
         <MobileHeaderController />
+        <PwaSetup />
         <BottomNav authLinks={authLinks} milkman={milkmanOn} signedIn={Boolean(session)} />
         {milkmanOn && (
           <MilkmanButton

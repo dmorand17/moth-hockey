@@ -7,8 +7,9 @@ export const metadata: Metadata = { title: "Sign in" };
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requestLoginLink } from "./actions";
 import { ResendLink } from "./ResendLink";
+import { SignInCodeForm } from "@/components/SignInCodeForm";
 
-type SearchParams = Promise<{ sent?: string; email?: string; t?: string; error?: string }>;
+type SearchParams = Promise<{ sent?: string; email?: string; t?: string; error?: string; code_error?: string }>;
 
 // Map raw error codes / Supabase messages to friendly, actionable copy.
 // Expired/used links are common when an email scanner pre-opens the one-time
@@ -43,7 +44,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
       />
       <header className="mb-5 text-center">
         <h1 className="font-display text-[40px] leading-[44px] tracking-[0.02em] text-ink">Sign in</h1>
-        <p className="mt-1 text-[14px] text-ink-faint">We&apos;ll email you a magic link</p>
+        <p className="mt-1 text-[14px] text-ink-faint">We&apos;ll email you a sign-in link and code</p>
       </header>
 
       {sent ? (
@@ -52,10 +53,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
           <p className="text-ink-dim mt-2 text-sm break-words">
             {params.email ? (
               <>
-                If <span className="font-semibold text-ink">{params.email}</span> has an account, a sign-in link is on its way.
+                If <span className="font-semibold text-ink">{params.email}</span> has an account, a sign-in link and code are on the way.
               </>
             ) : (
-              "If an account exists for that address, a sign-in link is on its way."
+              "If an account exists for that address, a sign-in link and code are on the way."
             )}
           </p>
           <p className="text-ink-faint mt-2 text-sm">
@@ -68,6 +69,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
               Use a different email
             </Link>
           </div>
+          {params.email && (
+            <SignInCodeForm email={params.email} from="login" t={params.t} error={params.code_error} />
+          )}
         </div>
       ) : (
         <form aria-describedby={error ? "form-error" : undefined} action={requestLoginLink} className="panel p-5 md:p-6 space-y-4" noValidate>

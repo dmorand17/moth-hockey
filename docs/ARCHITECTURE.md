@@ -128,7 +128,7 @@ Sign-in is passwordless: an emailed link, or the code printed in the same email.
 2. The emailed link goes to `/auth/confirm?token_hash=…`.
 3. `app/auth/confirm/page.tsx` shows a button. It POSTs to `app/auth/confirm/actions.ts`, which calls `verifyOtp` and sets the session cookie.
 
-Or, on the Check-your-email panel, the player types the code (`{{ .Token }}` in `supabase/templates/`, the same one-time token as the link). `components/SignInCodeForm.tsx` posts it to `verifySignInCode` in `app/login/actions.ts`, which calls `verifyOtp({ email, token, type: "email" })`. That type covers new signups and existing accounts. The code signs in whichever browser typed it, which is what the iPhone home-screen app needs.
+Or, on the Check-your-email panel, the player types the code (`{{ .Token }}` in `supabase/templates/`, the same one-time token as the link). `components/SignInCodeForm.tsx` posts it to `verifySignInCode` in `app/login/actions.ts`, which calls `verifyOtp({ email, token, type: "email" })`. That type covers new signups and existing accounts. The code signs in whichever browser typed it, which is what the iPhone home-screen app needs. Inside the installed app, the panel leads with the code: it drops the "or", moves the code box up and says not to tap the link. These switches are CSS only, through the `standalone:` variant in `app/globals.css` (`@media (display-mode: standalone)`), so the page is right on first paint.
 
 Verifying only on POST means email link scanners, which GET the link, can't use up the one-time token. `app/auth/callback/route.ts` (`exchangeCodeForSession`) remains as a fallback. It builds redirect URLs from the request's `host` header, so Next dev's `127.0.0.1` → `localhost` switch doesn't strand the cookie.
 

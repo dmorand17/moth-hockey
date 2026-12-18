@@ -142,6 +142,8 @@ just status-scorekeeper   # show the agent's status
 just logs-scorekeeper     # tail logs; e.g. `just logs-scorekeeper --log-type build`
 ```
 
+The `just` recipes run `lk` as the LiveKit Cloud account that owns the MOTH projects (`lk_user` in the `justfile`), even when the CLI's default account is another one. To use a different account, set `MOTH_LK_USER` to its email or user id.
+
 Set `USAGE_INGEST_URL`, `USAGE_INGEST_TOKEN` and any overrides (for example `VOICE_LLM_MODEL`) as agent
 secrets with the CLI (see `lk agent --help`). Don't set the three `LIVEKIT_*` variables there. LiveKit Cloud
 injects them.

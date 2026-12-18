@@ -6,7 +6,7 @@ import { voiceServerConfig } from "./config";
 
 describe("voice protocol", () => {
   test("agent tools and app RPC handlers use the same names", () => {
-    const src = readFileSync(join(import.meta.dir, "../../agent/src/moth_agent/tools.py"), "utf8");
+    const src = readFileSync(join(import.meta.dir, "../../../agents/scorekeeper/src/moth_agent/tools.py"), "utf8");
     const agentTools = [...src.matchAll(/@function_tool\(name="([a-z_]+)"\)/g)].map((m) => m[1]);
     expect(agentTools.sort()).toEqual([...VOICE_TOOLS].sort());
     expect(src).toContain('RPC_PREFIX = "moth."');
@@ -21,7 +21,7 @@ describe("voice protocol", () => {
   });
 
   test("agent identity prefix matches the token identity", () => {
-    const src = readFileSync(join(import.meta.dir, "../../agent/src/moth_agent/config.py"), "utf8");
+    const src = readFileSync(join(import.meta.dir, "../../../agents/scorekeeper/src/moth_agent/config.py"), "utf8");
     expect(src).toContain(`identity_prefix: str = "${scorekeeperIdentity("")}"`);
   });
 });

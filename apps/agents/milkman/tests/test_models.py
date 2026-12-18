@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from milkman.models import DEFAULT_MODELS, ID_PATTERNS, fallbacks, is_valid_id, resolve_models
 
-APP = Path(__file__).resolve().parents[2] / "lib/milkman/models.ts"
+APP = Path(__file__).resolve().parents[3] / "web/lib/milkman/models.ts"
 
 
 def test_id_patterns_match_the_app():

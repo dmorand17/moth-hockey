@@ -55,10 +55,10 @@ Requires [uv](https://docs.astral.sh/uv/). It installs Python 3.13 for you.
    just install-milkman
    ```
 
-2. Create `agent-milkman/.env.local` and fill in the three `LIVEKIT_*` values (see the table above):
+2. Create `apps/agents/milkman/.env.local` and fill in the three `LIVEKIT_*` values (see the table above):
 
    ```bash
-   cp agent-milkman/.env.example agent-milkman/.env.local
+   cp apps/agents/milkman/.env.example apps/agents/milkman/.env.local
    ```
 
 3. Start the agent. It connects to the Milkman's LiveKit project and waits for dispatches:
@@ -83,11 +83,11 @@ just test-milkman
 
 This runs `ruff check`, `ruff format --check` and the unit tests. They need no network.
 
-The turn tests call LiveKit Inference and need `agent-milkman/.env.local`. They are skipped by default. Run
+The turn tests call LiveKit Inference and need `apps/agents/milkman/.env.local`. They are skipped by default. Run
 them with:
 
 ```bash
-cd agent-milkman && uv run pytest -m llm
+cd apps/agents/milkman && uv run pytest -m llm
 ```
 
 ## Deploy
@@ -95,7 +95,7 @@ cd agent-milkman && uv run pytest -m llm
 First time only, create the agent and commit the `livekit.toml` it writes:
 
 ```bash
-cd agent-milkman
+cd apps/agents/milkman
 lk cloud auth
 lk agent create    # agent name: milkman; writes livekit.toml, builds and deploys production
 ```
@@ -121,7 +121,7 @@ A `staging` deployment needs the LiveKit [Ship plan or higher](https://livekit.c
 1. Deploy it:
 
    ```bash
-   cd agent-milkman
+   cd apps/agents/milkman
    lk agent deploy --project moth-milkman --deployment staging
    ```
 

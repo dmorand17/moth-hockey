@@ -8,7 +8,7 @@ from milkman import rpc
 from milkman.rpc import ConfirmGate, is_affirmative, make_browser_call
 from milkman.tools import MilkmanAgent
 
-APP_RPC = Path(__file__).resolve().parents[2] / "lib/milkman/rpc.ts"
+APP_RPC = Path(__file__).resolve().parents[3] / "web/lib/milkman/rpc.ts"
 
 
 def test_method_names_match_the_app_contract():

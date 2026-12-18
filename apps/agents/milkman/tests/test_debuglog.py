@@ -3,7 +3,7 @@ from pathlib import Path
 
 from milkman.debuglog import LOG_TOPIC, tool_log_message
 
-APP_LOG = Path(__file__).resolve().parents[2] / "lib/milkman/log.ts"
+APP_LOG = Path(__file__).resolve().parents[3] / "web/lib/milkman/log.ts"
 
 
 def test_one_message_per_batch_with_name_args_output_and_error():

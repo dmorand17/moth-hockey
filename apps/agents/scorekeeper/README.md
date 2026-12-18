@@ -84,10 +84,10 @@ Requires [uv](https://docs.astral.sh/uv/). It installs Python 3.13 for you.
    just install-scorekeeper
    ```
 
-2. Create `agent/.env.local` and fill in `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`:
+2. Create `apps/agents/scorekeeper/.env.local` and fill in `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`:
 
    ```bash
-   cp agent/.env.example agent/.env.local
+   cp apps/agents/scorekeeper/.env.example apps/agents/scorekeeper/.env.local
    ```
 
 3. Start the agent. It connects to your LiveKit project and waits for dispatches:
@@ -113,10 +113,10 @@ just test-scorekeeper
 
 This runs `ruff check`, `ruff format --check` and the unit tests. They need no network.
 
-The turn tests call LiveKit Inference and need `agent/.env.local`. They are skipped by default. Run them with:
+The turn tests call LiveKit Inference and need `apps/agents/scorekeeper/.env.local`. They are skipped by default. Run them with:
 
 ```bash
-cd agent && uv run pytest -m llm
+cd apps/agents/scorekeeper && uv run pytest -m llm
 ```
 
 ## Deploy
@@ -127,7 +127,7 @@ Deploys use the [LiveKit CLI](https://docs.livekit.io/intro/basics/cli/) and the
 First time only:
 
 ```bash
-cd agent
+cd apps/agents/scorekeeper
 lk cloud auth      # link the CLI to your LiveKit Cloud project
 lk agent create    # register the agent, write livekit.toml, build and deploy
 ```
@@ -148,7 +148,7 @@ injects them.
 
 ## Self-host (k3s)
 
-1. Build the image: `docker build -t moth-voice-agent agent/`.
+1. Build the image: `docker build -t moth-voice-agent apps/agents/scorekeeper/`.
 2. Run it with the three `LIVEKIT_*` variables from a Secret. It needs outbound internet only.
 
 Self-hosted agents count against WebRTC minutes. Some Inference features (turn detection, interruption) are

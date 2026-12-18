@@ -12,70 +12,78 @@ How M.O.T.H Hockey is built today: the stack, where code lives, how pages read a
 | Vercel | Hosting, cron (`vercel.json`), and Blob storage for recap media. |
 | bun | Package manager and runtime (`bun.lock`). |
 | TypeScript | The `@/*` path alias points at the repo root (`tsconfig.json`). |
-| LiveKit Agents (Python, uv) | The two voice agents in `agent/` and `agent-milkman/`. They deploy to LiveKit Cloud, not Vercel. |
+| LiveKit Agents (Python, uv) | The two voice agents in `apps/agents/scorekeeper/` and `apps/agents/milkman/`. They deploy to LiveKit Cloud, not Vercel. |
 
 ## Where code lives
 
 ```
-app/                    App Router routes (see Routes below)
-  layout.tsx            root layout: fonts, role-aware header nav, footer
-  globals.css           Tailwind v4 entry point and design tokens
-  <route>/page.tsx      a route (Server Component by default)
-  <route>/actions.ts    server actions ("use server") for that route's writes
-  auth/confirm/         magic-link landing page; POSTs to verify the token
-  auth/callback/        fallback: exchanges a magic-link code for a session
-  api/                  route handlers (see Route handlers below)
-  admin/players/export/ admin-only CSV download of the players list
-  seasons/[slug]/recap/ recap page, summary-actions.ts (AI report), media-actions.ts (gallery)
-  post-actions.ts       message board writes
-  season-actions.ts     header season picker
-  milkman-actions.ts    read-only helpers the Milkman's browser bridge calls
-components/             shared components (mostly client and presentational)
-  recap/                season recap sections: summary admin, jump bar, gallery, lightbox, uploader
-lib/
-  queries.ts            server-side read helpers (typed Supabase selects)
-  auth.ts               session and role gating
-  supabase/             Supabase client factories and generated types
-  scoring/              live-game writes (goal, penalty, period, clock, undo) shared by the
-                        scorekeeper actions and the MCP server; pure validators
-  voice/                voice scorekeeper: command mapping, roster name/number resolution,
-                        RPC contract, voice log checks
-  mcp/                  MCP tool definitions, bearer auth, service-role backend
-  milkman/              Milkman voice assistant: tools, fuzzy name resolution, stats, spoken
-                        times, rate limit, model settings, tab RPC handlers, pre-game check-in
-                        (checkin.ts + checkin-registry.ts, the bridge the open check-in screen registers)
-  write-ups/            AI game write-ups: OpenRouter client, prompt, parse, data, generate
-  recap-summary/        AI season report: facts, prompt, output checks, admin controls
-  usage/                AI and LiveKit cost tracker: price math, ingest auth and validation,
-                        agent reporter, stats (see COSTS.md)
-  box-score.ts          box score stat lines from the lineup and events
-  lineup-availability.ts writes the scorekeeper's check-in back to game_availability
-  matchup.ts            matchup stats (game preview and write-ups)
-  leaders.ts            scoring leaders
-  standings.ts          standings and tiebreakers
-  board.ts              message board helpers
-  awards.ts             award labels, display order, badge styles
-  seasons.ts            season identity and lifecycle (recap target, slugs)
-  season-schedule.ts    round-robin schedule generation
-  season-finalize.ts    season totals, champion, proposed award winners
-  season-recap.ts       recap computations (moments, leaders, jump links)
-  media.ts              recap media rules: paths, types and limits, URL checks, reorder
-  storage.ts            the only server code that talks to Vercel Blob
-  players-export.ts     admin player filters and formula-safe CSV columns
-  install.ts            platform and browser detection for the Get the app guide
-  format.ts, timezone.ts, paginate.ts, …  small pure helpers
-  *.test.ts             `bun test` specs for the pure modules
-proxy.ts                Next 16 middleware: refreshes the auth cookie on each request
-public/                 icons, banners, manifest.webmanifest, sw.js (service worker) and
-                        offline.html
-vercel.json             Vercel cron (daily /api/cron/write-ups)
-agent/                  voice scorekeeper agent (Python/uv project with its own Dockerfile)
-agent-milkman/          Milkman voice agent (Python/uv project with its own Dockerfile)
-scripts/                dev-lan.sh, supabase-push.sh, reset-staging.sh, local/ (sample seed)
+apps/
+  web/                      the Next.js app; Vercel builds from here (Root Directory: apps/web)
+    package.json, bun.lock, next.config.ts, tsconfig.json, eslint.config.mjs, …
+    app/                    App Router routes (see Routes below)
+      layout.tsx            root layout: fonts, role-aware header nav, footer
+      globals.css           Tailwind v4 entry point and design tokens
+      <route>/page.tsx      a route (Server Component by default)
+      <route>/actions.ts    server actions ("use server") for that route's writes
+      auth/confirm/         magic-link landing page; POSTs to verify the token
+      auth/callback/        fallback: exchanges a magic-link code for a session
+      api/                  route handlers (see Route handlers below)
+      admin/players/export/ admin-only CSV download of the players list
+      seasons/[slug]/recap/ recap page, summary-actions.ts (AI report), media-actions.ts (gallery)
+      post-actions.ts       message board writes
+      season-actions.ts     header season picker
+      milkman-actions.ts    read-only helpers the Milkman's browser bridge calls
+    components/             shared components (mostly client and presentational)
+      recap/                season recap sections: summary admin, jump bar, gallery, lightbox, uploader
+    lib/
+      queries.ts            server-side read helpers (typed Supabase selects)
+      auth.ts               session and role gating
+      supabase/             Supabase client factories and generated types
+      scoring/              live-game writes (goal, penalty, period, clock, undo) shared by the
+                            scorekeeper actions and the MCP server; pure validators
+      voice/                voice scorekeeper: command mapping, roster name/number resolution,
+                            RPC contract, voice log checks
+      mcp/                  MCP tool definitions, bearer auth, service-role backend
+      milkman/              Milkman voice assistant: tools, fuzzy name resolution, stats, spoken
+                            times, rate limit, model settings, tab RPC handlers, pre-game check-in
+                            (checkin.ts + checkin-registry.ts, the bridge the open check-in screen registers)
+      write-ups/            AI game write-ups: OpenRouter client, prompt, parse, data, generate
+      recap-summary/        AI season report: facts, prompt, output checks, admin controls
+      usage/                AI and LiveKit cost tracker: price math, ingest auth and validation,
+                            agent reporter, stats (see COSTS.md)
+      box-score.ts          box score stat lines from the lineup and events
+      lineup-availability.ts writes the scorekeeper's check-in back to game_availability
+      matchup.ts            matchup stats (game preview and write-ups)
+      leaders.ts            scoring leaders
+      standings.ts          standings and tiebreakers
+      board.ts              message board helpers
+      awards.ts             award labels, display order, badge styles
+      seasons.ts            season identity and lifecycle (recap target, slugs)
+      season-schedule.ts    round-robin schedule generation
+      season-finalize.ts    season totals, champion, proposed award winners
+      season-recap.ts       recap computations (moments, leaders, jump links)
+      media.ts              recap media rules: paths, types and limits, URL checks, reorder
+      storage.ts            the only server code that talks to Vercel Blob
+      players-export.ts     admin player filters and formula-safe CSV columns
+      install.ts            platform and browser detection for the Get the app guide
+      format.ts, timezone.ts, paginate.ts, …  small pure helpers
+      *.test.ts             `bun test` specs for the pure modules
+    proxy.ts                Next 16 middleware: refreshes the auth cookie on each request
+    public/                 icons, banners, manifest.webmanifest, sw.js (service worker) and
+                            offline.html
+    vercel.json             Vercel cron (daily /api/cron/write-ups)
+    scripts/                dev-lan.sh, local/ (sample seed; imports lib/)
+  agents/
+    scorekeeper/            voice scorekeeper agent (Python/uv project with its own Dockerfile)
+    milkman/                Milkman voice agent (Python/uv project with its own Dockerfile)
+scripts/                supabase-push.sh, reset-staging.sh (cloud database operations)
 supabase/               migrations/, seed.sql, config.toml (local stack), templates/ (auth
                         emails), reset-staging.sql, seed-spring-2025.sql
 docs/                   this folder
+justfile                common commands for every app (run `just`)
 ```
+
+Paths elsewhere in these docs (`app/…`, `lib/…`, `components/…`) are relative to `apps/web/`. The voice agents and the web app share contracts by name only: tests on each side read the other's source to keep tool names and patterns in step.
 
 ## How pages read and write data
 

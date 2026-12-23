@@ -10,7 +10,7 @@ It works like a walkie-talkie: hold, say one thing, let go.
 1. On the live scoring screen, tap **Turn on voice** (under **Use your voice**).
 2. Wait for **Ready**.
 3. Hold the round mic button (or hold Space on a keyboard), say one event, then release.
-4. The agent records it and reads it back, for example "Blue goal, 12 Morand, from 7 Avenia. Blue 2, Yellow 1."
+4. The agent records it and says a quick confirmation ("Goal's in."). The event shows up in the events list.
 
 | Say | What happens |
 | --- | --- |
@@ -29,7 +29,7 @@ Good to know:
 
 - **Nothing is written on a guess.** If a name or number matches more than one player, or a detail is missing ("Penalty", "Goal Blue", a goal with no assists said), the agent asks first.
 - **Events use the clock from when you pressed.** Not from when you let go.
-- **Short replies.** After a write the agent says a quick call ("Goal's in.", "Penalty's in.", "Puck's dropped.", "Clock's stopped.", "Scratched that."). The screen shows the details.
+- **Short replies.** After a write the agent says a quick call ("Goal's in.", "Penalty's in.", "Puck's dropped.", "Clock's stopped.", "Scratched that."). The events list shows the details. The voice panel shows no transcript, but what was said is still saved to the game's voice log.
 - **The lineup sheet keeps a talk bar.** While the lineup sheet is open, a smaller talk button docks above it so you can keep talking.
 - **It pauses to save minutes.** After 3 minutes without a press, or 2 minutes with the page hidden, voice disconnects. Tap the mic to reconnect.
 - **Chirps.** A short tone plays when the mic opens and a lower one when it closes. Turn them off with the bell button.

@@ -7,8 +7,9 @@
 // this tab over RPC, and runVoiceTool runs the existing server actions under
 // the signed-in scorekeeper's session.
 //
-// LiveKit React pieces used here (not the full chat/transcript prefabs):
-// useVoiceAssistant, BarVisualizer, RoomAudioRenderer, StartAudio.
+// LiveKit React pieces used here: useVoiceAssistant, BarVisualizer,
+// RoomAudioRenderer, StartAudio. No transcript is shown on screen; what was
+// said is still saved to the game's voice log.
 // Docs: https://docs.livekit.io/agents/logic/turns/#manual
 //       https://docs.livekit.io/transport/data/rpc/
 //       https://docs.livekit.io/reference/components/react/hook/usevoiceassistant/
@@ -27,7 +28,6 @@ import {
   RoomAudioRenderer,
   RoomContext,
   StartAudio,
-  useTranscriptions,
   useVoiceAssistant,
 } from "@livekit/components-react";
 import { runVoiceTool, type VoiceContext, type VoiceDeps } from "@/lib/voice/commands";
@@ -51,7 +51,6 @@ import type { VoiceLogEntry } from "@/lib/voice/log";
 import { logVoice } from "@/app/score/[gameId]/actions";
 
 type Status = "idle" | "connecting" | "paused" | "resuming" | "waiting" | "ready" | "talking" | "error";
-type Line = { id: string; who: "you" | "agent"; text: string; at: number };
 
 // Keep listening a beat after release so the last word isn't clipped.
 const RELEASE_TAIL_MS = 250;
@@ -108,10 +107,6 @@ function LeaveButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-// The agent's spoken acks after a write (WRITE_ACK in apps/agents/scorekeeper/src/moth_agent/tools.py).
-const SHORT_ACK =
-  /^(goal's in|penalty's in|puck's dropped|clock's (running|stopped|set)|end of the period|scratched that|marked out|sub's in)\.?$/i;
-
 function agentIdentityIn(room: Room | null): string | null {
   if (!room) return null;
   for (const p of room.remoteParticipants.values()) if (p.isAgent) return p.identity;
@@ -138,7 +133,6 @@ type Props = {
 export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled, docked = false }: Props) {
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
-  const [rpcLines, setRpcLines] = useState<Line[]>([]);
   const [room, setRoom] = useState<Room | null>(null);
   const [chirpsOn, setChirpsOn] = useState(true);
 
@@ -147,19 +141,12 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled, 
   const talkingRef = useRef(false);
   const pendingAskRef = useRef(false);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lineId = useRef(0);
 
   // Latest props for RPC handlers registered once per connection.
   const live = useRef({ getContext, deps, onTalkStart });
   useEffect(() => {
     live.current = { getContext, deps, onTalkStart };
   }, [getContext, deps, onTalkStart]);
-
-  const pushLine = useCallback((who: Line["who"], text: string) => {
-    const t = text.trim();
-    if (!t) return;
-    setRpcLines((ls) => [...ls.slice(-3), { id: `rpc-${++lineId.current}`, who, text: t, at: Date.now() }]);
-  }, []);
 
   // Voice log: queue entries and save them about once a second, in order.
   // Best effort, so a failed write never gets in the way of scoring.
@@ -241,11 +228,6 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled, 
           const result = await runVoiceTool(tool, args, ctx(), d);
           queueLog({ kind: "tool", tool, args, result });
           pendingAskRef.current = !result.ok && "ask" in result;
-          // Show the detailed read-back or question on screen; the agent only
-          // speaks a one-word ack on success.
-          if ("say" in result && result.say) pushLine("agent", result.say);
-          else if ("ask" in result && result.ask) pushLine("agent", result.ask);
-          else if ("error" in result && result.error) pushLine("agent", result.error);
           return JSON.stringify(result);
         });
       }
@@ -289,7 +271,7 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled, 
       setError(e instanceof Error ? e.message : "Couldn't start voice.");
       setStatus("error");
     }
-  }, [gameId, bumpIdle, leave, pushLine, queueLog]);
+  }, [gameId, bumpIdle, leave, queueLog]);
 
   const press = useCallback(async () => {
     if (talkingRef.current || !micRef.current || !agentIdentity()) return;
@@ -465,7 +447,6 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled, 
       <VoiceSession
         status={status}
         error={error}
-        rpcLines={rpcLines}
         chirpsOn={chirpsOn}
         disabled={disabled}
         docked={docked}
@@ -482,7 +463,6 @@ export function VoiceControl({ gameId, getContext, deps, onTalkStart, disabled, 
 function VoiceSession({
   status,
   error,
-  rpcLines,
   chirpsOn,
   disabled,
   docked,
@@ -493,7 +473,6 @@ function VoiceSession({
 }: {
   status: Status;
   error: string | null;
-  rpcLines: Line[];
   chirpsOn: boolean;
   disabled?: boolean;
   docked?: boolean;
@@ -503,7 +482,6 @@ function VoiceSession({
   onToggleChirps: () => void;
 }) {
   const { state, audioTrack } = useVoiceAssistant();
-  const streams = useTranscriptions();
   const [helpOpen, setHelpOpen] = useState(false);
   const talking = status === "talking";
 
@@ -519,7 +497,6 @@ function VoiceSession({
   // Dot colour: red while you talk, gold while the agent works, ice when ready.
   const dot = talking ? "bg-goal" : label === "Ready" ? "bg-ice" : label.startsWith("Waiting") ? "bg-ink-faint" : "bg-gold";
 
-  const lines = visibleLines(rpcLines, streams);
   const talkButton = (size: string, icon: number) => (
     <button
       type="button"
@@ -541,7 +518,6 @@ function VoiceSession({
       <MicIcon size={icon} />
     </button>
   );
-  const lastLine = lines.at(-1);
 
   return (
     <div className={`${VOICE_PANEL} space-y-2`}>
@@ -616,48 +592,12 @@ function VoiceSession({
         <div className="voice-dock fixed inset-x-0 bottom-0 z-40 border-t border-rule-strong bg-board-2 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] select-none [-webkit-touch-callout:none]">
           <div className="mx-auto max-w-xl flex items-center gap-3">
             {talkButton("size-16", 28)}
-            <div className="min-w-0 flex-1">
-              <div className="text-[15px] font-semibold text-ink">{talking ? "Release to send" : `Hold to talk · ${label}`}</div>
-              {lastLine && (
-                <div className="text-[13px] text-ink-dim truncate" aria-live="polite">
-                  {lastLine.who === "you" ? "You: " : ""}
-                  {lastLine.text}
-                </div>
-              )}
+            <div className="min-w-0 flex-1 text-[15px] font-semibold text-ink">
+              {talking ? "Release to send" : `Hold to talk · ${label}`}
             </div>
           </div>
         </div>
       )}
-      {lines.length > 0 && (
-        <ul className="space-y-1 text-[12px]" aria-live="polite">
-          {lines.map((l) => (
-            <li key={l.id} className={l.who === "you" ? "text-ink-faint" : "text-ink"}>
-              <span className="eyebrow text-[12px] mr-1">{l.who === "you" ? "You" : "Agent"}</span>
-              {l.text}
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   );
-}
-
-// One timeline, oldest first, of what you said, what the agent said, and the
-// detailed result of each tool call. The agent only speaks a one-word ack
-// ("Goal's in.") after a write, so those are dropped in favour of the tool line.
-function visibleLines(
-  rpcLines: Line[],
-  streams: { text: string; participantInfo: { identity: string }; streamInfo: { id: string; timestamp: number } }[],
-): Line[] {
-  const seen = new Set(rpcLines.map((l) => l.text));
-  const out: Line[] = [...rpcLines];
-  for (const s of streams) {
-    const text = s.text.trim();
-    if (!text || seen.has(text)) continue;
-    const who = s.participantInfo.identity.startsWith("scorekeeper-") ? "you" : "agent";
-    if (who === "agent" && SHORT_ACK.test(text)) continue;
-    seen.add(text);
-    out.push({ id: s.streamInfo.id, who, text, at: s.streamInfo.timestamp });
-  }
-  return out.sort((a, b) => a.at - b.at).slice(-6);
 }
